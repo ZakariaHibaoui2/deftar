@@ -10,6 +10,9 @@ export async function GET(req: Request) {
       const send = (data: unknown) => {
         try { ctrl.enqueue(enc.encode(`event: state\ndata: ${JSON.stringify(data)}\n\n`)); } catch { cleanup(); }
       };
+      try { ctrl.enqueue(enc.encode(`: ${" ".repeat(2048)}
+
+`)); } catch {}
       send(await snapshot());
       const off = subscribe(send);
       const beat = setInterval(() => {
@@ -21,6 +24,6 @@ export async function GET(req: Request) {
     cancel() { cleanup(); },
   });
   return new Response(body, {
-    headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" },
+    headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no", "Content-Encoding": "none" },
   });
 }

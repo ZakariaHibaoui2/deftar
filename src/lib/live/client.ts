@@ -22,6 +22,8 @@ let started = false;
 let es: EventSource | null = null;
 let retry = 0;
 let flushing = false;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+let lastMsg = 0;
 
 const emit = () => listeners.forEach((l) => l());
 const set = (p: Partial<ClientState>) => { cs = { ...cs, ...p }; emit(); };
@@ -43,6 +45,7 @@ function connect() {
   es = new EventSource("/api/live/stream");
   es.addEventListener("state", (e) => {
     retry = 0;
+    lastMsg = Date.now();
     const snap = JSON.parse((e as MessageEvent).data) as Snapshot;
     set({ state: withQueue(snap.state), events: snap.events, connected: true });
   });
@@ -102,6 +105,10 @@ function start() {
     .then((snap: Snapshot) => set({ state: withQueue(snap.state), events: snap.events }))
     .catch(() => {});
   connect();
+  pollTimer = setInterval(() => {
+    if (cs.forcedOffline || Date.now() - lastMsg < 5000) return;
+    fetch("/api/live/state", { cache: "no-store" }).then((r) => r.json()).then((snap: Snapshot) => set({ state: withQueue(snap.state), events: snap.events, connected: true })).catch(() => {});
+  }, 2000);
   window.addEventListener("online", () => { set({ netOnline: true }); connect(); flush(); });
   window.addEventListener("offline", () => set({ netOnline: false }));
   if (!forced) flush();

@@ -20,16 +20,20 @@ export async function issueCode(key: string, channel: Channel, target: string): 
   });
   if (!gate.ok) return gate;
   const preview = await deliverCode(channel, target, code);
+  if (!preview) {
+    // really delivered: remember it, so /verify may sign an existing user in with this code alone
+    await mutate((d) => { const rec = d.codes[key]; if (rec) rec.delivered = true; });
+  }
   return { ok: true, sentTo: maskTarget(channel, target), ...(preview ? { preview } : {}) };
 }
 
 /** Checks and (on success or exhaustion) discards the code stored under `key`. */
-export function consumeCode(key: string, code: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+export function consumeCode(key: string, code: unknown): Promise<{ ok: true; delivered: boolean } | { ok: false; error: string }> {
   return mutate((d, now) => {
     const rec = d.codes[key];
     const res = checkCode(rec, code, now);
     if (res.ok || res.spent) delete d.codes[key];
-    return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
+    return res.ok ? { ok: true as const, delivered: rec?.delivered === true } : { ok: false as const, error: res.error };
   });
 }
 

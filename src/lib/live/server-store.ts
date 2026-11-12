@@ -43,10 +43,23 @@ function save(s: Store) {
   }, 200);
 }
 
+/** Copy of the state safe to send to clients: customer PINs are blanked (kept only in memory and on disk). */
+export function redact(state: LiveState): LiveState {
+  return { ...state, customers: state.customers.map((c) => ({ ...c, pin: "" })) };
+}
+
+/** Public snapshot (what /api/live/state and /api/live/stream send): PINs redacted. */
 export async function snapshot(): Promise<Snapshot> {
   const s = store();
   await s.loaded;
-  return { state: s.state, events: s.events.slice(-60) };
+  return { state: redact(s.state), events: s.events.slice(-60) };
+}
+
+/** Server-only: a live customer including the real PIN, for server-side PIN checks. */
+export async function customerWithPin(id: string) {
+  const s = store();
+  await s.loaded;
+  return s.state.customers.find((c) => c.id === id);
 }
 
 /** Shape check before anything reaches the reducer. */
@@ -81,11 +94,25 @@ export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string
   s.events.push(ev);
   if (s.events.length > 200) s.events.splice(0, s.events.length - 200);
   if (ok) save(s);
-  const snap = { state: s.state, events: s.events.slice(-60) };
+  const pub = redact(s.state);
+  const snap = { state: pub, events: s.events.slice(-60) };
   for (const l of s.listeners) {
     try { l(snap); } catch { /* listener gone */ }
   }
-  return { ok, error: res.error, state: s.state };
+  // the returned state goes to clients (POST /api/live/action), so it is redacted too
+  return { ok, error: res.error, state: pub };
+}
+
+/** Server-side customer creation (used by /api/auth/signup; bypasses the HTTP authorization layer). */
+export function addCustomerServer(c: { id: string; name: string; phone: string; limit: number; pin: string }) {
+  return dispatch({ type: "addCustomer", ...c });
+}
+
+/** Read-only lookup of an entry's owner, for authorization checks. */
+export async function entryOwner(entryId: string): Promise<string | undefined> {
+  const s = store();
+  await s.loaded;
+  return s.state.entries.find((e) => e.id === entryId)?.customerId;
 }
 
 export function subscribe(l: Listener) {

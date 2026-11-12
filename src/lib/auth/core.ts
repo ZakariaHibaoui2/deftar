@@ -112,7 +112,8 @@ export const maskTarget = (channel: Channel, t: string) => (channel === "email" 
 /* One-time codes                                                      */
 /* ------------------------------------------------------------------ */
 
-export type CodeRecord = { hash: string; salt: string; expiresAt: number; attempts: number };
+/** `delivered` is true only when the code really left the server (Resend accepted the email). */
+export type CodeRecord = { hash: string; salt: string; expiresAt: number; attempts: number; delivered?: boolean };
 
 export const generateCode = () => randomInt(0, 1_000_000).toString().padStart(6, "0");
 

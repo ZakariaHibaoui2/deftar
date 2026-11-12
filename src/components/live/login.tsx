@@ -76,9 +76,11 @@ export function LoginPage() {
   };
   const verify = async (c: string) => {
     setBusy(true); setErr("");
-    const r = await api<{ isNew: boolean; signupToken?: string }>("/api/auth/verify", { channel, target, code: c });
+    const r = await api<{ isNew: boolean; signupToken?: string; needPin?: boolean }>("/api/auth/verify", { channel, target, code: c });
     if (!r.ok) { setCode(""); return fail(r.error ?? "Wrong code"); }
     if (r.isNew) { setSignupToken(r.signupToken ?? ""); setStep("profile"); setBusy(false); return; }
+    // existing account + code not really delivered: also prove it's you with your PIN
+    if (r.needPin) { setPin(""); setStep("pin"); setBusy(false); return; }
     done("/c");
   };
   const signup = async () => {

@@ -14,12 +14,29 @@ let SHOP, PHONE;
     p.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource.*(404|net::ERR)/.test(m.text())) errors.push(`${tag} console: ${m.text().slice(0, 160)}`); });
   };
 
+  // staff session cookie for direct API calls (the action endpoint checks the session)
+  const login = async (role, pin) => {
+    const res = await fetch(`${BASE}/api/auth/demo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role, pin }) });
+    const c = (res.headers.get("set-cookie") || "").split(";")[0];
+    if (!res.ok || !c) throw new Error(`demo ${role} login failed: ${res.status}`);
+    return c;
+  };
+  const adminCookie = await login("admin", "2026");
+  const shopCookie = await login("shop", "0000");
+  const post = (cookie, action) => fetch(`${BASE}/api/live/action`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ action }) }).then((x) => x.json());
+
   // reset shared demo data
-  await fetch(`${BASE}/api/live/action`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: { type: "reset" } }) });
+  const reset = await post(adminCookie, { type: "reset" });
+  if (!reset.ok) throw new Error(`reset refused: ${reset.error}`);
 
   const shopCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   const phoneCtx = await browser.newContext({ ...devices["Pixel 7"] });
   await shopCtx.addInitScript(() => { localStorage.setItem("dafter-shop", "1"); localStorage.setItem("dafter-admin", "1"); });
+  // the shop/ops context holds a real shop + admin session cookie (context.request shares the cookie jar)
+  for (const [role, pin] of [["shop", "0000"], ["admin", "2026"]]) {
+    const r = await shopCtx.request.post(`${BASE}/api/auth/demo`, { data: { role, pin } });
+    if (!r.ok()) throw new Error(`shop context ${role} login failed: ${r.status()}`);
+  }
   const shop = await shopCtx.newPage(); watch(shop, "shop");
   const phone = await phoneCtx.newPage(); watch(phone, "phone");
   SHOP = shop; PHONE = phone;
@@ -29,7 +46,8 @@ let SHOP, PHONE;
   log("shop app loaded");
 
   await phone.goto(`${BASE}/c`);
-  await phone.getByText("Who are you?").waitFor({ timeout: 30000 });
+  await phone.getByRole("button", { name: /Try as Fatima/ }).click({ timeout: 30000 });
+  await phone.getByText("Demo accounts").waitFor();
   await phone.getByRole("button", { name: /Fatima Zahra B\./ }).click();
   for (const d of "1234") await phone.getByRole("button", { name: d, exact: true }).click();
   await phone.getByText(/You owe Hanout Si Ahmed/).waitFor();
@@ -66,7 +84,7 @@ let SHOP, PHONE;
   log("merchant notified of the payment");
 
   // over-limit protection
-  const r = await fetch(`${BASE}/api/live/action`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: { type: "addCredit", id: "e2e-over", customerId: "c-hamza", amount: 9999, source: "manual" } }) }).then((x) => x.json());
+  const r = await post(shopCookie, { type: "addCredit", id: "e2e-over", customerId: "c-hamza", amount: 9999, source: "manual" });
   log("over-limit credit refused:", r.ok === false ? r.error : "NOT REFUSED");
 
   // fraud from console reaches the phone
