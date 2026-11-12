@@ -1,0 +1,126 @@
+import "server-only";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import type { CardBrand, Channel, CodeRecord } from "./core";
+
+export type Card = { id: string; brand: CardBrand; last4: string; exp: string; holder: string; addedAt: number };
+
+export type User = {
+  id: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  emailVerified: boolean;
+  phoneVerified: boolean;
+  customerId: string;
+  pinHash: string;
+  pinSalt: string;
+  cards: Card[];
+  createdAt: number;
+};
+
+export type PublicUser = Pick<User, "id" | "name" | "email" | "phone" | "emailVerified" | "phoneVerified" | "customerId" | "cards"> & { hasPin: boolean };
+
+export type PendingCard = { id: string; uid: string; brand: CardBrand; last4: string; exp: string; holder: string; code: CodeRecord; createdAt: number };
+export type Lock = { fails: number; until: number; at: number };
+
+export type AuthData = {
+  users: User[];
+  /** one-time codes keyed by purpose, e.g. "login:email:a@b.ma" or "link:<uid>:phone:+2126..." */
+  codes: Record<string, CodeRecord>;
+  /** send timestamps per target, for resend/hourly throttling */
+  sends: Record<string, number[]>;
+  pendingCards: PendingCard[];
+  /** failed PIN attempts per account (or per unknown target / staff IP) */
+  locks: Record<string, Lock>;
+};
+
+const FILE = path.join(process.cwd(), ".data", "auth.json");
+const empty = (): AuthData => ({ users: [], codes: {}, sends: {}, pendingCards: [], locks: {} });
+
+type Store = { data: AuthData; loaded: Promise<void>; chain: Promise<unknown> };
+const g = globalThis as unknown as { __dafterAuth?: Store };
+
+function store(): Store {
+  if (!g.__dafterAuth) {
+    const s: Store = { data: empty(), loaded: Promise.resolve(), chain: Promise.resolve() };
+    s.loaded = fs
+      .readFile(FILE, "utf8")
+      .then((raw) => {
+        const d = JSON.parse(raw) as Partial<AuthData>;
+        s.data = {
+          users: Array.isArray(d.users) ? d.users : [],
+          codes: d.codes && typeof d.codes === "object" ? d.codes : {},
+          sends: d.sends && typeof d.sends === "object" ? d.sends : {},
+          pendingCards: Array.isArray(d.pendingCards) ? d.pendingCards : [],
+          locks: d.locks && typeof d.locks === "object" ? d.locks : {},
+        };
+      })
+      .catch(() => {});
+    g.__dafterAuth = s;
+  }
+  return g.__dafterAuth;
+}
+
+function prune(d: AuthData, now: number) {
+  for (const [k, c] of Object.entries(d.codes)) if (c.expiresAt <= now) delete d.codes[k];
+  for (const [k, v] of Object.entries(d.sends)) {
+    const keep = v.filter((t) => now - t < 3600_000);
+    if (keep.length) d.sends[k] = keep; else delete d.sends[k];
+  }
+  d.pendingCards = d.pendingCards.filter((p) => p.code.expiresAt > now);
+  for (const [k, l] of Object.entries(d.locks)) if (l.until <= now && now - l.at > 3600_000) delete d.locks[k];
+}
+
+async function persist(d: AuthData) {
+  await fs.mkdir(path.dirname(FILE), { recursive: true });
+  const tmp = `${FILE}.${process.pid}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(d), { encoding: "utf8", mode: 0o600 });
+  await fs.rename(tmp, FILE);
+}
+
+/** Read-only access to the current data (do not mutate). */
+export async function read(): Promise<AuthData> {
+  const s = store();
+  await s.loaded;
+  return s.data;
+}
+
+/**
+ * Serialised read-modify-write. `fn` may mutate `data`; the result is written atomically
+ * (temp file + rename) before the promise resolves.
+ */
+export function mutate<T>(fn: (data: AuthData, now: number) => T | Promise<T>): Promise<T> {
+  const s = store();
+  const run = s.chain.then(async () => {
+    await s.loaded;
+    const now = Date.now();
+    prune(s.data, now);
+    const out = await fn(s.data, now);
+    try {
+      await persist(s.data);
+    } catch (e) {
+      console.error("[dafter-auth] save failed", e);
+    }
+    return out;
+  });
+  s.chain = run.catch(() => {});
+  return run;
+}
+
+export function toPublic(u: User): PublicUser {
+  return {
+    id: u.id,
+    name: u.name,
+    ...(u.email ? { email: u.email } : {}),
+    ...(u.phone ? { phone: u.phone } : {}),
+    emailVerified: u.emailVerified,
+    phoneVerified: u.phoneVerified,
+    customerId: u.customerId,
+    cards: u.cards.map((c) => ({ ...c })),
+    hasPin: Boolean(u.pinHash),
+  };
+}
+
+export const findByTarget = (d: AuthData, channel: Channel, target: string) =>
+  d.users.find((u) => (channel === "email" ? u.email === target && u.emailVerified : u.phone === target && u.phoneVerified));

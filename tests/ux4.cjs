@@ -1,0 +1,21 @@
+const { chromium, devices } = require(process.env.PW);
+(async () => {
+  const b = await chromium.launch({ channel: "chrome" });
+  const B = "http://localhost:3210";
+  const d = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  await d.goto(B + "/login"); await d.waitForTimeout(1500); await d.screenshot({ path: "tests/shots/u4-login-desk.png" });
+  const ph = await b.newContext({ ...devices["iPhone 14"] });
+  await ph.addInitScript(() => { localStorage.setItem("dafter-shop", "1"); localStorage.setItem("dafter-me", "c-fatima"); });
+  const m = await ph.newPage(); await m.goto(B + "/m"); await m.waitForTimeout(2000);
+  await m.getByRole("button", { name: "Add to the karné" }).first().click(); await m.waitForTimeout(600);
+  await m.getByRole("button", { name: "FZ Fatima", exact: true }).click();
+  await m.getByRole("button", { name: "Bread, 1.5 DH" }).click(); await m.getByRole("button", { name: "Bread, 1.5 DH" }).click();
+  await m.getByRole("button", { name: "Milk 1L, 7 DH" }).click(); await m.getByRole("button", { name: "Tea 200g, 15 DH" }).click();
+  await m.waitForTimeout(400); await m.screenshot({ path: "tests/shots/u4-add.png" });
+  await m.getByRole("button", { name: /Send .* to Fatima to sign/ }).click();
+  const c = await ph.newPage(); await c.goto(B + "/c"); await c.waitForTimeout(2500);
+  await c.screenshot({ path: "tests/shots/u4-account.png" });
+  await c.getByText(/Check & sign/).first().click(); await c.waitForTimeout(900);
+  await c.screenshot({ path: "tests/shots/u4-sign.png" });
+  await b.close();
+})();
