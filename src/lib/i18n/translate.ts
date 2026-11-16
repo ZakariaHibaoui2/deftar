@@ -1,9 +1,12 @@
 import { DICT_SHARED } from "./dict-shared";
 import { DICT_CUSTOMER } from "./dict-customer";
 import { DICT_MERCHANT } from "./dict-merchant";
+import { DICT_CARDS } from "./dict-cards";
+import { DICT_ADMIN } from "./dict-admin";
+import { DICT_FX } from "./dict-fx";
 import type { Dict, Lang } from "./index";
 
-const dictionary: Dict = { ...DICT_SHARED, ...DICT_CUSTOMER, ...DICT_MERCHANT };
+const dictionary: Dict = { ...DICT_SHARED, ...DICT_CUSTOMER, ...DICT_MERCHANT, ...DICT_CARDS, ...DICT_ADMIN, ...DICT_FX };
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Dynamic server messages keep their English wire format. Match their sentence
 // templates here so errors/events translate without changing the shared model.
