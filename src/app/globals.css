@@ -187,3 +187,12 @@ body {
   letter-spacing: -0.045em;
 }
 .app-modern ::selection { background: rgb(91 75 255 / 0.18); }
+
+/* Arabic: a clean UI face, slightly larger, no negative tracking (it breaks joined letters) */
+html[lang="ar"] body, html[lang="ar"] .app-modern, html[lang="ar"] .app-modern .font-serif:not(.keep-serif) {
+  font-family: var(--font-plex-ar), var(--font-geist-sans), system-ui, sans-serif;
+  letter-spacing: 0 !important;
+}
+html[lang="ar"] .app-modern [class*="tracking-"] { letter-spacing: 0 !important; }
+/* money, codes and card numbers always read left-to-right */
+.tnum, .font-mono { direction: ltr; unicode-bidi: isolate; }

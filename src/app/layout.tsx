@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Geist, Geist_Mono, Instrument_Serif, Noto_Kufi_Arabic } from "next/font/google";
+import { Caveat, Geist, Geist_Mono, Instrument_Serif, Noto_Kufi_Arabic, IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
+import { LangProvider } from "@/lib/i18n";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -11,6 +12,7 @@ const instrument = Instrument_Serif({
   style: ["normal", "italic"],
 });
 const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: ["500", "700"] });
+const plexAr = IBM_Plex_Sans_Arabic({ variable: "--font-plex-ar", subsets: ["arabic"], weight: ["400", "500", "600", "700"] });
 const kufi = Noto_Kufi_Arabic({ variable: "--font-kufi", subsets: ["arabic"], weight: ["400", "600"] });
 
 export const metadata: Metadata = {
@@ -25,10 +27,10 @@ export const viewport: Viewport = { themeColor: "#13142a", viewportFit: "cover",
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} ${kufi.variable} h-full antialiased`}
+      lang="ar" dir="rtl" suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} ${kufi.variable} ${plexAr.variable} h-full antialiased`}
     >
-      <body className="grain h-full min-h-dvh">{children}</body>
+      <body className="grain h-full min-h-dvh"><LangProvider>{children}</LangProvider></body>
     </html>
   );
 }

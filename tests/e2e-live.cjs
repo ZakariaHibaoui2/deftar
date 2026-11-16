@@ -37,6 +37,7 @@ let SHOP, PHONE;
     const r = await shopCtx.request.post(`${BASE}/api/auth/demo`, { data: { role, pin } });
     if (!r.ok()) throw new Error(`shop context ${role} login failed: ${r.status()}`);
   }
+  for (const c of [shopCtx, phoneCtx]) await c.addInitScript(() => localStorage.setItem("dafter-lang", "en"));
   const shop = await shopCtx.newPage(); watch(shop, "shop");
   const phone = await phoneCtx.newPage(); watch(phone, "phone");
   SHOP = shop; PHONE = phone;

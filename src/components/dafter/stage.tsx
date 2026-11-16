@@ -57,7 +57,7 @@ export function Stage() {
   }
 
   return (
-    <div className="flex h-dvh min-h-[640px] flex-col overflow-hidden">
+    <div dir="ltr" lang="en" className="flex h-dvh min-h-[640px] flex-col overflow-hidden">
       <header className="flex items-center gap-4 px-6 pb-2 pt-4">
         <Wordmark />
         <span className="hidden h-5 w-px bg-ink-800 md:block" />
