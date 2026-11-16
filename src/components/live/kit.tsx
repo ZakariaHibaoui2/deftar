@@ -5,11 +5,96 @@ import QRCode from "qrcode";
 import { Toaster, toast as sonner } from "sonner";
 import { Drawer } from "vaul";
 import { LogOut, Wifi, WifiOff, X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Wordmark } from "@/components/dafter/ui";
+import { LangSwitch, useLang, useT, type Lang } from "@/lib/i18n";
+import { DICT_SHARED } from "@/lib/i18n/dict-shared";
 
 export const ease = [0.16, 1, 0.3, 1] as const;
+
+/* ------------------------------ i18n helpers ----------------------- */
+
+export type TFn = (s: string, vars?: Record<string, string | number>) => string;
+
+/** BCP 47 locale for Intl date formatting. Digits stay Latin in every language. */
+export const localeOf = (lang: Lang) => (lang === "ar" ? "ar-MA-u-nu-latn" : lang === "fr" ? "fr-FR" : "en-GB");
+
+/** Money as text ("86.50 DH"). In Arabic it is wrapped in LTR isolates so the amount never reorders. */
+export function useDh() {
+  const { lang } = useLang();
+  return useCallback((n: number, digits = 2) => {
+    const s = `${n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })} DH`;
+    return lang === "ar" ? `\u2066${s}\u2069` : s;
+  }, [lang]);
+}
+
+/**
+ * Plural-aware lookup (CLDR categories through Intl.PluralRules).
+ * English picks `one` or `other`. Other languages first try the key "<source>|<category>"
+ * (e.g. "{n} days ago|two"), then fall back to the plain source key.
+ */
+export function pluralT(t: TFn, lang: Lang, n: number, one: string, other: string, vars: Record<string, string | number> = {}) {
+  const v = { n, ...vars };
+  if (lang === "en") return t(n === 1 ? one : other, v);
+  const cat = new Intl.PluralRules(lang).select(n);
+  const base = cat === "one" ? one : other;
+  const k = `${base}|${cat}`;
+  return t(k) !== k ? t(k, v) : t(base, v);
+}
+
+/** Puts React nodes into a translated template: rich(t("{name} paid {amount}"), { name: <b>…</b>, amount: … }) */
+export function rich(template: string, nodes: Record<string, ReactNode>): ReactNode[] {
+  return template.split(/(\{\w+\})/).map((part, i) => {
+    const m = /^\{(\w+)\}$/.exec(part);
+    return <Fragment key={i}>{m && m[1] in nodes ? nodes[m[1]] : part}</Fragment>;
+  });
+}
+
+/** Server strings carry dynamic parts; match the fixed part, translate it, put the values back. */
+const SERVER_PATTERNS: [RegExp, string, string[]][] = [
+  [/^Over (.+)'s limit of (.+) DH$/, "Over {name}'s limit of {limit} DH", ["name", "limit"]],
+  [/^The tab is only (.+) DH$/, "The tab is only {amount} DH", ["amount"]],
+  [/^Your wallet has only (.+) DH\. Top up first\.$/, "Your wallet has only {amount} DH. Top up first.", ["amount"]],
+  [/^(\d+) months$/, "{n} months", ["n"]],
+  [/^Refused: (.+)$/, "Refused: {reason}", ["reason"]],
+  [/^Credit (.+ DH) for (.+), awaiting signature$/, "Credit {amount} for {name}, awaiting signature", ["amount", "name"]],
+  [/^(.+) signed (.+ DH) by (.+)$/, "{name} signed {amount} by {method}", ["name", "amount", "method"]],
+  [/^(.+) refused a (.+ DH) line$/, "{name} refused a {amount} line", ["name", "amount"]],
+  [/^Payment (.+ DH) by (\w+) from (.+) \(offline, queued\)$/, "Payment {amount} by {method} from {name} (offline, queued)", ["amount", "method", "name"]],
+  [/^Payment (.+ DH) by (\w+) from (.+)$/, "Payment {amount} by {method} from {name}", ["amount", "method", "name"]],
+  [/^(.+) topped up the wallet with (.+ DH)$/, "{name} topped up the wallet with {amount}", ["name", "amount"]],
+  [/^New customer (.+) added \(limit (.+ DH)\)$/, "New customer {name} added (limit {amount})", ["name", "amount"]],
+  [/^Limit for (.+) set to (.+ DH)$/, "Limit for {name} set to {amount}", ["name", "amount"]],
+  [/^Blocked (.+ DH) transfer on (.+)'s wallet \(risk (.+)\)$/, "Blocked {amount} transfer on {name}'s wallet (risk {risk})", ["amount", "name", "risk"]],
+  [/^Fraud case marked (\w+)$/, "Fraud case marked {status}", ["status"]],
+  [/^Stock financing accepted, (.+ DH) paid to (.+)$/, "Stock financing accepted, {amount} paid to {name}", ["amount", "name"]],
+];
+
+/** Translates an error or event line that came from the shared model (English on the wire). */
+export function tServer(t: TFn, s: string): string {
+  const direct = t(s);
+  if (direct !== s) return direct;
+  for (const [re, key, names] of SERVER_PATTERNS) {
+    const m = re.exec(s);
+    if (!m) continue;
+    const vars: Record<string, string> = {};
+    // small values (method, status, reason, "a customer") are themselves translatable
+    names.forEach((n, i) => { vars[n] = n === "amount" || n === "limit" || n === "risk" || n === "n" ? m[i + 1] : tServer(t, m[i + 1]); });
+    return t(key, vars);
+  }
+  return s;
+}
+
+/** "Flour 5kg ×2, Olive oil 1L" -> each item through the dictionary, quantity kept. */
+export function tItems(t: TFn, lang: Lang, items: string): string {
+  return items.split(", ").map((part) => {
+    const whole = t(part);
+    if (whole !== part) return whole;
+    const m = /^(.*) ×(\d+)$/.exec(part);
+    return m ? `${t(m[1])} ×${m[2]}` : part;
+  }).join(lang === "ar" ? "، " : ", ");
+}
 
 /* ------------------------------ Shell ------------------------------ */
 
@@ -24,12 +109,13 @@ export function AppShell<T extends string>({
 }: {
   tabs: Tab<T>[]; tab: T; onTab: (t: T) => void; title: string; status?: ReactNode; children: ReactNode; aside?: ReactNode; onLogout?: () => void;
 }) {
+  const tr = useT();
   return (
     <div className="app-modern paper min-h-dvh bg-paper text-ink md:grid md:grid-cols-[232px_minmax(0,1fr)] lg:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:border-rule md:bg-paper-2 md:px-4 md:py-6">
-        <Wordmark tone="light" className="px-2" />
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-e md:border-rule md:bg-paper-2 md:px-4 md:py-6">
+        <span dir="ltr" className="flex rtl:justify-end"><Wordmark tone="light" className="px-2" /></span>
         <p className="mt-1 px-2 text-[12px] text-ink-soft">{title}</p>
-        <nav className="mt-8 flex flex-col gap-1" aria-label="Sections">
+        <nav className="mt-8 flex flex-col gap-1" aria-label={tr("Sections")}>
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -41,16 +127,17 @@ export function AppShell<T extends string>({
               )}
             >
               <t.icon className="size-5" strokeWidth={t.id === tab ? 2.2 : 1.7} />
-              {t.label}
-              {!!t.badge && <span className="ml-auto grid min-w-5 place-items-center rounded-full bg-saffron px-1.5 text-[11px] font-bold text-ink">{t.badge}</span>}
+              {tr(t.label)}
+              {!!t.badge && <span className="ms-auto grid min-w-5 place-items-center rounded-full bg-saffron px-1.5 text-[11px] font-bold text-ink">{t.badge}</span>}
             </button>
           ))}
         </nav>
         <div className="mt-auto space-y-3">
           {status}
+          <LangSwitch />
           {onLogout && (
             <button onClick={onLogout} className="flex w-full items-center gap-3 rounded-2xl border border-stamp/30 bg-stamp-soft px-3 py-2.5 text-[14px] font-semibold text-stamp-deep transition-colors hover:bg-stamp/20">
-              <LogOut className="size-5" /> Log out
+              <LogOut className="size-5 rtl:rotate-180" /> {tr("Log out")}
             </button>
           )}
         </div>
@@ -58,10 +145,11 @@ export function AppShell<T extends string>({
 
       <div className="min-w-0">
         <div className="sticky top-0 z-20 flex items-center justify-between border-b border-rule bg-paper/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),10px)] backdrop-blur md:hidden">
-          <Wordmark tone="light" className="scale-90 origin-left" />
+          <span dir="ltr" className="inline-flex shrink-0"><Wordmark tone="light" className="scale-90 origin-left" /></span>
           <div className="flex items-center gap-2">
             {status}
-            {onLogout && <button onClick={onLogout} aria-label="Log out" className="grid size-9 place-items-center rounded-full border border-stamp/30 bg-stamp-soft text-stamp-deep"><LogOut className="size-4" /></button>}
+            <LangSwitch />
+            {onLogout && <button onClick={onLogout} aria-label={tr("Log out")} className="grid size-9 shrink-0 place-items-center rounded-full border border-stamp/30 bg-stamp-soft text-stamp-deep"><LogOut className="size-4 rtl:rotate-180" /></button>}
           </div>
         </div>
         <main className={cn("mx-auto w-full px-4 pb-[calc(110px+env(safe-area-inset-bottom))] pt-4 sm:px-6 md:pb-12 md:pt-8", aside ? "max-w-6xl xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-8" : "max-w-3xl")}>
@@ -73,7 +161,7 @@ export function AppShell<T extends string>({
       {/* floating pill tab bar (phones) */}
       <nav
         className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 flex justify-between gap-1 rounded-full border border-white/10 bg-[#14151e]/80 p-1.5 shadow-[0_20px_50px_-12px_rgb(0_0_0/0.8)] backdrop-blur-xl md:hidden"
-        aria-label="Sections"
+        aria-label={tr("Sections")}
       >
         {tabs.map((t) => {
           const on = t.id === tab;
@@ -89,8 +177,8 @@ export function AppShell<T extends string>({
             >
               {on && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-full bg-gradient-to-br from-[#8a7bff] to-[#5b4bff] shadow-[0_8px_20px_-8px_rgb(122_106_255/0.9)]" transition={{ type: "spring", stiffness: 520, damping: 40 }} />}
               <t.icon className="relative size-[19px]" strokeWidth={on ? 2.3 : 1.8} />
-              <span className={cn("relative", !on && "sr-only")}>{t.label}</span>
-              {!!t.badge && <span className="absolute right-[18%] top-1.5 grid min-w-4 place-items-center rounded-full bg-saffron px-1 text-[10px] font-bold text-ink">{t.badge}</span>}
+              <span className={cn("relative", !on && "sr-only")}>{tr(t.label)}</span>
+              {!!t.badge && <span className="absolute end-[18%] top-1.5 grid min-w-4 place-items-center rounded-full bg-saffron px-1 text-[10px] font-bold text-ink">{t.badge}</span>}
             </button>
           );
         })}
@@ -100,18 +188,20 @@ export function AppShell<T extends string>({
 }
 
 export function ConnectionPill({ connected, offline, queued, onToggle }: { connected: boolean; offline: boolean; queued: number; onToggle?: () => void }) {
-  const label = offline ? (queued ? `Offline · ${queued} queued` : "Offline mode") : connected ? "Live" : "Connecting…";
+  const t = useT();
+  const label = offline ? (queued ? t("Offline · {n} queued", { n: queued }) : t("Offline mode")) : connected ? t("Live") : t("Connecting…");
   return (
     <button
       onClick={onToggle}
-      title="Toggle offline mode (demo)"
+      title={t("Toggle offline mode (demo)")}
+      aria-label={label}
       className={cn(
-        "flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition-colors",
+        "flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition-colors",
         offline ? "bg-saffron-soft text-saffron-deep" : connected ? "bg-mint-soft text-mint-deep" : "bg-paper-3 text-ink-soft",
       )}
     >
       {offline ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
-      {label}
+      <span className="hidden min-[420px]:inline">{label}</span>
     </button>
   );
 }
@@ -120,12 +210,15 @@ export function ConnectionPill({ connected, offline, queued, onToggle }: { conne
 
 /** Vaul drawer: drag down to dismiss on touch, Esc / overlay click on desktop. Centred column on wide screens. */
 export function Sheet({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; wide?: boolean }) {
+  const t = useT();
+  const { dir } = useLang();
   return (
     <Drawer.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }} shouldScaleBackground={false}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px]" />
         <Drawer.Content
           aria-describedby={undefined}
+          dir={dir}
           className={cn(
             "app-modern paper fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[94dvh] w-full flex-col rounded-t-[30px] bg-paper-2 text-ink shadow-[0_-24px_70px_-24px_oklch(0.2_0.03_272/0.5)] outline-none",
             wide ? "sm:max-w-xl" : "sm:max-w-md",
@@ -133,8 +226,8 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
         >
           <div className="mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full bg-rule" aria-hidden />
           <div className="flex items-center justify-between px-5 pt-2">
-            <Drawer.Title className="text-[15px] font-semibold">{title ?? "Details"}</Drawer.Title>
-            <button onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full text-ink-soft hover:bg-paper-3">
+            <Drawer.Title className="text-[15px] font-semibold">{title ?? t("Details")}</Drawer.Title>
+            <button onClick={onClose} aria-label={t("Close")} className="grid size-9 place-items-center rounded-full text-ink-soft hover:bg-paper-3">
               <X className="size-4" />
             </button>
           </div>
@@ -153,13 +246,15 @@ export const useToast = () => useContext(ToastCtx);
 
 /** Sonner toasts + a short haptic on phones that support it. */
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const push = useCallback((text: string, tone: Tone = "info") => {
+    text = t(text);
     if (typeof navigator !== "undefined" && tone !== "info") navigator.vibrate?.(tone === "err" ? [30, 40, 30] : 18);
     if (tone === "ok") sonner.success(text);
     else if (tone === "warn") sonner.warning(text);
     else if (tone === "err") sonner.error(text);
     else sonner(text);
-  }, []);
+  }, [t]);
   return (
     <ToastCtx.Provider value={push}>
       {children}
@@ -183,6 +278,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 /* ----------------------------- Real QR ----------------------------- */
 
 export function RealQR({ value, size = 220, className }: { value: string; size?: number; className?: string }) {
+  const t = useT();
   const [svg, setSvg] = useState("");
   useEffect(() => {
     let alive = true;
@@ -194,7 +290,8 @@ export function RealQR({ value, size = 220, className }: { value: string; size?:
   return (
     <div
       role="img"
-      aria-label={`QR code for ${value}`}
+      dir="ltr"
+      aria-label={t("QR code for {value}", { value })}
       style={{ width: size, maxWidth: "100%", aspectRatio: "1" }}
       className={cn("[&_svg]:h-full [&_svg]:w-full", className)}
       dangerouslySetInnerHTML={{ __html: svg }}
@@ -207,6 +304,7 @@ export function RealQR({ value, size = 220, className }: { value: string; size?:
 type SR = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null };
 
 export function useSpeech(lang: string) {
+  const t = useT();
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [text, setText] = useState("");
@@ -219,7 +317,7 @@ export function useSpeech(lang: string) {
   const start = useCallback(() => {
     const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) { setError("Voice input isn't supported in this browser. Type the entry instead."); return; }
+    if (!Ctor) { setError(t("Voice input isn't supported in this browser. Type the entry instead.")); return; }
     const r = new Ctor();
     r.lang = lang;
     r.interimResults = true;
@@ -229,14 +327,14 @@ export function useSpeech(lang: string) {
       for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript;
       setText(s);
     };
-    r.onerror = (e) => setError(e.error === "not-allowed" ? "Microphone permission was refused." : e.error === "network" ? "Voice needs an internet connection." : `Voice error: ${e.error}`);
+    r.onerror = (e) => setError(e.error === "not-allowed" ? t("Microphone permission was refused.") : e.error === "network" ? t("Voice needs an internet connection.") : t("Voice error: {error}", { error: e.error }));
     r.onend = () => setListening(false);
     rec.current = r;
     setError(null);
     setText("");
     setListening(true);
     try { r.start(); } catch { setListening(false); }
-  }, [lang]);
+  }, [lang, t]);
   const stop = useCallback(() => { rec.current?.stop(); setListening(false); }, []);
   return { supported, listening, text, setText, error, start, stop };
 }
@@ -328,15 +426,38 @@ export function GhostButton({ className, ...p }: React.ButtonHTMLAttributes<HTML
   );
 }
 
-export function relTime(t: number, now: number) {
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 45) return "just now";
+/**
+ * "just now" / "5 min ago" / "3 h ago" / "2 days ago" in the page language.
+ * No hook needed: without `lang` it follows <html lang>. Components that have useLang() should pass it,
+ * so the text switches in the same render as the rest of the screen.
+ */
+export function relTime(ts: number, now: number, lang?: Lang) {
+  const doc = typeof document === "undefined" ? "ar" : document.documentElement.lang;
+  const l: Lang = lang ?? (doc === "fr" || doc === "en" ? doc : "ar");
+  const t: TFn = (s, vars) => {
+    let out = l === "en" ? s : DICT_SHARED[s]?.[l] ?? s;
+    if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
+    return out;
+  };
+  return relTimeT(t, ts, now, l);
+}
+
+/** Same as relTime, with the caller's own t(). */
+export function relTimeT(t: TFn, ts: number, now: number, lang: Lang) {
+  const s = Math.max(0, Math.round((now - ts) / 1000));
+  if (s < 45) return t("just now");
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return pluralT(t, lang, m, "{n} min ago", "{n} min ago");
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
+  if (h < 24) return pluralT(t, lang, h, "{n} h ago", "{n} h ago");
   const d = Math.round(h / 24);
-  return `${d} day${d > 1 ? "s" : ""} ago`;
+  return pluralT(t, lang, d, "{n} day ago", "{n} days ago");
+}
+
+/** Uses context so relative times switch in the same render as the page labels. */
+export function useRelTime() {
+  const { t, lang } = useLang();
+  return useCallback((ts: number, now: number) => relTimeT(t, ts, now, lang), [t, lang]);
 }
 
 export function useNow(ms = 30000) {

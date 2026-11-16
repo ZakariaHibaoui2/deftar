@@ -4,7 +4,7 @@ import { Stage } from "@/components/dafter/stage";
 export default function Page() {
   return (
     <DafterProvider>
-      <Stage />
+      <div dir="ltr" className="font-sans"><Stage /></div>
     </DafterProvider>
   );
 }

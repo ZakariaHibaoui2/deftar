@@ -1,15 +1,12 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { DICT_SHARED } from "./dict-shared";
-import { DICT_CUSTOMER } from "./dict-customer";
-import { DICT_MERCHANT } from "./dict-merchant";
+import { translate } from "./translate";
 
 export type Lang = "ar" | "fr" | "en";
 export type Dict = Record<string, { ar: string; fr: string }>;
 
 /** Keys are the English source strings. Missing entries fall back to English. */
-const DICT: Dict = { ...DICT_SHARED, ...DICT_CUSTOMER, ...DICT_MERCHANT };
 const KEY = "dafter-lang";
 export const LANGS: { id: Lang; label: string; short: string }[] = [
   { id: "ar", label: "العربية", short: "ع" },
@@ -40,16 +37,22 @@ export function LangProvider({ children }: { children: ReactNode }) {
   }, [lang]);
   // keep every tab / embedded frame in the same language
   useEffect(() => {
-    const on = (e: StorageEvent) => { if (e.key === KEY && e.newValue) setLangState(read()); };
+    const on = (e: StorageEvent) => { if (e.key === KEY && (e.newValue === "ar" || e.newValue === "fr" || e.newValue === "en")) setLangState(e.newValue); };
     window.addEventListener("storage", on);
     return () => window.removeEventListener("storage", on);
   }, []);
-  const setLang = useCallback((l: Lang) => { try { localStorage.setItem(KEY, l); } catch { /* ignore */ } setLangState(l); }, []);
-  const t = useCallback((s: string, vars?: Record<string, string | number>) => {
-    let out = lang === "en" ? s : DICT[s]?.[lang] ?? s;
-    if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
-    return out;
-  }, [lang]);
+  const setLang = useCallback((l: Lang) => {
+    try {
+      localStorage.setItem(KEY, l);
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("lang")) {
+        url.searchParams.set("lang", l);
+        window.history.replaceState(window.history.state, "", url);
+      }
+    } catch { /* storage can be unavailable in private browsing */ }
+    setLangState(l);
+  }, []);
+  const t = useCallback((s: string, vars?: Record<string, string | number>) => translate(lang, s, vars), [lang]);
   const value = useMemo(() => ({ lang, setLang, t, dir: (lang === "ar" ? "rtl" : "ltr") as "rtl" | "ltr" }), [lang, setLang, t]);
   return <LangCtx.Provider value={value}>{children}</LangCtx.Provider>;
 }
