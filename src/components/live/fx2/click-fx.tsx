@@ -67,7 +67,8 @@ export function ClickFxLayer() {
     const onDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
       const target = (e.target as Element | null)?.closest?.(SEL) as HTMLElement | null;
-      if (!target || target.closest("[data-fx-off]")) return;
+      // one standout effect per page: sparks only on main actions that opt in (data-fx-click), not on every tap
+      if (!target || target.closest("[data-fx-off]") || !target.closest("[data-fx-click]")) return;
       if ((target as HTMLButtonElement).disabled || target.getAttribute("aria-disabled") === "true") return;
       const p = { x: e.clientX, y: e.clientY };
       const color = target.closest<HTMLElement>("[data-fx-color]")?.dataset.fxColor ?? "#c8c0ff";

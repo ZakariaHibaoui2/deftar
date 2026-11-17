@@ -20,9 +20,10 @@ import { useRequireRole } from "./login";
 import { logout, api } from "./auth-client";
 import { CheckoutQR } from "./checkout";
 import { TransactionDatabase } from "./transactions";
-import { DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
+import { DotMatrix, fx, SnowGlobe } from "./fx2";
 import { ProductPhoto, ShopPhoto } from "./shop-photo";
 import { LoopVideo, MEDIA } from "./media";
+import { CommandMenu } from "./command-menu";
 
 type TabId = "today" | "book" | "collect" | "grow" | "transactions";
 const dhs = (n: number) => money(n);
@@ -93,6 +94,7 @@ function Merchant() {
       )}
       {s && <AddCreditSheet s={s} open={!!adding} instant={adding?.instant} preset={adding?.customerId} onClose={() => setAdding(null)} />}
       {s && <CustomerSheet s={s} id={openCustomer} onClose={() => setOpenCustomer(null)} onAdd={(id) => { setOpenCustomer(null); setAdding({ customerId: id }); }} />}
+      {s && <CommandMenu s={s} onTab={setTab} onAdd={(id) => setAdding({ customerId: id })} onInstant={() => setAdding({ instant: true })} onCustomer={setOpenCustomer} />}
     </AppShell>
   );
 }
@@ -149,7 +151,6 @@ function Today({ s, onAdd, onCheckout, onOpen, onGo }: { s: LiveState; onAdd: ()
             <section className="hero-majorelle relative h-full overflow-hidden rounded-[30px] p-5 text-white shadow-[0_34px_70px_-34px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.3)] sm:p-6">
               <ShopPhoto name="hf/web/hero-hanout-night-sm" className="opacity-[0.22] mix-blend-luminosity" />
               <span aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.1]" />
-              <Mercury className="pointer-events-none absolute -end-12 -top-14 size-48 opacity-90" />
               <div className="relative flex items-center justify-between gap-3">
                 <p className="text-[13px] text-white/80">{tr("Owed to you · {v0} neighbours", { v0: s.customers.filter((c) => balanceOf(s, c.id) > 0).length })}</p>
                 <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold backdrop-blur"><span className="size-1.5 animate-pulse rounded-full bg-[#5cf0c8]" />{tr("Karné · live")}</span>
@@ -718,7 +719,7 @@ function InstantQrCard({ onClick, big }: { onClick: () => void; big?: boolean })
     { n: 3, t: "They scan and pay", Icon: Smartphone },
   ];
   return (
-    <motion.button onClick={() => { onClick(); fx.react("wow"); }} whileHover={{ y: -3 }} whileTap={{ scale: 0.985 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}
+    <motion.button data-fx-click onClick={() => { onClick(); fx.react("wow"); }} whileHover={{ y: -3 }} whileTap={{ scale: 0.985 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}
       className="group relative block w-full overflow-hidden rounded-[28px] border border-mint/25 text-start shadow-[0_30px_60px_-30px_rgb(20_204_158/0.55)] outline-none focus-visible:ring-2 focus-visible:ring-mint">
       <LoopVideo src={MEDIA.qrPay.src} poster={MEDIA.qrPay.poster} rounded="rounded-none" overlay={false} className="!absolute inset-0" />
       <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgb(5_22_26/0.96)_0%,rgb(5_22_26/0.82)_45%,rgb(5_22_26/0.2)_100%)] rtl:bg-[linear-gradient(270deg,rgb(5_22_26/0.96)_0%,rgb(5_22_26/0.82)_45%,rgb(5_22_26/0.2)_100%)]" />

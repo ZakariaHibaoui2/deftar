@@ -208,7 +208,8 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   return (
     <div className="app-modern relative min-h-dvh overflow-hidden text-ink">
       <ClickFxLayer />
-      <Symbiote className="opacity-80" />
+      {/* the hero video stage is this page's one standout: the WebGL backdrop stays faint */}
+      <Symbiote className="opacity-30" />
       <div aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.04]" />
 
       <div className="relative mx-auto grid min-h-dvh w-full max-w-[1180px] lg:grid-cols-[1fr_minmax(0,460px)] lg:gap-14 lg:px-10">

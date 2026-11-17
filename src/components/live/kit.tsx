@@ -472,7 +472,7 @@ export const inputCls =
 
 export function PrimaryButton({ className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button
+    <button data-fx-click
       {...p}
       className={cn(
         "relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-b from-[#7d6dff] to-[#4a39f2] px-5 py-4 text-[15.5px] font-semibold text-white shadow-[0_16px_34px_-14px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.3)] transition-[transform,filter,opacity] duration-150 ease-out hover:brightness-110 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none",

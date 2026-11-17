@@ -208,7 +208,6 @@ function MyTab({ s, id, cards, newCard, signedIn, onSign, onPay, onTopUp, onRece
           <Tilt3D max={6} round="rounded-[30px]">
             <section className="hero-majorelle relative h-full overflow-hidden rounded-[30px] p-5 text-white shadow-[0_34px_70px_-34px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.3)] sm:p-6">
               <span aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.1]" />
-              <Mercury className="pointer-events-none absolute -end-10 -top-10 size-44 opacity-90" />
               <p className="relative text-[13px] font-medium text-white/80">{tr("You owe Hanout Si Ahmed")}</p>
               <DotMoney value={owed} className="relative mt-3 text-[38px]" color="#ffffff" />
               <div className="relative mt-4 h-2 overflow-hidden rounded-full bg-white/15" aria-hidden>

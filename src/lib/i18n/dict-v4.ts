@@ -99,4 +99,10 @@ export const DICT_V4: Dict = {
   "Authorisation code": { ar: "كود الترخيص", fr: "Code d'autorisation" },
   "Response code": { ar: "كود الجواب", fr: "Code réponse" },
   "Dafter": { ar: "دفتر", fr: "Dafter" },
+  // command menu
+  "Search everything": { ar: "قلّب على كلشي", fr: "Tout rechercher" },
+  "Type a customer, a screen or an action…": { ar: "كتب سمية زبون، صفحة ولا عملية…", fr: "Tapez un client, un écran ou une action…" },
+  "No results": { ar: "ما لقينا والو", fr: "Aucun résultat" },
+  "Actions": { ar: "العمليات السريعة", fr: "Actions" },
+  "Screens": { ar: "الصفحات", fr: "Écrans" },
 };
