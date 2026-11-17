@@ -4,7 +4,7 @@ import { digitsOnly, latinDigits, parseAmount } from "@/lib/digits";
 import { useT, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Check, Clock, House, Keyboard, LoaderCircle, LogOut, Mic, MicOff, Plus, QrCode, RotateCcw, Search, Send, ShieldCheck, Smartphone, Sprout, Truck, UserPlus, Wallet, X, Banknote, TrendingUp, ReceiptText, ShoppingBasket } from "lucide-react";
+import { BookOpen, Check, Clock, House, Keyboard, LoaderCircle, LogOut, Mic, MicOff, Plus, QrCode, RotateCcw, Search, Send, ShieldCheck, Smartphone, Sprout, Truck, UserPlus, Wallet, X, Banknote, TrendingUp, ReceiptText, ShoppingBasket, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fmtNum, money } from "@/lib/money";
@@ -948,7 +948,7 @@ export function Speak({ text }: { text: string }) {
   };
   return (
     <button onClick={say} className="press flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-4 text-[15px] font-semibold">
-      {on ? <MicOff className="size-4" /> : <Mic className="size-4" />}{on ? tr("Stop") : tr("Listen")}
+      {on ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}{on ? tr("Stop") : tr("Listen")}
     </button>
   );
 }
