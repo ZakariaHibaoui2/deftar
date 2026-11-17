@@ -88,7 +88,7 @@ const STEPS: StepDef[] = [
 
 /* --------------------------------- Wall --------------------------------- */
 
-export function DemoWall({ base }: { base: string }) {
+export function DemoWall({ base, hideSteps = false }: { base: string; hideSteps?: boolean }) {
   const { lang } = useLang();
   const localized = (path: string) => `${path}${path.includes("?") ? "&" : "?"}lang=${lang}`;
   const tr = useT();
@@ -122,7 +122,7 @@ export function DemoWall({ base }: { base: string }) {
   return (
     <div>
       {/* walkthrough */}
-      <section className="rounded-[26px] border border-white/10 bg-ink-900/70 p-5 backdrop-blur-xl">
+      {!hideSteps && <section className="rounded-[26px] border border-white/10 bg-ink-900/70 p-5 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[16px] font-semibold">{tr("Try it in 4 steps")}</h2>
@@ -155,10 +155,10 @@ export function DemoWall({ base }: { base: string }) {
             <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease }} className="mt-3 rounded-xl bg-mint/15 px-4 py-2.5 text-[14px] text-[oklch(0.85_0.1_165)]">{tr("Full loop done: credit recorded, co-signed, paid, and an attack stopped. All live, across three apps.")}</motion.p>
           )}
         </AnimatePresence>
-      </section>
+      </section>}
 
       {/* device wall */}
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,0.62fr)_minmax(0,0.62fr)_minmax(0,1.6fr)]">
+      <div className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,0.62fr)_minmax(0,0.62fr)_minmax(0,1.6fr)]", !hideSteps && "mt-6")}>
         {devices.map((d) => {
           const url = `${base}${localized(d.path)}`;
           return (

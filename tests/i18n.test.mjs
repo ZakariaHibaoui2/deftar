@@ -30,7 +30,7 @@ test("payment and signature controls preserve English and translate to Arabic an
 test("dynamic model errors and event summaries translate without changing amounts or names", () => {
   assert.equal(translate("fr", "Your wallet has only 54.00 DH. Top up first."), "Votre portefeuille contient seulement 54.00 DH. Rechargez-le d'abord.");
   assert.equal(translate("ar", "Wrong code. 3 tries left."), "الكود غالط. بقاو 3 محاولات.");
-  assert.equal(translate("fr", "Fatima signed 86.50 DH by pin"), "Fatima a signé 86.50 DH par PIN");
+  assert.equal(translate("fr", "Fatima signed 86.50 DH by pin"), "Fatima a signé 86,50 DH par PIN");
   assert.equal(translate("ar", "Bread, milk, eggs"), "الخبز، حليب، بيض");
 });
 test("interpolation never interprets braces in a customer's name", () => {

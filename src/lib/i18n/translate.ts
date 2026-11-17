@@ -22,6 +22,9 @@ const patterns = Object.entries(dictionary).filter(([k]) => /\{\w+\}/.test(k) &&
 
 export function translate(lang: Lang, source: string, vars?: Record<string, string | number>, depth = 0): string {
   if (lang === "en") return interpolate(source, vars);
+  // a bare amount from a server message ("2,400.00 DH"): same format as the app's money
+  const amt = /^([−+-]?[\d,.]+) DH$/.exec(source);
+  if (amt) return lang === "ar" ? `⁧⁦${amt[1]}⁩ درهم⁩` : `${amt[1].replace(/,/g, " ").replace(/\.(\d+)$/, ",$1")} DH`;
   const entry = dictionary[source];
   if (entry) return interpolate(entry[lang], vars);
   // Basket summaries: "Milk 1L ×2, Bread ×4" → each item translated, its quantity kept.

@@ -445,7 +445,7 @@ function SignSheet({ s, entryId, onClose }: { s: LiveState; entryId: string | nu
         <div className="flex flex-col items-center py-6 text-center">
           <Celebrate />
           <p className="mt-4 text-[30px] font-semibold tracking-[-0.04em]">{tr("Signed")}</p>
-          <p className="text-[14px] text-ink-soft">{tr("By {v0}. You and {v1} now hold the same copy.", { v0: tr(done ?? e.signedWith ?? "PIN"), v1: s.merchant.first })}</p>
+          <p className="text-[14px] text-ink-soft">{tr("By {v0}. You and {v1} now hold the same copy.", { v0: tr(done ?? e.signedWith ?? "PIN"), v1: tr(s.merchant.first) })}</p>
         </div>
       ) : (
         <>

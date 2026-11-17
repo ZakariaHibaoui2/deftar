@@ -1,5 +1,6 @@
 "use client";
 
+import { money } from "@/lib/money";
 import { useT, LangSwitch } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
@@ -15,7 +16,7 @@ import { useRequireRole } from "./login";
 import { logout } from "./auth-client";
 
 type View = "live" | "risk" | "impact";
-const dhs = (n: number) => `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DH`;
+const dhs = (n: number) => money(n);
 
 export function NetworkLive() {
   const tr = useT();
