@@ -29,13 +29,17 @@ const productPhotos: Record<string, string> = {
   "Phone top-up 20": "topup",
 };
 
-export function ProductPhoto({ name, emoji }: { name: string; emoji: string }) {
+/** Product card photo. `src` = the owner's uploaded photo; otherwise the catalog photo, then the placeholder. */
+export function ProductPhoto({ name, emoji, src }: { name: string; emoji?: string; src?: string }) {
   const [failed, setFailed] = useState(false);
-  const photo = productPhotos[name];
+  const photo = src ?? (productPhotos[name] ? `/img/p-${productPhotos[name]}.webp` : PLACEHOLDER);
   return <span aria-hidden className="relative mb-1 block aspect-[1.25] w-full overflow-hidden rounded-xl bg-[#0b0d13]">
-    {photo && !failed ? <img src={`/img/p-${photo}.webp`} width={256} height={256} loading="lazy" alt="" onError={() => setFailed(true)} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110" /> : <span className="grid h-full place-items-center text-[32px]">{emoji}</span>}
+    {!failed ? <img src={photo} width={256} height={205} loading="lazy" alt="" onError={() => setFailed(true)} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110" /> : <span className="grid h-full place-items-center text-[32px]">{emoji ?? "🛍️"}</span>}
   </span>;
 }
+
+/** Default photo for an item without one (generated, same studio style as the catalog). */
+export const PLACEHOLDER = "/img/p-placeholder.webp";
 
 export function ShopPhoto({ name = "hero-hanout", className }: { name?: string; className?: string }) {
   const [failed, setFailed] = useState(false);

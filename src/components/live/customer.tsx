@@ -21,6 +21,7 @@ import { CardStack } from "./cards";
 import { Companion, DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
 import { ShopPhoto } from "./shop-photo";
 import { NotifySettings } from "./notify-settings";
+import { ShopShelf } from "./items";
 
 type TabId = "tab" | "pay" | "pass";
 const dhs = (n: number) => money(n);
@@ -248,6 +249,9 @@ function MyTab({ s, id, cards, newCard, signedIn, onSign, onPay, onTopUp, onRece
           <span className="rounded-full bg-saffron px-3 py-1.5 text-[12px] font-bold text-[#2a1a00]">{tr("Review")}</span>
         </motion.button>
       ))}
+
+      {/* the store's items: published by the owner, next to the everyday catalog */}
+      <Rise i={2}><ShopShelf s={s} /></Rise>
 
       {/* cards */}
       <Rise i={2}>

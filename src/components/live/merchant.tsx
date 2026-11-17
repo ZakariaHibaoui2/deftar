@@ -23,10 +23,11 @@ import { TransactionDatabase } from "./transactions";
 import { DotMatrix, fx, SnowGlobe } from "./fx2";
 import { AutoRemind } from "./notify-settings";
 import { ProductPhoto, ShopPhoto } from "./shop-photo";
+import { OwnerItems } from "./items";
 import { LoopVideo, MEDIA } from "./media";
 import { CommandMenu } from "./command-menu";
 
-type TabId = "today" | "book" | "collect" | "grow" | "transactions";
+type TabId = "today" | "book" | "items" | "collect" | "grow" | "transactions";
 const dhs = (n: number) => money(n);
 const SOURCE: Record<string, string> = { qr: "QR · bank card", tap: "tap on phone", cash: "cash", wallet: "wallet", manual: "typed" };
 
@@ -69,6 +70,7 @@ function Merchant() {
   const tabs = [
     { id: "today" as const, label: tr("Today"), icon: House },
     { id: "book" as const, label: tr("Karné"), icon: BookOpen, badge: pendingCount },
+    { id: "items" as const, label: tr("My items"), icon: ShoppingBasket },
     { id: "collect" as const, label: tr("Collect"), icon: QrCode },
     { id: "grow" as const, label: tr("Grow"), icon: Sprout },
     { id: "transactions" as const, label: tr("Transactions"), icon: ReceiptText },
@@ -88,6 +90,7 @@ function Merchant() {
             {tab === "today" && <Today s={s} onAdd={() => setAdding({})} onCheckout={() => setAdding({ instant: true })} onOpen={setOpenCustomer} onGo={setTab} />}
             {tab === "book" && <Book s={s} onOpen={setOpenCustomer} onAdd={(id) => setAdding({ customerId: id })} />}
             {tab === "collect" && <Collect s={s} offline={live.offline} onCheckout={() => setAdding({ instant: true })} />}
+            {tab === "items" && <OwnerItems s={s} />}
             {tab === "grow" && <Grow s={s} />}
             {tab === "transactions" && <TransactionDatabase embedded />}
           </motion.div>
@@ -549,7 +552,8 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
   const [other, setOther] = useState({ name: "", price: "" });
   const [busy, setBusy] = useState(false);
   const [itemQuery, setItemQuery] = useState("");
-  const items = CATALOG.filter((p) => !itemQuery || `${p.name} ${tr(p.name)}`.toLowerCase().includes(itemQuery.trim().toLowerCase()));
+  const shopItems = (s.items ?? []).filter((i) => i.status === "published" && (i.stock === null || i.stock > 0)).map((i) => ({ name: i.name, price: i.price, emoji: "🛍️", image: i.image }));
+  const items = [...shopItems, ...CATALOG.map((c) => ({ ...c, image: undefined as string | undefined }))].filter((p) => !itemQuery || `${p.name} ${tr(p.name)}`.toLowerCase().includes(itemQuery.trim().toLowerCase()));
 
   useEffect(() => { if (open) { setPurchase(!!instant); setSearch(""); setCheckout(null); setCustomerId(preset); setLines([]); setOther({ name: "", price: "" }); setItemQuery(""); } }, [open, preset, instant]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -613,7 +617,7 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
             const q = qtyOf(p.name);
             return (
               <button key={p.name} onClick={() => add(p.name, p.price)} aria-label={tr("{v0}, {v1} DH", { v0: tr(p.name), v1: p.price })} className={cn("group relative flex flex-col items-stretch rounded-[20px] border p-1.5 pb-2 text-center transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out active:scale-[0.94]", q ? "border-majorelle-bright/70 bg-majorelle/20 shadow-[0_0_0_3px_rgb(91_75_255/0.2)]" : "border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.07]")}>
-                <ProductPhoto name={p.name} emoji={p.emoji} />
+                <ProductPhoto name={p.name} emoji={p.emoji} src={p.image} />
                 <span className="mt-1 line-clamp-1 px-1 text-[12px] font-semibold">{tr(p.name)}</span>
                 <span className="tnum text-[11px] text-ink-soft">{fmtNum(p.price)}</span>
                 <AnimatePresence>{q > 0 && <motion.span key={q} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ type: "spring", duration: 0.35, bounce: 0.5 }} className="absolute -end-1.5 -top-1.5 grid size-7 place-items-center rounded-full bg-gradient-to-b from-[#ffcf5a] to-[#ff8a3d] text-[12px] font-bold text-[#2a1200] ring-2 ring-[#11133a]">{q}</motion.span>}</AnimatePresence>

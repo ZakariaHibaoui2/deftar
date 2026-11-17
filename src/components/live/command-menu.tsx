@@ -6,13 +6,13 @@
  */
 import { Command } from "cmdk";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Database, House, Plus, QrCode, Search, Sprout, UserRound } from "lucide-react";
+import { BookOpen, Database, House, Plus, QrCode, Search, ShoppingBasket, Sprout, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { balanceOf, type LiveState } from "@/lib/live/model";
 import { money } from "@/lib/money";
 
-type Tab = "today" | "book" | "collect" | "grow" | "transactions";
+type Tab = "today" | "book" | "items" | "collect" | "grow" | "transactions";
 export function CommandMenu({ s, onTab, onAdd, onInstant, onCustomer }: { s: LiveState; onTab: (t: Tab) => void; onAdd: (customerId?: string) => void; onInstant: () => void; onCustomer: (id: string) => void }) {
   const { t, dir } = useLang();
   const [open, setOpen] = useState(false);
@@ -53,7 +53,7 @@ export function CommandMenu({ s, onTab, onAdd, onInstant, onCustomer }: { s: Liv
                     ))}
                   </Command.Group>
                   <Command.Group heading={t("Screens")} className={group}>
-                    {([["today", "Today", House], ["book", "Karné", BookOpen], ["collect", "Collect", QrCode], ["grow", "Grow", Sprout], ["transactions", "Transactions", Database]] as const).map(([id, label, Icon]) => (
+                    {([["today", "Today", House], ["book", "Karné", BookOpen], ["items", "My items", ShoppingBasket], ["collect", "Collect", QrCode], ["grow", "Grow", Sprout], ["transactions", "Transactions", Database]] as const).map(([id, label, Icon]) => (
                       <Command.Item key={id} value={`${label} ${t(label)}`} onSelect={() => run(() => onTab(id))} className={item}><Icon className="size-4" />{t(label)}</Command.Item>
                     ))}
                   </Command.Group>

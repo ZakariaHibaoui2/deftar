@@ -106,6 +106,8 @@ export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string
   for (const l of s.listeners) {
     try { l(snap); } catch { /* listener gone */ }
   }
+  // a deleted item's photo goes with it
+  if (ok && a.type === "deleteItem") void import("@/lib/items/storage").then((m) => m.deleteItemImage(a.id)).catch(() => {});
   // WhatsApp / SMS notifications go through the queue; a failure there never affects the ledger
   if (ok) {
     try { onLedgerAction(a, s.state); } catch (e) { console.error("[notify] could not queue a notification", e); }
