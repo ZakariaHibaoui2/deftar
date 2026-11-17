@@ -45,3 +45,4 @@ lint.json
 .playwright-cli/
 
 !.env.example
+__pycache__/

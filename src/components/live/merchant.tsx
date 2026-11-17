@@ -4,7 +4,7 @@ import { digitsOnly, latinDigits, parseAmount } from "@/lib/digits";
 import { useT, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Check, Clock, House, Keyboard, LoaderCircle, LogOut, Mic, MicOff, Plus, QrCode, RotateCcw, Search, Send, ShieldCheck, Smartphone, Sprout, Truck, UserPlus, Wallet, X, Banknote, TrendingUp, ReceiptText, ShoppingBasket, Volume2, VolumeX } from "lucide-react";
+import { BookOpen, Check, Clock, House, Keyboard, LoaderCircle, LogOut, Mic, MicOff, Plus, QrCode, Search, Send, ShieldCheck, Smartphone, Sprout, Truck, UserPlus, Wallet, X, Banknote, TrendingUp, ReceiptText, ShoppingBasket, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fmtNum, money } from "@/lib/money";
@@ -76,7 +76,7 @@ function Merchant() {
 
   return (
     <AppShell
-      tabs={tabs} tab={tab} onTab={setTab} title={tr("Shop app · Hanout Si Ahmed")} onLogout={() => logout("staff")}
+      tabs={tabs} tab={tab} onTab={setTab} title={`${tr("Shop app")}${s?.merchant.name ? ` · ${s.merchant.name}` : ""}`} onLogout={() => logout("staff")}
       status={<ConnectionPill connected={live.connected} offline={live.offline} queued={live.queued} onToggle={() => live.setForcedOffline(!live.forcedOffline)} />}
       aside={s && tab !== "book" ? <ActivityPanel s={s} onOpen={setOpenCustomer} /> : undefined}
     >
@@ -904,7 +904,6 @@ function Grow({ s }: { s: LiveState }) {
       </div>
       <div className="mt-6 flex flex-wrap gap-2">
         <button onClick={() => logout("staff")} className="press flex items-center gap-2 rounded-2xl border border-stamp/40 bg-stamp-soft px-5 py-3.5 text-[14px] font-semibold text-stamp-deep"><LogOut className="size-4 rtl:rotate-180" />{tr("Log out")}</button>
-        <GhostButton className="w-auto py-3.5 text-[14px]" onClick={async () => { if (confirmReset()) { await live.send({ type: "reset" }); toast("Demo data reset", "info"); fx.react("wave"); } }}><RotateCcw className="size-4" />{tr("Reset demo data")}</GhostButton>
       </div>
     </div>
   );
@@ -1004,6 +1003,3 @@ function Restock({ s }: { s: LiveState }) {
   );
 }
 
-function confirmReset() {
-  return typeof window !== "undefined" && window.confirm("Reset all demo data for every device?");
-}

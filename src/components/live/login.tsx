@@ -12,24 +12,22 @@ import { useLive } from "@/lib/live/client";
 import { inputCls, PrimaryButton, useNow } from "./kit";
 import { PinPad } from "./customer";
 import { initials } from "./merchant";
-import { api, ensureDemoSession, fetchMe, type Me, type Preview } from "./auth-client";
+import { api, fetchMe, type Me, type Preview } from "./auth-client";
 import { ClickFxLayer, Companion, DotMatrix, fx, Mascot, Symbiote, type MascotMood } from "./fx2";
 import { LoopVideo, MEDIA } from "./media";
 
 type Role = "customer" | "shop" | "admin";
-type Step = "roles" | "enter" | "code" | "profile" | "pin" | "demo" | "demo-pin" | "staff-pin";
+type Step = "roles" | "enter" | "code" | "profile" | "pin" | "open-shop" | "admin";
 const ease = [0.16, 1, 0.3, 1] as const;
 
 /** kept for older imports; sessions now live in a secure server cookie */
 export const session = { get: (_k: string) => null as string | null, set: (_k: string, _v: string) => {}, clear: (_k: string) => {} };
 
-/** Redirect to /login unless the server session has this role (projector frames pass ?demo=1). */
+/** Redirect to /login unless the server session has this role. */
 export function useRequireRole(role: "shop" | "admin") {
   const [ok, setOk] = useState(false);
   useEffect(() => {
     (async () => {
-      const q = new URLSearchParams(window.location.search);
-      if (q.get("demo") === "1") await ensureDemoSession();
       const me = await fetchMe();
       if ((role === "shop" && me.shop) || (role === "admin" && me.admin)) { setOk(true); return; }
       window.location.replace(`/login?role=${role}&next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
@@ -109,7 +107,9 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [sentTo, setSentTo] = useState("");
   const [sentAt, setSentAt] = useState(0);
-  const [demoId, setDemoId] = useState<string | null>(null);
+  const [shopName, setShopName] = useState("");
+  const [city, setCity] = useState("");
+  const [adminCode, setAdminCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState(false);
@@ -118,8 +118,8 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const r = q.get("role") as Role | null;
-    if (r === "customer") { setRole(r); setStep("enter"); }
-    if (r === "shop" || r === "admin") { setRole(r); setStep("staff-pin"); }
+    if (r === "customer" || r === "shop") { setRole(r); setStep("enter"); }
+    if (r === "admin") { setRole(r); setStep("admin"); }
     setNext(q.get("next"));
   }, []);
 
@@ -137,6 +137,26 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     if (!r.ok) return fail(r.error);
     setSentTo(r.sentTo); setSentAt(Date.now()); setPreview(r.preview ?? null); setCode(""); setStep("code"); setBusy(false);
   };
+  // after a real sign-in: customers open their karné; owners open their shop (or set it up the first time)
+  const signedIn = async () => {
+    if (role !== "shop") return done("/c");
+    const m = await fetchMe();
+    if (m.shop) return done("/m");
+    if (!m.storeOpen) { setName((v) => v || m.user?.name || ""); setStep("open-shop"); setBusy(false); return; }
+    fail("This shop already has an owner");
+  };
+  const openShop = async () => {
+    setBusy(true); setErr("");
+    const r = await live.send({ type: "openShop", name: shopName, city, owner: name, ownerUid: "" });
+    if (!r.ok) return fail(r.error);
+    done("/m");
+  };
+  const adminLogin = async () => {
+    setBusy(true); setErr("");
+    const r = await api("/api/auth/admin", { code: adminCode });
+    if (!r.ok) { setAdminCode(""); return fail(r.error ?? "Wrong code"); }
+    done("/admin");
+  };
   const verify = async (c: string) => {
     setBusy(true); setErr("");
     const r = await api<{ isNew: boolean; signupToken?: string; needPin?: boolean }>("/api/auth/verify", { channel, target, code: c });
@@ -144,42 +164,33 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     if (r.isNew) { setSignupToken(r.signupToken ?? ""); setStep("profile"); setBusy(false); return; }
     // existing account + code not really delivered: also prove it's you with your PIN
     if (r.needPin) { setPin(""); setStep("pin"); setBusy(false); return; }
-    done("/c");
+    signedIn();
   };
   const signup = async () => {
     setBusy(true); setErr("");
-    const r = await api("/api/auth/signup", { signupToken, name, pin });
+    const r = await api("/api/auth/signup", { signupToken, name, pin, role: role === "shop" ? "shop" : "customer" });
     if (!r.ok) return fail(r.error);
-    done("/c");
+    signedIn();
   };
   const pinLogin = async (p: string) => {
     setBusy(true); setErr("");
     const r = await api("/api/auth/pin", { target, pin: p });
     if (!r.ok) { setPin(""); return fail(r.error ?? "Wrong PIN"); }
-    done("/c");
-  };
-  const demoLogin = async (p: string) => {
-    setBusy(true); setErr("");
-    const r = await api("/api/auth/demo", role === "customer" ? { role, customerId: demoId, pin: p } : { role, pin: p });
-    if (!r.ok) { setPin(""); return fail(r.error ?? "Wrong PIN"); }
-    done(role === "customer" ? "/c" : role === "shop" ? "/m" : "/admin");
+    signedIn();
   };
 
   useEffect(() => { if (code.length === 6 && step === "code" && !busy) verify(code); }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (pin.length !== 4 || busy) return;
     if (step === "pin") pinLogin(pin);
-    if (step === "demo-pin" || step === "staff-pin") demoLogin(pin);
   }, [pin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const back = () => {
     setErr(""); setPin(""); setCode("");
     if (step === "code" || step === "pin") setStep("enter");
-    else if (step === "demo-pin") setStep("demo");
-    else if (step === "demo" || step === "profile") setStep("enter");
+    else if (step === "profile") setStep("enter");
     else { setStep("roles"); setRole(null); }
   };
-  const demoCust = s?.customers.find((c) => c.id === demoId);
   const valid = channel === "email" ? /^\S+@\S+\.\S+$/.test(target.trim()) : target.replace(/\D/g, "").length >= 9;
 
   // Dafti's mood and line follow the flow
@@ -193,9 +204,8 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
       code: tr("Check your messages: 6 digits."),
       profile: tr("Nice to meet you! Pick a name and a secret PIN."),
       pin: tr("Type your 4-digit PIN."),
-      demo: tr("Pick a neighbour to try Dafter."),
-      "demo-pin": tr("Type your 4-digit PIN."),
-      "staff-pin": tr("Type your 4-digit PIN."),
+      "open-shop": tr("Last step: tell your customers who you are."),
+      admin: tr("Operations team only."),
     } as Record<Step, string>)[step];
 
   const continueAs = me && (me.customerId || me.shop) ? (
@@ -264,7 +274,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     <ul className="mt-5 grid gap-3">
                       {ROLES.map((r, i) => (
                         <motion.li key={r.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 + i * 0.06, duration: 0.45, ease }}>
-                          <button onClick={() => { setRole(r.id); setStep(r.id === "customer" ? "enter" : "staff-pin"); setErr(""); fx.react("happy"); }}
+                          <button onClick={() => { setRole(r.id); setStep("enter"); setErr(""); fx.react("happy"); }}
                             className={cn("press group relative flex w-full items-center gap-4 overflow-hidden rounded-[24px] p-4 text-start shadow-[0_22px_44px_-26px_rgb(0_0_0/0.9),inset_0_1px_0_rgb(255_255_255/0.25)]", r.hero, r.ink)}>
                             <span aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.12]" />
                             <span className="relative grid size-14 shrink-0 place-items-center rounded-2xl bg-white/20 shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] backdrop-blur transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105"><r.icon className="size-7" /></span>
@@ -276,7 +286,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     </ul>
                     <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4 text-[12.5px] text-ink-soft">
                       <span className="flex items-center gap-1.5"><Lock className="size-3.5" />{tr("Secured by codes, PIN and fingerprint")}</span>
-                      <a href="/admin" className="shrink-0 font-semibold text-ink-soft underline-offset-4 hover:text-ink hover:underline">{tr("Admin console")}</a>
+                      <button onClick={() => { setRole("admin"); setStep("admin"); setErr(""); }} className="shrink-0 font-semibold text-ink-soft underline-offset-4 hover:text-ink hover:underline">{tr("Admin console")}</button>
                     </div>
                   </>
                 )}
@@ -303,13 +313,6 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     {err && <ErrLine text={tr(err)} />}
                     <PrimaryButton className="mt-4" disabled={!valid || busy} onClick={sendCode}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowRight className="size-4 rtl:rotate-180" />}{tr("Send me a code")}</PrimaryButton>
                     <button disabled={!valid} onClick={() => { setStep("pin"); setPin(""); setErr(""); }} className="press mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[14px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40"><KeyRound className="size-4" />{tr("I already have a PIN")}</button>
-                    <div className="mt-4 border-t border-white/10 pt-4">
-                      <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-soft">{tr("For the jury: demo accounts")}</p>
-                      <button onClick={() => { setStep("demo"); setErr(""); }} className="press mt-2 flex w-full items-center gap-3 rounded-2xl border border-saffron/30 bg-saffron-soft p-3 text-start">
-                        <div className="flex -space-x-2 rtl:space-x-reverse">{(s?.customers ?? []).slice(0, 4).map((c) => <span key={c.id} className="rounded-full ring-2 ring-[#33260f]"><Avatar short={initials(c.name)} hue={c.hue} size={30} /></span>)}</div>
-                        <span className="flex-1 text-[14px] font-semibold text-saffron-deep">{tr("Try as Fatima or a neighbour")}</span><Sparkles className="size-4 text-saffron" />
-                      </button>
-                    </div>
                   </>
                 )}
 
@@ -339,29 +342,31 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
 
                 {step === "pin" && <PinStep title={tr("Enter your PIN")} sub={target} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy} />}
 
-                {step === "demo" && (
+                {step === "open-shop" && (
                   <>
-                    <h1 className="text-[28px] font-semibold tracking-[-0.045em]">{tr("Demo accounts")}</h1>
-                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Every demo account uses PIN 1234.")}</p>
-                    <ul className="mt-4 grid gap-2">
-                      {(s?.customers ?? []).map((x, i) => (
-                        <motion.li key={x.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 4) * 0.05, duration: 0.35, ease }}>
-                          <button onClick={() => { setDemoId(x.id); setStep("demo-pin"); setPin(""); }} className="press flex w-full items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.04] p-3 text-start hover:bg-white/[0.08]">
-                            <Avatar short={initials(x.name)} hue={x.hue} />
-                            <span className="flex-1"><span className="block text-[15px] font-semibold">{tr(x.name)}</span><span dir="ltr" className="text-[12px] text-ink-soft">{x.phone}</span></span>
-                            <ArrowRight className="size-4 text-ink-soft rtl:rotate-180" />
-                          </button>
-                        </motion.li>
-                      ))}
-                    </ul>
+                    <span className="hero-saffron grid size-14 place-items-center rounded-2xl text-[#2a1200] shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]"><Store className="size-7" /></span>
+                    <h1 className="mt-4 text-[28px] font-semibold tracking-[-0.045em]">{tr("Open your shop")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Your customers will see this name on their karné and receipts.")}</p>
+                    <label className="mt-5 block"><span className="text-[13px] font-medium text-ink-soft">{tr("Shop name")}</span>
+                      <input className={cn(inputCls, "mt-1.5")} placeholder={tr("e.g. Hanout Al Baraka")} value={shopName} onChange={(e) => setShopName(e.target.value)} maxLength={40} autoFocus /></label>
+                    <label className="mt-3 block"><span className="text-[13px] font-medium text-ink-soft">{tr("City / neighbourhood")}</span>
+                      <input className={cn(inputCls, "mt-1.5")} placeholder={tr("e.g. Fès · Bab Ftouh")} value={city} onChange={(e) => setCity(e.target.value)} maxLength={40} /></label>
+                    <label className="mt-3 block"><span className="text-[13px] font-medium text-ink-soft">{tr("Your name")}</span>
+                      <input className={cn(inputCls, "mt-1.5")} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" /></label>
+                    {err && <ErrLine text={tr(err)} center />}
+                    <PrimaryButton className="mt-5" disabled={shopName.trim().length < 2 || busy} onClick={openShop}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Store className="size-4" />}{tr("Open my shop")}</PrimaryButton>
                   </>
                 )}
 
-                {step === "demo-pin" && demoCust && <PinStep title={tr(demoCust.name)} sub={tr("Demo PIN 1234")} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy} avatar={<Avatar short={initials(demoCust.name)} hue={demoCust.hue} size={64} />} />}
-
-                {step === "staff-pin" && role && role !== "customer" && (
-                  <PinStep title={role === "shop" ? s?.merchant.name ?? "Your shop" : tr("Dafter operations")} sub={role === "shop" ? tr("Shop PIN · demo 0000") : tr("Admin code · demo 2026")} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy}
-                    avatar={<span className={cn("grid size-16 place-items-center rounded-2xl shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]", role === "shop" ? "hero-saffron text-[#2a1200]" : "hero-zellige text-white")}>{role === "shop" ? <Store className="size-7" /> : <ShieldCheck className="size-7" />}</span>} />
+                {step === "admin" && (
+                  <>
+                    <span className="hero-zellige grid size-14 place-items-center rounded-2xl text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]"><ShieldCheck className="size-7" /></span>
+                    <h1 className="mt-4 text-[28px] font-semibold tracking-[-0.045em]">{tr("Dafter operations")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Enter the operations code set on this server.")}</p>
+                    <input type="password" className={cn(inputCls, "mt-5")} placeholder={tr("Admin code")} value={adminCode} onChange={(e) => { setAdminCode(e.target.value); setErr(""); }} autoComplete="current-password" autoFocus onKeyDown={(e) => e.key === "Enter" && adminCode.length >= 6 && adminLogin()} />
+                    {err && <ErrLine text={tr(err)} center />}
+                    <PrimaryButton className="mt-4" disabled={adminCode.length < 6 || busy} onClick={adminLogin}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowRight className="size-4 rtl:rotate-180" />}{tr("Sign in")}</PrimaryButton>
+                  </>
                 )}
               </motion.div>
             </AnimatePresence>

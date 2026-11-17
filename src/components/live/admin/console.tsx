@@ -72,11 +72,6 @@ function Console() {
     if (r.ok) { notify(true, "Offline payments settled through the switch"); fx.burst("coins"); }
     else notify(false, r.error ?? "Error");
   };
-  const reset = async () => {
-    const r = await live.send({ type: "reset" });
-    if (r.ok) { seen.current = null; setOpenId(null); notify(true, "Demo reset. Every phone is back to the seed."); fx.react("wave"); }
-    else notify(false, r.error ?? "Error");
-  };
 
   const adminName = me?.user?.name ?? t("Ops admin");
 
@@ -155,7 +150,7 @@ function Console() {
               <aside className="min-w-0 space-y-4">
                 <FraudPanel s={s} now={now} onSimulate={simulate} onResolve={resolve} onOpen={setOpenId} />
                 <CustomersPanel s={s} send={live.send} notify={notify} />
-                <DemoControls queued={k.queued} onSync={sync} onReset={reset} />
+                <DemoControls queued={k.queued} onSync={sync} />
               </aside>
             </div>
           </>

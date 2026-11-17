@@ -7,7 +7,10 @@ import { addCustomerServer } from "@/lib/live/server-store";
 
 type SignupToken = { purpose: "signup"; channel: Channel; target: string; exp: number };
 
-/** POST {signupToken, name, pin} → creates a live customer + user account, signs in. */
+/**
+ * POST {signupToken, name, pin, role?} → creates the user account (only after the phone/email code was verified) and signs in.
+ * role "customer" (default) also opens their karné at the store; role "shop" is a store owner, who then opens the shop.
+ */
 export async function POST(req: Request) {
   const b = await body(req);
   if ("res" in b) return b.res;
@@ -21,7 +24,8 @@ export async function POST(req: Request) {
   const pin = b.data.pin;
 
   const { hash, salt } = hashPin(pin);
-  const customerId = randomId("c-");
+  const asOwner = b.data.role === "shop";
+  const customerId = asOwner ? undefined : randomId("c-");
   // reserve the target first so two parallel signups with the same token cannot both win
   const reserved = await mutate((d, now) => {
     if (findByTarget(d, tok.channel, tok.target)) return null;
@@ -31,7 +35,7 @@ export async function POST(req: Request) {
       ...(tok.channel === "email" ? { email: tok.target } : { phone: tok.target }),
       emailVerified: tok.channel === "email",
       phoneVerified: tok.channel === "phone",
-      customerId,
+      ...(customerId ? { customerId } : {}),
       pinHash: hash,
       pinSalt: salt,
       cards: [],
@@ -42,7 +46,7 @@ export async function POST(req: Request) {
   });
   if (!reserved) return fail("An account already uses this email or phone. Sign in instead.", 409);
 
-  const live = await addCustomerServer({ id: customerId, name, phone: tok.channel === "phone" ? maskPhone(tok.target) : "—", limit: 500, pin });
+  const live = customerId ? await addCustomerServer({ id: customerId, name, phone: tok.channel === "phone" ? maskPhone(tok.target) : "—", limit: 500, pin }) : { ok: true as const, error: undefined };
   if (!live.ok) {
     await mutate((d) => { d.users = d.users.filter((u) => u.id !== reserved.id); });
     return fail(live.error ?? "Could not create your account", 422);

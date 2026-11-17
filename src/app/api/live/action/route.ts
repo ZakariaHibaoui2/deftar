@@ -3,6 +3,15 @@ import { sameOrigin } from "@/lib/auth/http";
 import { getSession, type Session } from "@/lib/auth/session";
 import type { Action } from "@/lib/live/model";
 import { dispatch, entryOwner, validate } from "@/lib/live/server-store";
+import { read as readAuth } from "@/lib/auth/store";
+
+/** DAFTER_SHOP_OWNERS (comma-separated emails / +212 phones) limits who may open the store. Empty = any verified account. */
+async function mayOpenShop(uid: string) {
+  const allow = (process.env.DAFTER_SHOP_OWNERS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!allow.length) return true;
+  const u = (await readAuth()).users.find((x) => x.id === uid);
+  return !!u && ((!!u.email && u.emailVerified && allow.includes(u.email.toLowerCase())) || (!!u.phone && u.phoneVerified && allow.includes(u.phone)));
+}
 
 const hits = new Map<string, number[]>();
 
@@ -39,8 +48,14 @@ async function authorize(a: Action, s: Session | null): Promise<Verdict> {
       return asRole("shop");
     case "simulateFraud":
     case "resolveFraud":
-    case "reset":
       return asRole("admin");
+    case "openShop":
+      // any verified account may open the store while it has no owner (or only the listed owners: DAFTER_SHOP_OWNERS)
+      return !s?.uid ? "signin" : (await mayOpenShop(s.uid)) ? "ok" : "forbidden";
+    case "saveItem":
+    case "deleteItem":
+      // only the store owner manages the store's items (not the admin console)
+      return asRole("shop");
     default:
       return "forbidden";
   }
@@ -64,6 +79,8 @@ export async function POST(req: Request) {
   if (verdict === "signin") return Response.json({ ok: false, error: "Please sign in" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   if (verdict === "forbidden") return Response.json({ ok: false, error: "Not allowed for this account" }, { status: 403, headers: { "Cache-Control": "no-store" } });
 
-  const res = await dispatch(action);
+  const session = await getSession(req);
+  // the owner is always the signed-in account, never what the client sends
+  const res = await dispatch(action.type === "openShop" ? { ...action, ownerUid: session?.uid ?? "" } : action);
   return Response.json(res.ok ? { ok: true, state: res.state } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers: { "Cache-Control": "no-store" } });
 }

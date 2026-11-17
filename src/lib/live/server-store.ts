@@ -11,7 +11,7 @@ type Listener = (snap: Snapshot) => void;
 type Store = { state: LiveState; events: LiveEvent[]; seq: number; listeners: Set<Listener>; saveTimer?: NodeJS.Timeout; loaded: Promise<void> };
 
 const FILE = path.join(process.env.DAFTER_DATA_DIR || path.join(process.cwd(), ".data"), "live.json");
-const TYPES = new Set<Action["type"]>(["createCheckout", "payCheckout", "addCredit", "topUp", "sign", "reject", "pay", "sync", "addCustomer", "setLimit", "simulateFraud", "resolveFraud", "acceptOffer", "reset", "grantConsent", "revokeConsent"]);
+const TYPES = new Set<Action["type"]>(["createCheckout", "payCheckout", "addCredit", "topUp", "sign", "reject", "pay", "sync", "addCustomer", "setLimit", "simulateFraud", "resolveFraud", "acceptOffer", "grantConsent", "revokeConsent", "openShop", "saveItem", "deleteItem"]);
 
 const g = globalThis as unknown as { __dafterLive?: Store };
 
@@ -25,7 +25,7 @@ function store(): Store {
           try { data = JSON.parse(await fs.readFile(FILE, "utf8")); }
           catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
         }
-        // data saved before wallets existed is replaced by fresh demo data
+        // data saved before wallets existed is not loaded (the store starts empty)
         if (data.state?.customers && data.state.entries && data.state.customers.every((c) => typeof c.wallet === "number")) s.state = data.state;
         if (Array.isArray(data.events)) { s.events = data.events.slice(-200); s.seq = s.events.at(-1)?.seq ?? 0; }
         if (!saved) commitLedger(s.state, s.events);
@@ -45,6 +45,13 @@ export async function snapshot(): Promise<Snapshot> {
   const s = store();
   await s.loaded;
   return { state: redact(s.state), events: s.events.slice(-60) };
+}
+
+/** The store owner's account id (undefined until a verified user opens the shop). */
+export async function storeOwnerUid() {
+  const s = store();
+  await s.loaded;
+  return s.state.merchant.ownerUid;
 }
 
 /** Server-only: a live customer including the real PIN, for server-side PIN checks. */
@@ -105,6 +112,19 @@ export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string
   }
   // the returned state goes to clients (POST /api/live/action), so it is redacted too
   return { ok, error: res.error, state: pub };
+}
+
+/**
+ * A signed-in account whose karné is missing from the ledger (e.g. after the data cleanup) gets an empty one back.
+ * `pin` is the account's real PIN when we have it (PIN sign-in); otherwise a random one (they sign lines by fingerprint or SMS).
+ */
+export async function ensureCustomer(u: { customerId?: string; name: string; phone?: string }, pin?: string) {
+  if (!u.customerId) return;
+  const s = store();
+  await s.loaded;
+  if (s.state.customers.some((c) => c.id === u.customerId)) return;
+  const masked = u.phone ? `${u.phone.slice(0, 5)} ${u.phone[5]}•• •• ${u.phone.slice(-2)}` : "—";
+  await dispatch({ type: "addCustomer", id: u.customerId, name: u.name, phone: masked, limit: 500, pin: pin && /^\d{4}$/.test(pin) ? pin : String(Math.floor(1000 + Math.random() * 9000)) });
 }
 
 /** Server-side customer creation (used by /api/auth/signup; bypasses the HTTP authorization layer). */

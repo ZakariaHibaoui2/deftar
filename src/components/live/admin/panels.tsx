@@ -215,36 +215,18 @@ export function SwitchLog({ events }: { events: LiveEvent[] }) {
   );
 }
 
-/* ------------------------------ Demo controls ------------------------------ */
+/* ------------------------------ Offline queue ------------------------------ */
 
-export function DemoControls({ queued, onSync, onReset }: { queued: number; onSync: () => Promise<void>; onReset: () => Promise<void> }) {
+export function DemoControls({ queued, onSync }: { queued: number; onSync: () => Promise<void> }) {
   const { t } = useLang();
-  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
-    <Panel title={t("Demo controls")} icon={<RotateCcw className="size-4 text-[#9b9fb4]" />}>
+    <Panel title={t("Offline queue")} icon={<RotateCcw className="size-4 text-[#9b9fb4]" />}>
       <div className="space-y-2 p-3">
         <button disabled={!queued || busy} onClick={async () => { setBusy(true); try { await onSync(); } finally { setBusy(false); } }}
           className="flex w-full items-center justify-between rounded-lg border border-white/[0.08] px-3 py-2 text-[12.5px] font-medium text-[#e4e5ee] hover:bg-white/5 disabled:opacity-40">
           {t("Settle offline queue")}<span dir="ltr" className="font-mono text-[#8fd0ff]">{queued}</span>
         </button>
-        <AnimatePresence mode="wait" initial={false}>
-          {!confirm ? (
-            <motion.button key="a" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirm(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#f04438]/30 px-3 py-2 text-[12.5px] font-semibold text-[#ff9b93] hover:bg-[#f04438]/10">
-              <RotateCcw className="size-3.5" />{t("Reset demo")}
-            </motion.button>
-          ) : (
-            <motion.div key="b" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-lg border border-[#f04438]/40 bg-[#f04438]/[0.07] p-3" role="alertdialog" aria-label={t("Reset demo")}>
-              <p className="text-[12.5px] font-semibold text-[#ffb4ae]">{t("Wipe every transaction and alert?")}</p>
-              <p className="mt-0.5 text-[11.5px] text-[#9b9fb4]">{t("All phones go back to the seeded notebook. This can't be undone.")}</p>
-              <div className="mt-2.5 flex gap-1.5">
-                <button disabled={busy} onClick={async () => { setBusy(true); try { await onReset(); setConfirm(false); } finally { setBusy(false); } }} className="flex-1 rounded-lg bg-[#f04438] px-2 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50">{busy ? t("Resetting…") : t("Yes, reset")}</button>
-                <button autoFocus onClick={() => setConfirm(false)} className="flex-1 rounded-lg border border-white/10 px-2 py-1.5 text-[12px] font-semibold text-[#e4e5ee]">{t("Cancel")}</button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     </Panel>
   );

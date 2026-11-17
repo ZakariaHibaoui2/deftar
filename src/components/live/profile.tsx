@@ -56,7 +56,6 @@ export function ProfileSheet({ open, onClose, me, refresh }: { open: boolean; on
             <div className="space-y-6">
               {!u ? (
                 <div className="space-y-3">
-                  <p className="rounded-2xl bg-paper-3 p-4 text-[14px] text-ink-soft">{tr("You're using a demo account. Sign in with your phone or email to add cards, get receipts by email and secure your account.")}</p>
                   <PrimaryButton onClick={() => window.location.assign("/login?role=customer")}>{tr("Sign in or create an account")}</PrimaryButton>
                 </div>
               ) : (

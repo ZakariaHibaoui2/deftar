@@ -12,7 +12,8 @@ export type User = {
   phone?: string;
   emailVerified: boolean;
   phoneVerified: boolean;
-  customerId: string;
+  /** the person's karné at the store; a store owner who isn't also a customer has none */
+  customerId?: string;
   pinHash: string;
   pinSalt: string;
   cards: Card[];
@@ -116,7 +117,7 @@ export function toPublic(u: User): PublicUser {
     ...(u.phone ? { phone: u.phone } : {}),
     emailVerified: u.emailVerified,
     phoneVerified: u.phoneVerified,
-    customerId: u.customerId,
+    customerId: u.customerId ?? "",
     cards: u.cards.map((c) => ({ ...c })),
     hasPin: Boolean(u.pinHash),
   };

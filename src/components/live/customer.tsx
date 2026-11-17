@@ -5,7 +5,7 @@ import { useLang, useT } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
 import { Receipt } from "./receipt";
-import { api, brandLabel, ensureDemoSession, fetchMe, logout, useMe, type Card, type Preview } from "./auth-client";
+import { api, brandLabel, fetchMe, logout, useMe, type Card, type Preview } from "./auth-client";
 import { ProfileSheet } from "./profile";
 import { PreviewBubble } from "./login";
 import { ArrowDownLeft, ArrowUpRight, BadgeCheck, Check, ChevronRight, CreditCard, Delete, Fingerprint, KeyRound, LoaderCircle, LogOut, Mail, MessageSquareText, Plus, QrCode, ReceiptText, Settings, ShieldCheck, Sparkles, Store, Users, Wallet } from "lucide-react";
@@ -52,8 +52,6 @@ function Customer() {
   useEffect(() => {
     (async () => {
       const q = new URLSearchParams(window.location.search);
-      // ?as=<customerId> = projector demo frame: get a demo session first
-      if (q.get("as")) await ensureDemoSession();
       const m = await fetchMe();
       setMe(m.customerId);
       if (q.get("pay")) setTab("pay");
@@ -209,7 +207,7 @@ function MyTab({ s, id, cards, newCard, signedIn, onSign, onPay, onTopUp, onRece
           <Tilt3D max={6} round="rounded-[30px]">
             <section className="hero-majorelle relative h-full overflow-hidden rounded-[30px] p-5 text-white shadow-[0_34px_70px_-34px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.3)] sm:p-6">
               <span aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.1]" />
-              <p className="relative text-[13px] font-medium text-white/80">{tr("You owe Hanout Si Ahmed")}</p>
+              <p className="relative text-[13px] font-medium text-white/80">{tr("You owe {shop}", { shop: s.merchant.name ? tr(s.merchant.name) : tr("the shop") })}</p>
               <DotMoney value={owed} className="relative mt-3 text-[38px]" color="#ffffff" />
               <div className="relative mt-4 h-2 overflow-hidden rounded-full bg-white/15" aria-hidden>
                 <motion.div initial={{ width: 0 }} animate={{ width: `${used * 100}%` }} transition={{ duration: 0.9, ease }} className={cn("h-full rounded-full", used > 0.85 ? "bg-[#ffb020]" : "bg-gradient-to-r from-[#5cf0c8] to-[#ffffff]")} />

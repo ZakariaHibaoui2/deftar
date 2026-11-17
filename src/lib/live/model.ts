@@ -108,10 +108,29 @@ export type Offer = {
   acceptedAt?: number;
 };
 
+/** An item the store owner publishes: shown to every customer of the store when published. */
+export type StoreItem = {
+  id: string;
+  name: string;
+  price: number;
+  description: string;
+  /** URL of the optimized WebP photo (uploaded by the owner), or none */
+  image?: string;
+  /** units left; null = no stock tracking ("available") */
+  stock: number | null;
+  status: "draft" | "published";
+  createdAt: number;
+  updatedAt: number;
+  publishedAt?: number;
+};
+
 export type LiveState = {
   checkouts?: Checkout[];
   version: number;
-  merchant: { id: string; name: string; owner: string; first: string; city: string; since: number; cashToday: number };
+  /** The store. Empty until a real, verified user opens it (ownerUid = that user's account id). */
+  merchant: { id: string; name: string; owner: string; first: string; city: string; since: number; cashToday: number; ownerUid?: string };
+  /** items published by the owner (drafts are hidden from customers) */
+  items?: StoreItem[];
   customers: Customer[];
   entries: Entry[];
   alerts: FraudAlert[];
@@ -136,7 +155,10 @@ export type Action =
   | { type: "simulateFraud"; id: string; customerId: string; amount: number; verdict?: { score: number; factors: { label: string; weight: number }[]; model?: FraudAlert["model"] } }
   | { type: "resolveFraud"; alertId: string; status: "confirmed" | "cleared" }
   | { type: "acceptOffer" }
-  | { type: "reset" };
+  /** a signed-in user opens the store; ownerUid is set by the server from the session, never by the client */
+  | { type: "openShop"; name: string; city: string; owner: string; ownerUid: string }
+  | { type: "saveItem"; id: string; name: string; price: number; description: string; image?: string; stock: number | null; status: StoreItem["status"] }
+  | { type: "deleteItem"; id: string };
 
 export type ApplyResult = { state: LiveState; error?: string };
 
@@ -144,45 +166,24 @@ export type ApplyResult = { state: LiveState; error?: string };
 /* Seed                                                                */
 /* ------------------------------------------------------------------ */
 
-export const MERCHANT_ID = "hanout-si-ahmed";
+export const MERCHANT_ID = "store-1";
 
+/** A new install: no store owner, no customers, no lines. Everything is created by real, verified users. */
 export function seedState(now: number): LiveState {
-  const h = 3600e3;
-  const d = 24 * h;
-  const customers: Customer[] = [
-    { id: "c-fatima", name: "Fatima Zahra B.", phone: "+212 6•• •• 47", hue: 274, limit: 1000, since: "2019", pin: "1234", wallet: 54, family: ["c-hamza"] },
-    { id: "c-youssef", name: "Youssef El Idrissi", phone: "+212 6•• •• 12", hue: 27, limit: 1300, since: "2021", pin: "1234", wallet: 0 },
-    { id: "c-benali", name: "Mme Benali", phone: "+212 6•• •• 80", hue: 165, limit: 800, since: "2008", pin: "1234", wallet: 120 },
-    { id: "c-hamza", name: "Hamza A.", phone: "+212 7•• •• 03", hue: 75, limit: 300, since: "2025", pin: "1234", wallet: 35, family: ["c-fatima"] },
-    { id: "c-khadija", name: "Khadija Amrani", phone: "+212 6•• •• 59", hue: 320, limit: 600, since: "2016", pin: "1234", wallet: 80 },
-    { id: "c-omar", name: "Omar Tazi", phone: "+212 6•• •• 31", hue: 220, limit: 500, since: "2012", pin: "1234", wallet: 210 },
-  ];
-  const e = (id: string, customerId: string, kind: Entry["kind"], amount: number, ago: number, items?: string, source: Entry["source"] = kind === "credit" ? "voice" : "qr"): Entry => ({
-    id, customerId, kind, amount, items, source,
-    status: kind === "credit" ? "signed" : "settled",
-    createdAt: now - ago, signedWith: kind === "credit" ? "fingerprint" : undefined, signedAt: kind === "credit" ? now - ago + 60e3 : undefined,
-  });
-  const entries: Entry[] = [
-    { ...e("s-1", "c-fatima", "credit", 214, 9 * d, "Flour, oil, tea"), lines: [{ name: "Flour 5kg", qty: 2, price: 30 }, { name: "Olive oil 1L", qty: 2, price: 72.5 }, { name: "Tea 200g", qty: 1, price: 9 }] },
-    { ...e("s-2", "c-fatima", "credit", 98, 4 * d, "Milk, eggs, bread"), lines: [{ name: "Milk 1L", qty: 8, price: 7 }, { name: "Eggs ×6", qty: 4, price: 9 }, { name: "Bread", qty: 4, price: 1.5 }] },
-    e("s-3", "c-youssef", "credit", 860, 38 * d, "Monthly groceries"),
-    e("s-4", "c-youssef", "credit", 380, 21 * d, "Gas bottle, rice"),
-    e("s-5", "c-benali", "credit", 540, 14 * d, "Groceries"),
-    e("s-6", "c-hamza", "credit", 120, 4 * d, "Bread, milk"),
-    e("s-7", "c-khadija", "credit", 86, 2 * d, "Bread, milk, eggs"),
-    e("s-8", "c-omar", "credit", 150, 12 * d, "Groceries"),
-    e("s-9", "c-omar", "payment", 150, 3 * d, undefined, "qr"),
-  ];
   return {
     version: 1,
-    merchant: { id: MERCHANT_ID, name: "Hanout Si Ahmed", owner: "Ahmed Berrada", first: "Ahmed", city: "Fès · Bab Ftouh", since: 1998, cashToday: 1180 },
-    customers,
-    entries,
+    merchant: { id: MERCHANT_ID, name: "", owner: "", first: "", city: "", since: new Date(now).getUTCFullYear(), cashToday: 0 },
+    customers: [],
+    entries: [],
+    items: [],
     alerts: [],
     offer: null,
-    historyMonths: 13,
+    historyMonths: 0,
   };
 }
+
+/** Items customers can see: published ones, newest first. */
+export const publishedItems = (s: LiveState) => (s.items ?? []).filter((x) => x.status === "published");
 
 /* ------------------------------------------------------------------ */
 /* Derived values                                                      */
@@ -322,8 +323,37 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
         checkouts: s.checkouts!.map((x) => x.id === checkout.id ? { ...x, status: "paid", paidAt: now, paidBy: c.id, paymentId: id } : x),
       });
     }
-    case "reset":
-      return { state: { ...seedState(now), version: s.version + 1 } };
+    case "openShop": {
+      const name = a.name.trim().replace(/\s+/g, " ");
+      const owner = a.owner.trim().replace(/\s+/g, " ");
+      if (!a.ownerUid) return fail(s, "Please sign in");
+      if (s.merchant.ownerUid && s.merchant.ownerUid !== a.ownerUid) return fail(s, "This shop already has an owner");
+      if (name.length < 2 || name.length > 40) return fail(s, "Enter your shop's name (2 to 40 characters)");
+      if (a.city.trim().length > 40) return fail(s, "City name is too long");
+      return ok({ ...s, merchant: { ...s.merchant, name, city: a.city.trim(), owner: owner || s.merchant.owner, first: (owner || s.merchant.owner).split(" ")[0] ?? "", ownerUid: a.ownerUid, since: s.merchant.ownerUid ? s.merchant.since : new Date(now).getUTCFullYear() } });
+    }
+    case "saveItem": {
+      const name = a.name.trim().replace(/\s+/g, " ");
+      if (!a.id || a.id.length > 60) return fail(s, "Invalid item");
+      if (name.length < 2 || name.length > 40) return fail(s, "Enter the item's name (2 to 40 characters)");
+      if (!money(a.price)) return fail(s, "Enter a price above 0");
+      if (typeof a.description !== "string" || a.description.length > 200) return fail(s, "Keep the description under 200 characters");
+      if (a.stock !== null && (!Number.isInteger(a.stock) || a.stock < 0 || a.stock > 100000)) return fail(s, "Stock must be a whole number");
+      if (a.status !== "draft" && a.status !== "published") return fail(s, "Choose draft or published");
+      if (a.image !== undefined && (typeof a.image !== "string" || !/^\/api\/items\/[\w-]+\/image(\?v=\d+)?$/.test(a.image))) return fail(s, "Invalid image");
+      const items = s.items ?? [];
+      const prev = items.find((x) => x.id === a.id);
+      const item: StoreItem = {
+        id: a.id, name, price: round2(a.price), description: a.description.trim(), image: a.image ?? prev?.image, stock: a.stock, status: a.status,
+        createdAt: prev?.createdAt ?? now, updatedAt: now,
+        publishedAt: a.status === "published" ? (prev?.publishedAt ?? now) : prev?.publishedAt,
+      };
+      return ok({ ...s, items: prev ? items.map((x) => (x.id === a.id ? item : x)) : [item, ...items] });
+    }
+    case "deleteItem": {
+      if (!(s.items ?? []).some((x) => x.id === a.id)) return fail(s, "Item not found");
+      return ok({ ...s, items: (s.items ?? []).filter((x) => x.id !== a.id) });
+    }
 
     case "addCredit": {
       const c = s.customers.find((x) => x.id === a.customerId);

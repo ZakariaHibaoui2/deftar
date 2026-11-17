@@ -3,10 +3,13 @@ import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { SESSION_TTL_MS, signToken, verifyToken } from "./core";
+import { storeOwnerUid } from "@/lib/live/server-store";
+import { read as readAuth } from "./store";
 
 export const COOKIE = "dafter_s";
 
-export type Session = { uid?: string; customerId?: string; shop?: boolean; admin?: boolean; demoWall?: boolean; exp: number };
+/** `shop` is never stored in the cookie: it is true only while `uid` is the store owner's account (checked on every request). */
+export type Session = { uid?: string; customerId?: string; shop?: boolean; admin?: boolean; exp: number };
 
 const SECRET_FILE = path.join(process.env.DAFTER_DATA_DIR || path.join(process.cwd(), ".data"), "secret");
 const g = globalThis as unknown as { __dafterSecret?: Promise<Buffer> };
@@ -53,13 +56,17 @@ export async function getSession(req: Request): Promise<Session | null> {
   if (!raw) return null;
   const s = verifyToken<Session>(raw, await secret(), Date.now());
   if (!s) return null;
+  // the account must still exist and be verified: a cookie of a deleted account keeps nothing but staff flags
+  const user = typeof s.uid === "string" ? (await readAuth()).users.find((u) => u.id === s.uid && (u.phoneVerified || u.emailVerified)) : undefined;
+  // a customer session only ever belongs to its own account's karné
+  const customerId = user?.customerId && s.customerId === user.customerId ? user.customerId : undefined;
+  const owner = !!user && user.id === (await storeOwnerUid());
   return {
     exp: s.exp,
-    ...(typeof s.uid === "string" ? { uid: s.uid } : {}),
-    ...(typeof s.customerId === "string" ? { customerId: s.customerId } : {}),
-    ...(s.shop === true ? { shop: true } : {}),
+    ...(user ? { uid: user.id } : {}),
+    ...(customerId ? { customerId } : {}),
+    ...(owner ? { shop: true } : {}),
     ...(s.admin === true ? { admin: true } : {}),
-    ...(s.demoWall === true ? { demoWall: true } : {}),
   };
 }
 
@@ -74,9 +81,7 @@ export async function sessionCookie(req: Request, s: Omit<Session, "exp">): Prom
   const clean: Omit<Session, "exp"> = {};
   if (s.uid) clean.uid = s.uid;
   if (s.customerId) clean.customerId = s.customerId;
-  if (s.shop) clean.shop = true;
   if (s.admin) clean.admin = true;
-  if (s.demoWall) clean.demoWall = true;
   if (!Object.keys(clean).length) return clearCookie(req);
   const token = signToken({ ...clean, exp: Date.now() + SESSION_TTL_MS }, await secret());
   return `${COOKIE}=${token}; Path=/; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}; HttpOnly; SameSite=Lax${isHttps(req) ? "; Secure" : ""}`;

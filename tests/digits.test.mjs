@@ -19,3 +19,9 @@ test("phone numbers typed with Arabic digits are accepted", () => {
   assert.equal(normalizePhone("٠٦١٢٣٤٥٦٧٨"), "+212612345678");
   assert.equal(normalizePhone("0612345678"), "+212612345678");
 });
+
+test("a number typed after the +212 prefix (no leading 0) is accepted", () => {
+  assert.equal(normalizePhone("6 12 34 56 78"), "+212612345678");
+  assert.equal(normalizePhone("700112233"), "+212700112233");
+  assert.equal(normalizePhone("512345678"), null);
+});

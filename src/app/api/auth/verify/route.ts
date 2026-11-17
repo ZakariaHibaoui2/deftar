@@ -1,3 +1,4 @@
+import { ensureCustomer } from "@/lib/live/server-store";
 import { SIGNUP_TOKEN_TTL_MS, normalizeTarget, signToken, type Channel } from "@/lib/auth/core";
 import { consumeCode, staffFlags } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
@@ -22,8 +23,14 @@ export async function POST(req: Request) {
   if (user) {
     // a preview code was shown on screen, not delivered: it proves nothing about owning the account
     if (!res.delivered) return json({ ok: true, isNew: false, needPin: true });
+    await ensureCustomer(user);
     const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
     return json({ ok: true, isNew: false, user: toPublic(user) }, 200, cookie);
+  }
+  // a new account needs a code that really reached the phone/email (not one shown on screen),
+  // except on a development/test server that explicitly allows it
+  if (!res.delivered && process.env.DAFTER_ALLOW_SCREEN_CODES !== "1") {
+    return fail("We couldn't deliver a real code to this address yet, so the account can't be created. Try email, or ask the shop to switch SMS on.", 503);
   }
   const signupToken = signToken({ purpose: "signup", channel, target, exp: Date.now() + SIGNUP_TOKEN_TTL_MS }, await secret());
   return json({ ok: true, isNew: true, signupToken });

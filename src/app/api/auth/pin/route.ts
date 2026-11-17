@@ -1,3 +1,4 @@
+import { ensureCustomer } from "@/lib/live/server-store";
 import { detectChannel, hashPin, normalizeTarget, verifyPin } from "@/lib/auth/core";
 import { clearFails, lockError, recordFail, staffFlags } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     return fail(msg.replace("Wrong PIN", "Wrong email, phone or PIN"), 401);
   }
   await mutate((x) => clearFails(x, lockKey));
+  await ensureCustomer(user, String(b.data.pin));
   const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
   return json({ ok: true, user: toPublic(user) }, 200, cookie);
 }

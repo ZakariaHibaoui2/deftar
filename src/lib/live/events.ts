@@ -55,8 +55,12 @@ export function summarize(a: Action, s: LiveState, ok: boolean, error?: string):
       return { summary: `Fraud case marked ${a.status}` };
     case "acceptOffer":
       return { summary: `Stock financing accepted, ${dh(s.offer?.amount ?? 0)} paid to ${s.offer?.partner ?? "supplier"}`, amount: s.offer?.amount };
-    case "reset":
-      return { summary: "Demo data reset" };
+    case "openShop":
+      return { summary: `Shop opened: ${s.merchant.name}` };
+    case "saveItem":
+      return { summary: `Item ${a.status === "published" ? "published" : "saved as draft"}: ${a.name.trim()} (${dh(a.price)})`, amount: a.price };
+    case "deleteItem":
+      return { summary: "Item deleted" };
     case "grantConsent":
       return { summary: `${name(a.customerId)} shared their Pass with ${a.lender} for ${a.hours} h`, customerId: a.customerId };
     case "revokeConsent":

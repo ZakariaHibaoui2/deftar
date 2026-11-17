@@ -1,0 +1,54 @@
+"""Isolated test server: `next start` on its own port with a throwaway data folder, so tests never touch .data.
+Accounts are created through the real sign-in flow (phone code shown on screen while SMS is in DRY_RUN)."""
+import os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ADMIN_CODE = "test-ops-code"
+
+
+class Server:
+    def __init__(self, port=3212, env=None):
+        self.port = port
+        self.base = f"http://localhost:{port}"
+        self.data = tempfile.mkdtemp(prefix="dafter-test-")
+        e = {**os.environ, "DAFTER_DATA_DIR": self.data, "DAFTER_ADMIN_CODE": ADMIN_CODE, "NOTIFY_DRY_RUN": "1", "EMAIL_DRY_RUN": "1", "DAFTER_ALLOW_SCREEN_CODES": "1", "PORT": str(port), **(env or {})}
+        e.pop("RESEND_API_KEY", None)
+        self.log_path = os.path.join(tempfile.gettempdir(), f"dafter-test-{port}.log")
+        self._log = open(self.log_path, "w")
+        self.proc = subprocess.Popen([shutil.which("node") or "node", "node_modules/next/dist/bin/next", "start", "-p", str(port)], cwd=ROOT, env=e, stdout=self._log, stderr=subprocess.STDOUT)
+        for _ in range(80):
+            try:
+                urllib.request.urlopen(self.base + "/api/live/state", timeout=2); break
+            except Exception:
+                time.sleep(0.5)
+        else:
+            raise RuntimeError("test server did not start")
+
+    def stop(self):
+        self.proc.terminate()
+        try: self.proc.wait(10)
+        except Exception: self.proc.kill()
+        self._log.close()
+        shutil.rmtree(self.data, ignore_errors=True)
+
+    def __enter__(self): return self
+    def __exit__(self, *a): self.stop()
+
+
+def sign_up(page, base, role, phone, name, pin="2580", lang="en"):
+    """role: 'customer' | 'shop'. Goes through phone → 6-digit code → name + PIN, exactly like a person."""
+    page.goto(f"{base}/login?lang={lang}"); page.wait_for_timeout(2200)
+    page.get_by_role("button", name=re.compile("I'm a customer" if role == "customer" else "I run a shop")).click(); page.wait_for_timeout(500)
+    page.locator("input[inputmode=tel]").fill(phone)
+    page.get_by_role("button", name=re.compile("Send me a code")).click(); page.wait_for_timeout(1500)
+    try:
+        msg = page.get_by_text(re.compile(r"your code is \d{6}")).first.inner_text(timeout=8000)
+    except Exception:
+        page.screenshot(path=os.path.join(ROOT, "tests", "shots", "real", "signup-failed.png")); raise
+    code = re.search(r"\d{6}", msg).group(0)
+    page.locator("[aria-label='Verification code'] input").first.click()
+    page.keyboard.type(code); page.wait_for_timeout(1800)
+    page.get_by_placeholder("Your full name").fill(name)
+    for d in pin: page.get_by_role("button", name=d, exact=True).first.click()
+    page.get_by_role("button", name=re.compile("Create my account")).click(); page.wait_for_timeout(2500)
+    return code

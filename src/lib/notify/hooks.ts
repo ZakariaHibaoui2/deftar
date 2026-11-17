@@ -1,7 +1,7 @@
 import "server-only";
 import { translate } from "@/lib/i18n/translate";
-import { balanceOf, seedState, type Action, type LiveState } from "@/lib/live/model";
-import { getPrefs, notify, resetDemoNotifications, type NotifyResult } from "./service";
+import { balanceOf, type Action, type LiveState } from "@/lib/live/model";
+import { getPrefs, notify, type NotifyResult } from "./service";
 import type { NotifyEvent } from "./messages";
 
 /** Plain amount for a text message: "1240" or "86.50" (Latin digits, read the same in every language). */
@@ -23,8 +23,6 @@ export function notifyEvent(s: LiveState, customerId: string, event: NotifyEvent
 /** Called after a ledger action was committed. The ledger line id is the idempotency key: a retried action never notifies twice. */
 export function onLedgerAction(a: Action, s: LiveState) {
   switch (a.type) {
-    case "reset":
-      return resetDemoNotifications(seedState(Date.now()).customers.map((c) => c.id));
     case "addCredit":
       return notifyEvent(s, a.customerId, "credit_added", `credit_added:${a.id}`, s.entries.find((e) => e.id === a.id)?.amount ?? a.amount);
     case "pay":

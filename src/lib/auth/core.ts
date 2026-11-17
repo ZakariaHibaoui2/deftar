@@ -80,6 +80,7 @@ export function normalizePhone(input: unknown): string | null {
   if (d.startsWith("+")) d = d.slice(1);
   else if (d.startsWith("00")) d = d.slice(2);
   else if (d.startsWith("0")) d = "212" + d.slice(1);
+  else if (/^[67]\d{8}$/.test(d)) d = "212" + d; // typed after the "+212" shown in the field: "6 12 34 56 78"
   if (d.includes("+")) return null;
   if (d.startsWith("2120")) d = "212" + d.slice(4); // "+212 06..." typed by mistake
   if (!/^212[67]\d{8}$/.test(d)) return null;

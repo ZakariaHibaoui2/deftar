@@ -78,4 +78,4 @@ export async function currentUser(req: Request): Promise<{ session: Session | nu
 }
 
 /** Keeps staff flags (shop/admin) that were already on this device. */
-export const staffFlags = (s: Session | null) => ({ ...(s?.shop ? { shop: true } : {}), ...(s?.admin ? { admin: true } : {}), ...(s?.demoWall ? { demoWall: true } : {}) });
+export const staffFlags = (s: Session | null) => ({ ...(s?.admin ? { admin: true } : {}) });

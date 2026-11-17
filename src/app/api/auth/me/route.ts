@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { currentUser } from "@/lib/auth/flows";
 import { json } from "@/lib/auth/http";
 import { toPublic } from "@/lib/auth/store";
+import { storeOwnerUid } from "@/lib/live/server-store";
 
 export async function GET(req: Request) {
   await connection();
@@ -12,6 +13,7 @@ export async function GET(req: Request) {
     customerId: session?.customerId ?? null,
     shop: !!session?.shop,
     admin: !!session?.admin,
-    demoWall: !!session?.demoWall,
+    /** the shop has been opened by its owner */
+    storeOpen: !!(await storeOwnerUid()),
   });
 }

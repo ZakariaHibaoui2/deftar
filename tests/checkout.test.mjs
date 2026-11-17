@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyAction, balanceOf, seedState } from "../src/lib/live/model.ts";
+import { applyAction, balanceOf, seedState as emptyStore } from "../src/lib/live/model.ts";
+// in-memory fixture only (never written anywhere): an empty store with one customer who owes a signed line
+const seedState = (t) => {
+  const s = emptyStore(t);
+  return { ...s, customers: [{ id: "c-fatima", name: "Test customer", phone: "—", hue: 1, limit: 1000, since: "2026", pin: "1234", wallet: 54 },
+    { id: "c-omar", name: "Second customer", phone: "—", hue: 2, limit: 500, since: "2026", pin: "1234", wallet: 0 },
+    { id: "c-youssef", name: "Third customer", phone: "—", hue: 3, limit: 500, since: "2026", pin: "1234", wallet: 0 }],
+    entries: [{ id: "s-1", customerId: "c-fatima", kind: "credit", amount: 214, source: "manual", status: "signed", createdAt: t - 1000 }] };
+};
 const now = Date.UTC(2026, 10, 16, 14);
 const basket = [{ name: "Milk 1L", qty: 2, price: 7 }, { name: "Bread", qty: 1, price: 1.5 }];
 const create = (state, extra = {}) => applyAction(state, { type: "createCheckout", id: "test-order", lines: basket, ...extra }, now);

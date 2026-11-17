@@ -1,5 +1,6 @@
 import "server-only";
 import { escapeHtml, maskTarget, type Channel } from "./core";
+import { sendSms } from "@/lib/notify/providers";
 
 /** Returned to clients only when a message was not actually delivered. */
 export type ClientPreview = { channel: "sms" | "email"; to: string; message: string; code: string };
@@ -46,7 +47,12 @@ export function emailShell(title: string, inner: string) {
  */
 export async function deliverCode(channel: Channel, to: string, code: string): Promise<ClientPreview | undefined> {
   if (channel === "phone") {
-    return { channel: "sms", to: maskTarget("phone", to), message: `Dafter: your code is ${code}. It is valid for 5 minutes. Never share it.`, code };
+    const message = `Dafter: your code is ${code}. It is valid for 5 minutes. Never share it.`;
+    // real SMS through the configured provider (Twilio / Infobip) when NOTIFY_DRY_RUN=0; otherwise shown on screen as before
+    const r = await sendSms(to, message);
+    if (r.ok && !r.dryRun) return undefined;
+    if (!r.ok) console.error("[dafter-auth] SMS code not sent:", r.error);
+    return { channel: "sms", to: maskTarget("phone", to), message, code };
   }
   const text = `Your Dafter code is ${code}, valid 5 minutes. Never share it with anyone, including the shop.`;
   const html = emailShell(

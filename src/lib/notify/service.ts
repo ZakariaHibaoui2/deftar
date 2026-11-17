@@ -370,17 +370,6 @@ export function inboundKeyword(fromRaw: string, channel: NotifyChannel, kind: "s
   return ids;
 }
 
-/** Demo "reset": the seeded demo customers go back to no notification settings and an empty log. */
-export function resetDemoNotifications(customerIds: string[]) {
-  const d = db();
-  for (const id of customerIds) {
-    d.prepare("DELETE FROM notification_status_log WHERE notification_id IN (SELECT id FROM notifications WHERE customer_id=?)").run(id);
-    d.prepare("DELETE FROM notifications WHERE customer_id=?").run(id);
-    d.prepare("DELETE FROM notification_prefs WHERE customer_id=?").run(id);
-    d.prepare("DELETE FROM notification_otps WHERE key LIKE ?").run(`${id}:%`);
-  }
-}
-
 /* ------------------------------------------------------------------ */
 /* Reading the log                                                     */
 /* ------------------------------------------------------------------ */
