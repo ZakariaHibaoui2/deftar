@@ -69,9 +69,12 @@ export function normalizeEmail(input: unknown): string | null {
 }
 
 /** Moroccan mobile → E.164 (+2126XXXXXXXX / +2127XXXXXXXX). Accepts 06.., 07.., +212.., 00212.., 2126... */
+/** Arabic-Indic / Persian digits → 0-9 (an Arabic phone keyboard types "٠٦…"). Kept inline: this file has no imports. */
+const latinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+
 export function normalizePhone(input: unknown): string | null {
   if (typeof input !== "string" || input.length > 40) return null;
-  const raw = input.trim();
+  const raw = latinDigits(input.trim()); // "٠٦١٢٣٤٥٦٧٨" from an Arabic keyboard is a valid number too
   if (!/^[+\d\s().-]+$/.test(raw)) return null;
   let d = raw.replace(/[\s().-]/g, "");
   if (d.startsWith("+")) d = d.slice(1);
@@ -200,6 +203,7 @@ export function detectBrand(number: string): CardBrand {
   const two = Number(number.slice(0, 2));
   const four = Number(number.slice(0, 4));
   if ((two >= 51 && two <= 55) || (four >= 2221 && four <= 2720)) return "mastercard";
+  if (/^[69]/.test(number)) return "cmi";
   return "other";
 }
 

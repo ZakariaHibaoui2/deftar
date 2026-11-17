@@ -1,20 +1,20 @@
 "use client";
 
-import { useT, LangSwitch } from "@/lib/i18n";
+import { digitsOnly } from "@/lib/digits";
+import { useT, LangSwitch, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, KeyRound, LoaderCircle, Mail, MessageSquareText, ShieldCheck, Smartphone, Store, UserRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Fingerprint, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, UserRound } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, Wordmark } from "@/components/dafter/ui";
 import { useLive } from "@/lib/live/client";
-import { inputCls, PrimaryButton } from "./kit";
+import { inputCls, PrimaryButton, useNow } from "./kit";
 import { PinPad } from "./customer";
 import { initials } from "./merchant";
-import { api, ensureDemoSession, fetchMe, type Preview } from "./auth-client";
-
-import { Notebook3D, AuroraBg } from "./fx";
-import { ShopPhoto } from "./shop-photo";
+import { api, ensureDemoSession, fetchMe, type Me, type Preview } from "./auth-client";
+import { ClickFxLayer, Companion, DotMatrix, fx, Mascot, Symbiote, type MascotMood } from "./fx2";
+import { LoopVideo, MEDIA } from "./media";
 
 type Role = "customer" | "shop" | "admin";
 type Step = "roles" | "enter" | "code" | "profile" | "pin" | "demo" | "demo-pin" | "staff-pin";
@@ -38,13 +38,64 @@ export function useRequireRole(role: "shop" | "admin") {
   return ok;
 }
 
-const ROLES: { id: Role; title: string; sub: string; icon: typeof Store; tone: string }[] = [
-  { id: "customer", title: "I'm a customer", sub: "My tab, receipts, wallet and cards", icon: UserRound, tone: "from-[#8a7bff] to-[#5b4bff]" },
-  { id: "shop", title: "I run a shop", sub: "Record credit, collect, get financing", icon: Store, tone: "from-[#ffc24d] to-[#f07b20]" },
-  { id: "admin", title: "Dafter admin", sub: "Network, risk and impact console", icon: ShieldCheck, tone: "from-[#3ee6b8] to-[#078a68]" },
+/* ------------------------------------------------------------------ */
+/* App entry ("/"): splash, then straight into the right app           */
+/* ------------------------------------------------------------------ */
+
+export function AppEntry() {
+  const tr = useT();
+  const [me, setMe] = useState<Me | null>(null);
+  const [splash, setSplash] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    const t0 = Date.now();
+    fetchMe().then((m) => {
+      if (!alive) return;
+      // one user-app session on this device: open that app directly
+      if (m.customerId && !m.shop) { window.location.replace("/c"); return; }
+      if (m.shop && !m.customerId) { window.location.replace("/m"); return; }
+      setMe(m);
+      window.setTimeout(() => alive && setSplash(false), Math.max(0, 1500 - (Date.now() - t0)));
+    });
+    return () => { alive = false; };
+  }, []);
+  return (
+    <>
+      <AnimatePresence>
+        {splash && (
+          <motion.div key="splash" exit={{ opacity: 0, scale: 1.04, filter: "blur(8px)" }} transition={{ duration: 0.5, ease }} className="app-modern fixed inset-0 z-[70] grid place-items-center overflow-hidden" role="status" aria-label={tr("Opening Dafter")}>
+            <Symbiote className="opacity-90" />
+            <div aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.05]" />
+            <div className="relative flex flex-col items-center text-center">
+              <motion.div initial={{ opacity: 0, y: 30, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", duration: 0.8, bounce: 0.35 }}>
+                <Mascot mood="wave" size={150} />
+              </motion.div>
+              <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.6, ease }} className="mt-6">
+                <DotMatrix text="DAFTER" dot={5} gap={1.5} color="#ffd28a" animate ariaLabel="Dafter" className="text-[40px] font-bold tracking-[0.2em]" />
+              </motion.div>
+              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.6 }} className="mt-3 max-w-[280px] text-[15px] text-ink-soft">{tr("The hanout notebook, signed by both sides.")}</motion.p>
+              <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }} className="mt-8 h-1 w-28 overflow-hidden rounded-full bg-white/10">
+                <motion.span className="block h-full w-1/2 rounded-full bg-gradient-to-r from-[#7a6aff] via-[#ffb020] to-[#19d3a2]" animate={{ x: ["-100%", "220%"] }} transition={{ duration: 1.1, repeat: Infinity, ease: [0.77, 0, 0.175, 1] }} />
+              </motion.span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {me && <LoginPage me={me} />}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Sign in                                                             */
+/* ------------------------------------------------------------------ */
+
+const ROLES: { id: Role; title: string; sub: string; icon: typeof Store; hero: string; ink: string }[] = [
+  { id: "customer", title: "I'm a customer", sub: "My tab, receipts, wallet and cards", icon: UserRound, hero: "hero-majorelle", ink: "text-white" },
+  { id: "shop", title: "I run a shop", sub: "Record credit, collect, get financing", icon: Store, hero: "hero-saffron", ink: "text-[#2a1200]" },
 ];
 
-export function LoginPage() {
+export function LoginPage({ me }: { me?: Me | null } = {}) {
   const tr = useT();
   const live = useLive();
   const [role, setRole] = useState<Role | null>(null);
@@ -57,9 +108,11 @@ export function LoginPage() {
   const [signupToken, setSignupToken] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [sentTo, setSentTo] = useState("");
+  const [sentAt, setSentAt] = useState(0);
   const [demoId, setDemoId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [ok, setOk] = useState(false);
   const [next, setNext] = useState<string | null>(null);
 
   useEffect(() => {
@@ -71,14 +124,18 @@ export function LoginPage() {
   }, []);
 
   const s = live.state;
-  const done = (fallback: string) => window.location.assign(next && next.startsWith("/") ? next : fallback);
-  const fail = (e?: string) => { setErr(e || "Something went wrong"); setBusy(false); };
+  const done = (fallback: string) => {
+    setOk(true); setBusy(false);
+    fx.burst("success"); fx.react("happy");
+    window.setTimeout(() => window.location.assign(next && next.startsWith("/") ? next : fallback), 650);
+  };
+  const fail = (e?: string) => { setErr(e || "Something went wrong"); setBusy(false); fx.react("sad"); };
 
   const sendCode = async () => {
     setBusy(true); setErr("");
     const r = await api<{ sentTo: string; preview?: Preview }>("/api/auth/start", { channel, target });
     if (!r.ok) return fail(r.error);
-    setSentTo(r.sentTo); setPreview(r.preview ?? null); setCode(""); setStep("code"); setBusy(false);
+    setSentTo(r.sentTo); setSentAt(Date.now()); setPreview(r.preview ?? null); setCode(""); setStep("code"); setBusy(false);
   };
   const verify = async (c: string) => {
     setBusy(true); setErr("");
@@ -105,7 +162,7 @@ export function LoginPage() {
     setBusy(true); setErr("");
     const r = await api("/api/auth/demo", role === "customer" ? { role, customerId: demoId, pin: p } : { role, pin: p });
     if (!r.ok) { setPin(""); return fail(r.error ?? "Wrong PIN"); }
-    done(role === "customer" ? "/c" : role === "shop" ? "/m" : "/ops");
+    done(role === "customer" ? "/c" : role === "shop" ? "/m" : "/admin");
   };
 
   useEffect(() => { if (code.length === 6 && step === "code" && !busy) verify(code); }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -125,155 +182,264 @@ export function LoginPage() {
   const demoCust = s?.customers.find((c) => c.id === demoId);
   const valid = channel === "email" ? /^\S+@\S+\.\S+$/.test(target.trim()) : target.replace(/\D/g, "").length >= 9;
 
+  // Dafti's mood and line follow the flow
+  const mood: MascotMood = ok ? "happy" : err ? "sad" : busy ? "think" : step === "roles" ? "wave" : step === "code" ? "think" : "idle";
+  const line = ok ? tr("Marhba! Opening your karné…")
+    : err ? tr("Hmm, that didn't work. Try again?")
+    : busy ? tr("One moment…")
+    : ({
+      roles: tr("Salam! I'm Dafti, your karné. Who are you today?"),
+      enter: tr("Your number stays private. I only send a code."),
+      code: tr("Check your messages: 6 digits."),
+      profile: tr("Nice to meet you! Pick a name and a secret PIN."),
+      pin: tr("Type your 4-digit PIN."),
+      demo: tr("Pick a neighbour to try Dafter."),
+      "demo-pin": tr("Type your 4-digit PIN."),
+      "staff-pin": tr("Type your 4-digit PIN."),
+    } as Record<Step, string>)[step];
+
+  const continueAs = me && (me.customerId || me.shop) ? (
+    <div className="mb-4 flex flex-wrap gap-2">
+      {me.customerId && <a href="/c" className="press glass flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold"><UserRound className="size-4 text-majorelle-bright" />{tr("Continue to my account")}</a>}
+      {me.shop && <a href="/m" className="press glass flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold"><Store className="size-4 text-saffron" />{tr("Continue to my shop")}</a>}
+    </div>
+  ) : null;
+
   return (
-    <div className="app-modern min-h-dvh text-ink lg:grid lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-12" style={{ background: "radial-gradient(900px 600px at 20% 10%, #2a1fa8 0%, #07080d 62%)" }}>
-        <AuroraBg intensity={0.35} /><ShopPhoto className="opacity-20 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
-        <div className="relative"><Wordmark /></div>
-        <div className="relative mx-auto w-full max-w-[460px]">
-          <Notebook3D open={step !== "roles"} className="h-[360px]!" />
-          <p className="text-center text-[32px] font-semibold leading-tight text-white">{tr("Your karné, read as a credit history.")}</p>
-          <p className="mt-3 text-center text-[14px] text-white/65">{tr("Every receipt signed by both sides")}</p>
-        </div>
-        <ul className="relative space-y-2 text-[14px] text-white/75">
-          {["Codes sent to your phone or email", "Fingerprint signing on your own phone", "Every receipt signed by both sides"].map((x) => <li key={x} className="flex items-center gap-2"><ShieldCheck className="size-4 text-[#3ee6b8]" />{tr(x)}</li>)}
-        </ul>
-      </aside>
+    <div className="app-modern relative min-h-dvh overflow-hidden text-ink">
+      <ClickFxLayer />
+      <Symbiote className="opacity-80" />
+      <div aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.04]" />
 
-      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-10 pt-[max(env(safe-area-inset-top),24px)] lg:justify-center">
-        <div className="mb-5 flex items-center justify-between gap-4"><span className="lg:invisible"><Wordmark /></span><LangSwitch /></div>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease }} className="mt-8 lg:mt-0">
-            {step !== "roles" && <button onClick={back} className="mb-5 flex items-center gap-1 text-[14px] font-medium text-majorelle-bright"><ArrowLeft className="rtl:rotate-180 size-4" />  {tr("Back")}</button>}
+      <div className="relative mx-auto grid min-h-dvh w-full max-w-[1180px] lg:grid-cols-[1fr_minmax(0,460px)] lg:gap-14 lg:px-10">
+        {/* Dafti's stage (laptops) */}
+        <aside className="relative isolate hidden lg:my-8 lg:flex lg:flex-col lg:justify-between lg:p-9">
+          {/* cinematic backdrop: the hanout at night (Higgsfield Seedance loop) */}
+          <LoopVideo src={MEDIA.heroLoop.src} poster={MEDIA.heroLoop.poster} rounded="rounded-[36px]" className="!absolute inset-0 -z-10 border border-white/10 shadow-[0_40px_90px_-40px_rgb(0_0_0/0.95)]" />
+          <span dir="ltr" className="flex rtl:justify-end"><Wordmark /></span>
+          <div className="flex flex-col items-center text-center">
+            <Speech text={line} big />
+            {/* the three companions: Flous (wallet) · Dafti (notebook) · Aman (guardian) */}
+            <div className="mt-4 flex items-end justify-center gap-2">
+              <motion.div initial={{ opacity: 0, x: 30, scale: 0.8 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={{ delay: 0.35, type: "spring", bounce: 0.35 }}><Companion id="flous" size={118} mood={ok ? "happy" : "idle"} /></motion.div>
+              <motion.div animate={ok ? { y: [0, -18, 0] } : { y: 0 }} transition={{ duration: 0.6, ease }}>
+                <Mascot mood={mood} size={230} onClick={() => fx.react("happy")} />
+              </motion.div>
+              <motion.div initial={{ opacity: 0, x: -30, scale: 0.8 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={{ delay: 0.45, type: "spring", bounce: 0.35 }}><Companion id="aman" size={118} mood={ok ? "happy" : "idle"} /></motion.div>
+            </div>
+            <h2 className="mt-8 max-w-[480px] text-[40px] font-semibold leading-[1.04] tracking-[-0.045em] drop-shadow-[0_4px_24px_rgb(0_0_0/0.6)]"><span className="text-gradient">{tr("The hanout notebook, signed by both sides.")}</span></h2>
+          </div>
+          <div className="flex items-end justify-between gap-6">
+            <ul className="space-y-2 text-[14px] text-white/75">
+              {["Codes sent to your phone or email", "Fingerprint signing on your own phone", "Every receipt signed by both sides"].map((x, i) => (
+                <li key={x} className="flex items-center gap-2">{[<MessageSquareText key="a" className="size-4 text-[#5cf0c8]" />, <Fingerprint key="b" className="size-4 text-[#ffcc6b]" />, <ShieldCheck key="c" className="size-4 text-[#b0a6ff]" />][i]}{tr(x)}</li>
+              ))}
+            </ul>
+            <Clock />
+          </div>
+        </aside>
 
-            {step === "roles" && (
-              <>
-                <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.045em]">{tr("Welcome to Dafter")}</h1>
-                <p className="mt-1 text-[15px] text-ink-soft">{tr("Who is signing in?")}</p>
-                <ul className="mt-6 space-y-3">
-                  {ROLES.map((r, i) => (
-                    <motion.li key={r.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.06, duration: 0.4, ease }}>
-                      <button onClick={() => { setRole(r.id); setStep(r.id === "customer" ? "enter" : "staff-pin"); setErr(""); }} className="group flex w-full items-center gap-4 rounded-[24px] bg-paper-2 p-4 text-start transition-transform duration-200 active:scale-[0.99]">
-                        <span className={cn("grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-[0_12px_24px_-12px_rgb(0_0_0/0.8)] transition-transform duration-300 group-hover:scale-105", r.tone)}><r.icon className="size-6" /></span>
-                        <span className="flex-1"><span className="block text-[16px] font-semibold">{tr(r.title)}</span><span className="block text-[13px] text-ink-soft">{tr(r.sub)}</span></span>
-                        <ArrowRight className="rtl:rotate-180 size-4 text-ink-soft transition-transform group-hover:translate-x-0.5" />
+        <main className="mx-auto flex w-full max-w-md flex-col px-5 pb-10 pt-[max(env(safe-area-inset-top),20px)] lg:max-w-none lg:justify-center lg:px-0">
+          <div className="flex items-center justify-between gap-4"><span dir="ltr" className="lg:invisible"><Wordmark /></span><LangSwitch /></div>
+
+          {/* Dafti (phones) */}
+          <div className="mt-5 flex items-end gap-3 lg:hidden">
+            <motion.div className="shrink-0" animate={ok ? { y: [0, -14, 0] } : { y: 0 }} transition={{ duration: 0.6, ease }}>
+              <Mascot mood={mood} size={step === "roles" ? 92 : 72} onClick={() => fx.react("happy")} />
+            </motion.div>
+            <Speech text={line} />
+          </div>
+
+          <div className="glass-strong relative mt-5 rounded-[30px] p-5 sm:p-6 lg:mt-0">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={step} initial={{ opacity: 0, y: 14, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -8, filter: "blur(4px)" }} transition={{ duration: 0.28, ease }}>
+                {step !== "roles" && <button onClick={back} className="press mb-4 flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[13px] font-semibold text-majorelle-bright"><ArrowLeft className="size-4 rtl:rotate-180" />{tr("Back")}</button>}
+
+                {step === "roles" && (
+                  <>
+                    {continueAs}
+                    <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.045em]">{tr("Welcome to Dafter")}</h1>
+                    <p className="mt-1 text-[15px] text-ink-soft">{tr("Who is signing in?")}</p>
+                    <ul className="mt-5 grid gap-3">
+                      {ROLES.map((r, i) => (
+                        <motion.li key={r.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 + i * 0.06, duration: 0.45, ease }}>
+                          <button onClick={() => { setRole(r.id); setStep(r.id === "customer" ? "enter" : "staff-pin"); setErr(""); fx.react("happy"); }}
+                            className={cn("press group relative flex w-full items-center gap-4 overflow-hidden rounded-[24px] p-4 text-start shadow-[0_22px_44px_-26px_rgb(0_0_0/0.9),inset_0_1px_0_rgb(255_255_255/0.25)]", r.hero, r.ink)}>
+                            <span aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.12]" />
+                            <span className="relative grid size-14 shrink-0 place-items-center rounded-2xl bg-white/20 shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] backdrop-blur transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105"><r.icon className="size-7" /></span>
+                            <span className="relative flex-1"><span className="block text-[17px] font-semibold">{tr(r.title)}</span><span className="block text-[13px] opacity-80">{tr(r.sub)}</span></span>
+                            <ArrowRight className="relative size-5 opacity-80 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
+                          </button>
+                        </motion.li>
+                      ))}
+                    </ul>
+                    <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4 text-[12.5px] text-ink-soft">
+                      <span className="flex items-center gap-1.5"><Lock className="size-3.5" />{tr("Secured by codes, PIN and fingerprint")}</span>
+                      <a href="/admin" className="shrink-0 font-semibold text-ink-soft underline-offset-4 hover:text-ink hover:underline">{tr("Admin console")}</a>
+                    </div>
+                  </>
+                )}
+
+                {step === "enter" && (
+                  <>
+                    <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.045em]">{tr("Sign in or create an account")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("We send a one-time code to confirm it's really you.")}</p>
+                    <div className="relative mt-5 grid grid-cols-2 rounded-2xl bg-white/[0.06] p-1 text-[14px] font-semibold">
+                      {(["phone", "email"] as const).map((c) => (
+                        <button key={c} onClick={() => { setChannel(c); setTarget(""); setErr(""); }} className={cn("relative flex items-center justify-center gap-2 rounded-xl py-2.5 transition-colors", channel === c ? "text-white" : "text-ink-soft")}>
+                          {channel === c && <motion.span layoutId="chan" className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#7d6dff] to-[#4a39f2]" transition={{ type: "spring", duration: 0.4, bounce: 0.2 }} />}
+                          <span className="relative flex items-center gap-2">{c === "phone" ? <Smartphone className="size-4" /> : <Mail className="size-4" />}{c === "phone" ? tr("Phone") : tr("Email")}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <label className="mt-4 block">
+                      <span className="text-[13px] font-medium text-ink-soft">{channel === "phone" ? tr("Moroccan mobile number") : tr("Email address")}</span>
+                      <div className="mt-1.5 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 transition-shadow focus-within:border-majorelle-bright/70 focus-within:ring-4 focus-within:ring-majorelle/25">
+                        {channel === "phone" && <span dir="ltr" className="shrink-0 text-[16px] font-semibold text-ink-soft">🇲🇦 +212</span>}
+                        <input autoFocus dir="ltr" value={target} onChange={(e) => setTarget(e.target.value)} inputMode={channel === "phone" ? "tel" : "email"} autoComplete={channel === "phone" ? "tel" : "email"} placeholder={channel === "phone" ? "6 12 34 56 78" : tr("you@example.com")} className="w-full min-w-0 bg-transparent py-3.5 text-[17px] outline-none placeholder:text-ink-soft/50 rtl:text-end" onKeyDown={(e) => e.key === "Enter" && valid && sendCode()} />
+                      </div>
+                    </label>
+                    {err && <ErrLine text={tr(err)} />}
+                    <PrimaryButton className="mt-4" disabled={!valid || busy} onClick={sendCode}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowRight className="size-4 rtl:rotate-180" />}{tr("Send me a code")}</PrimaryButton>
+                    <button disabled={!valid} onClick={() => { setStep("pin"); setPin(""); setErr(""); }} className="press mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[14px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40"><KeyRound className="size-4" />{tr("I already have a PIN")}</button>
+                    <div className="mt-4 border-t border-white/10 pt-4">
+                      <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-soft">{tr("For the jury: demo accounts")}</p>
+                      <button onClick={() => { setStep("demo"); setErr(""); }} className="press mt-2 flex w-full items-center gap-3 rounded-2xl border border-saffron/30 bg-saffron-soft p-3 text-start">
+                        <div className="flex -space-x-2 rtl:space-x-reverse">{(s?.customers ?? []).slice(0, 4).map((c) => <span key={c.id} className="rounded-full ring-2 ring-[#33260f]"><Avatar short={initials(c.name)} hue={c.hue} size={30} /></span>)}</div>
+                        <span className="flex-1 text-[14px] font-semibold text-saffron-deep">{tr("Try as Fatima or a neighbour")}</span><Sparkles className="size-4 text-saffron" />
                       </button>
-                    </motion.li>
-                  ))}
-                </ul>
-                <div className="mt-8 lg:hidden"><Notebook3D className="h-[230px]!" interactive={false} /></div>
-              </>
-            )}
+                    </div>
+                  </>
+                )}
 
-            {step === "enter" && (
-              <>
-                <h1 className="text-[30px] font-semibold tracking-[-0.045em]">{tr("Sign in or create an account")}</h1>
-                <p className="mt-1 text-[14px] text-ink-soft">{tr("We send a one-time code to confirm it's really you.")}</p>
-                <div className="mt-5 grid grid-cols-2 rounded-2xl bg-paper-3 p-1 text-[14px] font-semibold">
-                  {(["phone", "email"] as const).map((c) => (
-                    <button key={c} onClick={() => { setChannel(c); setTarget(""); setErr(""); }} className={cn("flex items-center justify-center gap-2 rounded-xl py-2.5 transition-colors", channel === c ? "bg-majorelle text-white" : "text-ink-soft")}>
-                      {c === "phone" ? <Smartphone className="size-4" /> : <Mail className="size-4" />}{c === "phone" ? tr("Phone") : tr("Email")}
-                    </button>
-                  ))}
-                </div>
-                <label className="mt-4 block">
-                  <span className="text-[13px] font-medium text-ink-soft">{channel === "phone" ? tr("Moroccan mobile number") : tr("Email address")}</span>
-                  <div className="mt-1.5 flex items-center gap-2 rounded-2xl border border-rule bg-paper-2 px-4 focus-within:border-majorelle">
-                    {channel === "phone" && <span className="text-[16px] font-semibold text-ink-soft">🇲🇦 +212</span>}
-                    <input autoFocus value={target} onChange={(e) => setTarget(e.target.value)} inputMode={channel === "phone" ? "tel" : "email"} autoComplete={channel === "phone" ? "tel" : "email"} placeholder={channel === "phone" ? "6 12 34 56 78" : tr("you@example.com")} className="w-full bg-transparent py-3.5 text-[17px] outline-none placeholder:text-ink-soft/60" onKeyDown={(e) => e.key === "Enter" && valid && sendCode()} />
-                  </div>
-                </label>
-                {err && <p className="mt-3 text-[13px] font-medium text-stamp-deep">{tr(err)}</p>}
-                <PrimaryButton className="mt-4" disabled={!valid || busy} onClick={sendCode}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowRight className="rtl:rotate-180 size-4" />}  {tr("Send me a code")}</PrimaryButton>
-                <button disabled={!valid} onClick={() => { setStep("pin"); setPin(""); setErr(""); }} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[14px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40"><KeyRound className="size-4" />  {tr("I already have a PIN")}</button>
-                <div className="mt-8 border-t border-rule pt-5">
-                  <p className="text-[13px] font-semibold text-ink-soft">{tr("For the jury: demo accounts")}</p>
-                  <button onClick={() => { setStep("demo"); setErr(""); }} className="mt-2 flex w-full items-center gap-3 rounded-2xl bg-paper-2 p-3 text-start">
-                    <div className="flex -space-x-2">{(s?.customers ?? []).slice(0, 4).map((c) => <span key={c.id} className="rounded-full ring-2 ring-paper-2"><Avatar short={initials(c.name)} hue={c.hue} size={30} /></span>)}</div>
-                    <span className="flex-1 text-[14px] font-medium">{tr("Try as Fatima or a neighbour")}</span><ArrowRight className="rtl:rotate-180 size-4 text-ink-soft" />
-                  </button>
-                </div>
-              </>
-            )}
+                {step === "code" && (
+                  <>
+                    <h1 className="text-[28px] font-semibold tracking-[-0.045em]">{tr("Enter the code")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Sent to")} <b dir="ltr" className="text-ink">{sentTo}</b>{tr(". Valid 5 minutes.")}</p>
+                    <Countdown from={sentAt} />
+                    {preview && <PreviewBubble p={preview} />}
+                    <OtpInput value={code} onChange={(v) => { setCode(v); setErr(""); }} disabled={busy} />
+                    {err && <ErrLine text={tr(err)} center />}
+                    <button onClick={sendCode} disabled={busy} className="press mt-5 w-full text-center text-[14px] font-semibold text-majorelle-bright disabled:opacity-40">{tr("Send a new code")}</button>
+                  </>
+                )}
 
-            {step === "code" && (
-              <>
-                <h1 className="text-[30px] font-semibold tracking-[-0.045em]">{tr("Enter the code")}</h1>
-                <p className="mt-1 text-[14px] text-ink-soft">{tr("Sent to")} <b className="text-ink">{sentTo}</b>{tr(". Valid 5 minutes.")}</p>
-                {preview && <PreviewBubble p={preview} />}
-                <OtpInput value={code} onChange={(v) => { setCode(v); setErr(""); }} disabled={busy} />
-                {err && <p className="mt-3 text-center text-[13px] font-medium text-stamp-deep">{tr(err)}</p>}
-                <button onClick={sendCode} disabled={busy} className="mt-5 w-full text-center text-[14px] font-semibold text-majorelle-bright disabled:opacity-40">{tr("Send a new code")}</button>
-              </>
-            )}
+                {step === "profile" && (
+                  <>
+                    <h1 className="text-[28px] font-semibold tracking-[-0.045em]">{tr("Create your account")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Verified ✓ {v0}. Choose your name and a 4-digit PIN.", { v0: sentTo })}</p>
+                    <input className={cn(inputCls, "mt-5")} placeholder={tr("Your full name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                    <p className="mt-5 text-[13px] font-medium text-ink-soft">{tr("Your PIN (to sign in and approve receipts)")}</p>
+                    <PinPad value={pin} onChange={(v) => { setPin(v); setErr(""); }} />
+                    {err && <ErrLine text={tr(err)} center />}
+                    <PrimaryButton className="mt-5" disabled={name.trim().length < 2 || pin.length !== 4 || busy} onClick={signup}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}{tr("Create my account")}</PrimaryButton>
+                  </>
+                )}
 
-            {step === "profile" && (
-              <>
-                <h1 className="text-[30px] font-semibold tracking-[-0.045em]">{tr("Create your account")}</h1>
-                <p className="mt-1 text-[14px] text-ink-soft">{tr("Verified ✓ {v0}. Choose your name and a 4-digit PIN.", { v0: sentTo })}</p>
-                <input className={cn(inputCls, "mt-5")} placeholder={tr("Your full name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-                <p className="mt-5 text-[13px] font-medium text-ink-soft">{tr("Your PIN (to sign in and approve receipts)")}</p>
-                <PinPad value={pin} onChange={(v) => { setPin(v); setErr(""); }} />
-                {err && <p className="mt-3 text-center text-[13px] font-medium text-stamp-deep">{tr(err)}</p>}
-                <PrimaryButton className="mt-5" disabled={name.trim().length < 2 || pin.length !== 4 || busy} onClick={signup}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : null}  {tr("Create my account")}</PrimaryButton>
-              </>
-            )}
+                {step === "pin" && <PinStep title={tr("Enter your PIN")} sub={target} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy} />}
 
-            {step === "pin" && (
-              <PinStep title={tr("Enter your PIN")} sub={target} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy} />
-            )}
+                {step === "demo" && (
+                  <>
+                    <h1 className="text-[28px] font-semibold tracking-[-0.045em]">{tr("Demo accounts")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Every demo account uses PIN 1234.")}</p>
+                    <ul className="mt-4 grid gap-2">
+                      {(s?.customers ?? []).map((x, i) => (
+                        <motion.li key={x.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 4) * 0.05, duration: 0.35, ease }}>
+                          <button onClick={() => { setDemoId(x.id); setStep("demo-pin"); setPin(""); }} className="press flex w-full items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.04] p-3 text-start hover:bg-white/[0.08]">
+                            <Avatar short={initials(x.name)} hue={x.hue} />
+                            <span className="flex-1"><span className="block text-[15px] font-semibold">{tr(x.name)}</span><span dir="ltr" className="text-[12px] text-ink-soft">{x.phone}</span></span>
+                            <ArrowRight className="size-4 text-ink-soft rtl:rotate-180" />
+                          </button>
+                        </motion.li>
+                      ))}
+                    </ul>
+                  </>
+                )}
 
-            {step === "demo" && (
-              <>
-                <h1 className="text-[30px] font-semibold tracking-[-0.045em]">{tr("Demo accounts")}</h1>
-                <p className="mt-1 text-[14px] text-ink-soft">{tr("Every demo account uses PIN 1234.")}</p>
-                <ul className="mt-4 space-y-2">
-                  {(s?.customers ?? []).map((x) => (
-                    <li key={x.id}><button onClick={() => { setDemoId(x.id); setStep("demo-pin"); setPin(""); }} className="flex w-full items-center gap-3 rounded-2xl bg-paper-2 p-3 text-start active:scale-[0.99]"><Avatar short={initials(x.name)} hue={x.hue} /><span className="flex-1"><span className="block text-[15px] font-medium">{tr(x.name)}</span><span className="text-[12px] text-ink-soft">{x.phone}</span></span></button></li>
-                  ))}
-                </ul>
-              </>
-            )}
+                {step === "demo-pin" && demoCust && <PinStep title={tr(demoCust.name)} sub={tr("Demo PIN 1234")} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy} avatar={<Avatar short={initials(demoCust.name)} hue={demoCust.hue} size={64} />} />}
 
-            {step === "demo-pin" && demoCust && <PinStep title={tr(demoCust.name)} sub={tr("Demo PIN 1234")} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy} avatar={<Avatar short={initials(demoCust.name)} hue={demoCust.hue} size={64} />} />}
-
-            {step === "staff-pin" && role && role !== "customer" && (
-              <PinStep title={role === "shop" ? s?.merchant.name ?? "Your shop" : tr("Dafter operations")} sub={role === "shop" ? tr("Shop PIN · demo 0000") : tr("Admin code · demo 2026")} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy}
-                avatar={<span className={cn("grid size-16 place-items-center rounded-2xl bg-gradient-to-br text-white", ROLES.find((r) => r.id === role)!.tone)}>{role === "shop" ? <Store className="size-7" /> : <ShieldCheck className="size-7" />}</span>} />
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </main>
+                {step === "staff-pin" && role && role !== "customer" && (
+                  <PinStep title={role === "shop" ? s?.merchant.name ?? "Your shop" : tr("Dafter operations")} sub={role === "shop" ? tr("Shop PIN · demo 0000") : tr("Admin code · demo 2026")} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy}
+                    avatar={<span className={cn("grid size-16 place-items-center rounded-2xl shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]", role === "shop" ? "hero-saffron text-[#2a1200]" : "hero-zellige text-white")}>{role === "shop" ? <Store className="size-7" /> : <ShieldCheck className="size-7" />}</span>} />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
 
-function PinStep({ title, sub, pin, setPin, err, busy, avatar }: { title: string; sub: string; pin: string; setPin: (v: string) => void; err: string; busy: boolean; avatar?: React.ReactNode }) {
+function Speech({ text, big }: { text: string; big?: boolean }) {
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.p key={text} aria-live="polite" initial={{ opacity: 0, y: 6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.22, ease }}
+        className={cn("glass relative rounded-[20px] px-4 py-3 font-medium leading-snug", big ? "max-w-[360px] text-[16px]" : "mb-3 min-w-0 flex-1 rounded-es-md text-[14px]")}>
+        {text}
+      </motion.p>
+    </AnimatePresence>
+  );
+}
+
+function ErrLine({ text, center }: { text: string; center?: boolean }) {
+  return <motion.p role="alert" initial={{ opacity: 0 }} animate={{ opacity: 1, x: [0, -6, 6, -4, 0] }} transition={{ duration: 0.35 }} className={cn("mt-3 rounded-xl bg-stamp-soft px-3 py-2 text-[13px] font-medium text-stamp-deep", center && "text-center")}>{text}</motion.p>;
+}
+
+/** LED clock in the corner of the sign-in stage. */
+function Clock() {
+  const now = useNow(15000);
+  const d = new Date(now);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return <DotMatrix text={`${hh}:${mm}`} dot={4} gap={1.2} color="#ffd28a" ariaLabel={`${hh}:${mm}`} className="text-[34px] font-semibold" />;
+}
+
+/** Time left on the one-time code, as LED digits. */
+function Countdown({ from }: { from: number }) {
+  const tr = useT();
+  const now = useNow(1000);
+  const left = Math.max(0, 300 - Math.floor((now - from) / 1000));
+  const txt = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  return (
+    <p className="mt-3 flex items-center gap-2 text-[12px] font-medium text-ink-soft">
+      {tr("Code expires in")}
+      <DotMatrix text={txt} dot={2} gap={1} color={left < 60 ? "#ff9a90" : "#5cf0c8"} ariaLabel={txt} className="text-[15px] font-semibold" />
+    </p>
+  );
+}
+
+function PinStep({ title, sub, pin, setPin, err, busy, avatar }: { title: string; sub: string; pin: string; setPin: (v: string) => void; err: string; busy: boolean; avatar?: ReactNode }) {
   const tr = useT();
   return (
     <div className="flex flex-col items-center text-center">
       {avatar ?? <span className="grid size-16 place-items-center rounded-2xl bg-majorelle-soft text-majorelle-bright"><KeyRound className="size-7" /></span>}
-      <h1 className="mt-4 text-[26px] font-semibold tracking-[-0.04em]">{tr(title)}</h1>
-      <p className="text-[14px] text-ink-soft">{tr(sub)}</p>
-      <div className="w-full"><PinPad value={pin} onChange={setPin} disabled={busy} /></div>
-      <AnimatePresence>{err && <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1, x: [0, -6, 6, -4, 0] }} exit={{ opacity: 0 }} className="mt-4 text-[13px] font-medium text-stamp-deep">{tr(err)}</motion.p>}</AnimatePresence>
+      <h1 className="mt-4 text-[24px] font-semibold tracking-[-0.04em]">{tr(title)}</h1>
+      <p dir="auto" className="text-[14px] text-ink-soft">{tr(sub)}</p>
+      <div className="w-full"><PinPad value={pin} onChange={setPin} disabled={busy} error={!!err} /></div>
+      <AnimatePresence>{err && <motion.p role="alert" initial={{ opacity: 0 }} animate={{ opacity: 1, x: [0, -6, 6, -4, 0] }} exit={{ opacity: 0 }} className="mt-4 text-[13px] font-medium text-stamp-deep">{tr(err)}</motion.p>}</AnimatePresence>
     </div>
   );
 }
 
-/** Six boxes, paste-friendly, numeric keyboard, auto-advance. */
+/** Six LED cells, paste-friendly, numeric keyboard, auto-advance. */
 export function OtpInput({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
   const tr = useT();
+  const { lang } = useLang();
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { ref.current?.focus(); }, []);
   return (
-    <div dir="ltr" role="group" className="relative mt-6 grid w-full grid-cols-6 gap-2" aria-label={tr("Verification code")}>
+    <div dir="ltr" role="group" lang={lang} className="relative mt-5 grid w-full grid-cols-6 gap-2" aria-label={tr("Verification code")}>
       {Array.from({ length: 6 }).map((_, i) => (
-        <span key={i} className={cn("grid h-14 place-items-center rounded-2xl border bg-paper-2 text-[24px] font-semibold tabular-nums transition-colors", value.length === i ? "border-majorelle shadow-[0_0_0_3px_rgb(122_106_255/0.25)]" : "border-rule")}>
-          {value[i] ?? ""}
+        <span key={i} className={cn("grid h-16 place-items-center rounded-2xl border bg-white/[0.04] transition-[border-color,box-shadow] duration-200", value.length === i ? "border-majorelle-bright shadow-[0_0_0_4px_rgb(91_75_255/0.3)]" : value[i] ? "border-mint/50" : "border-white/10")}>
+          {value[i] ? (
+            <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", duration: 0.35, bounce: 0.4 }}>
+              <DotMatrix text={value[i]} dot={3} gap={1} color="#5cf0c8" ariaLabel={value[i]} className="text-[26px] font-semibold" />
+            </motion.span>
+          ) : value.length === i ? <span className="h-6 w-0.5 animate-pulse rounded-full bg-majorelle-bright" /> : null}
         </span>
       ))}
-      <input ref={ref} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="absolute inset-0 opacity-0" aria-label={tr("6-digit code")} />
+      <input ref={ref} value={value} disabled={disabled} onChange={(e) => onChange(digitsOnly(e.target.value).slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="absolute inset-0 opacity-0" aria-label={tr("6-digit code")} />
     </div>
   );
 }
@@ -282,8 +448,8 @@ export function OtpInput({ value, onChange, disabled }: { value: string; onChang
 export function PreviewBubble({ p }: { p: Preview }) {
   const tr = useT();
   return (
-    <motion.div initial={{ opacity: 0, y: -10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 380, damping: 28 }} className="mt-4 rounded-2xl border border-rule bg-paper-3 p-3.5">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-soft">
+    <motion.div initial={{ opacity: 0, y: -10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 380, damping: 28 }} className="mt-4 rounded-2xl rounded-ss-md border border-mint/25 bg-mint-soft p-3.5">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-mint-deep">
         {p.channel === "sms" ? <MessageSquareText className="size-3.5" /> : <Mail className="size-3.5" />}
         {p.channel === "sms" ? tr("SMS to {v0} · simulated", { v0: p.to }) : tr("Email to {v0} · preview", { v0: p.to })}
       </p>

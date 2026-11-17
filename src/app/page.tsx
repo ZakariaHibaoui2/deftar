@@ -1,10 +1,6 @@
-import { DafterProvider } from "@/lib/dafter/store";
-import { Stage } from "@/components/dafter/stage";
+import { AppEntry } from "@/components/live/login";
 
+/** The app opens straight into Dafter: splash, then sign in or continue. */
 export default function Page() {
-  return (
-    <DafterProvider>
-      <div dir="ltr" className="font-sans"><Stage /></div>
-    </DafterProvider>
-  );
+  return <AppEntry />;
 }

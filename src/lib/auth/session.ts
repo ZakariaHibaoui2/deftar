@@ -8,7 +8,7 @@ export const COOKIE = "dafter_s";
 
 export type Session = { uid?: string; customerId?: string; shop?: boolean; admin?: boolean; demoWall?: boolean; exp: number };
 
-const SECRET_FILE = path.join(process.cwd(), ".data", "secret");
+const SECRET_FILE = path.join(process.env.DAFTER_DATA_DIR || path.join(process.cwd(), ".data"), "secret");
 const g = globalThis as unknown as { __dafterSecret?: Promise<Buffer> };
 
 /** DAFTER_SECRET, or a random 32-byte secret generated once and kept in .data/secret. Never sent to clients. */

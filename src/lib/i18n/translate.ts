@@ -4,9 +4,11 @@ import { DICT_MERCHANT } from "./dict-merchant";
 import { DICT_CARDS } from "./dict-cards";
 import { DICT_ADMIN } from "./dict-admin";
 import { DICT_FX } from "./dict-fx";
+import { DICT_CHECKOUT } from "./dict-checkout";
+import { DICT_V3 } from "./dict-v3";
 import type { Dict, Lang } from "./index";
 
-const dictionary: Dict = { ...DICT_SHARED, ...DICT_CUSTOMER, ...DICT_MERCHANT, ...DICT_CARDS, ...DICT_ADMIN, ...DICT_FX };
+const dictionary: Dict = { ...DICT_SHARED, ...DICT_CUSTOMER, ...DICT_MERCHANT, ...DICT_CARDS, ...DICT_ADMIN, ...DICT_FX, ...DICT_CHECKOUT, ...DICT_V3 };
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Dynamic server messages keep their English wire format. Match their sentence
 // templates here so errors/events translate without changing the shared model.
@@ -22,9 +24,15 @@ export function translate(lang: Lang, source: string, vars?: Record<string, stri
   if (lang === "en") return interpolate(source, vars);
   const entry = dictionary[source];
   if (entry) return interpolate(entry[lang], vars);
-  if (source.includes(", ")) {
-    const items = source.split(", ");
-    if (items.every(item => dictionary[item])) return items.map(item => dictionary[item][lang]).join(lang === "ar" ? "، " : ", ");
+  // Basket summaries: "Milk 1L ×2, Bread ×4" → each item translated, its quantity kept.
+  const item = (s: string) => {
+    if (dictionary[s]) return dictionary[s][lang];
+    const m = /^(.*?)\s*(×\s?\d+)$/.exec(s);
+    return m && dictionary[m[1]] ? `${dictionary[m[1]][lang]} ${m[2].replace(/\s/g, "")}` : null;
+  };
+  if (source.includes(", ") || / ×\s?\d+$/.test(source)) {
+    const items = source.split(", ").map(item);
+    if (items.every((x) => x !== null)) return items.join(lang === "ar" ? "، " : ", ");
   }
   for (const { re, names, value } of depth < 4 ? patterns : []) {
     const match = re.exec(source);

@@ -89,7 +89,7 @@ export function Receipt({ s, e, compact }: { s: LiveState; e: Entry; compact?: b
         <div className="flex items-start justify-between gap-3 px-4 pt-4">
           <div>
             <p className="text-[15px] font-semibold">{s.merchant.name}</p>
-            <p className="text-[12px] text-ink-soft">{s.merchant.city}</p>
+            <p className="text-[12px] text-ink-soft">{t(s.merchant.city)}</p>
           </div>
           <div className="text-end text-[11px] text-ink-soft">
             <p className="font-mono rtl:[direction:rtl]!">{fill(t("No. {code}"), { code: <span dir="ltr">{code}</span> })}</p>

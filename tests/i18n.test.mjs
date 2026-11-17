@@ -20,11 +20,12 @@ function load(filename) {
 }
 const { translate } = load(path.join(root, "translate.ts"));
 const { DICT_SHARED } = load(path.join(root, "dict-shared.ts"));
+const allDictionaries = Object.assign({}, ...fs.readdirSync(root).filter(f => /^dict-.*\.ts$/.test(f)).flatMap(f => Object.values(load(path.join(root, f)))));
 test("payment and signature controls preserve English and translate to Arabic and French", () => {
   assert.equal(translate("en", "Pay {v0}", { v0: "100.00 DH" }), "Pay 100.00 DH");
   assert.equal(translate("ar", "Pay {v0}", { v0: "100.00 DH" }), "خلّص 100.00 DH");
   assert.equal(translate("fr", "Pay {v0}", { v0: "100.00 DH" }), "Payer 100.00 DH");
-  assert.equal(translate("ar", "Wrong PIN"), "PIN ماشي صحيح");
+  assert.equal(translate("ar", "Wrong PIN"), "الكود السري غالط");
 });
 test("dynamic model errors and event summaries translate without changing amounts or names", () => {
   assert.equal(translate("fr", "Your wallet has only 54.00 DH. Top up first."), "Votre portefeuille contient seulement 54.00 DH. Rechargez-le d'abord.");
@@ -36,7 +37,7 @@ test("interpolation never interprets braces in a customer's name", () => {
   assert.equal(translate("en", "{v0} signed {v1} ✓", { v0: "{v1}", v1: "86.50 DH" }), "{v1} signed 86.50 DH ✓");
 });
 test("all translations are nonempty and keep every required interpolation slot", () => {
-  for (const [key, langs] of Object.entries(DICT_SHARED)) {
+  for (const [key, langs] of Object.entries(allDictionaries)) {
     const slots = [...key.matchAll(/\{(\w+)\}/g)].map(m => m[1]);
     for (const lang of ["ar", "fr"]) {
       assert.ok(langs[lang].trim(), `${key}: ${lang} is empty`);

@@ -3,49 +3,39 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { applyAction, seedState, type Action, type LiveState } from "./model";
 import { summarize, type LiveEvent, type Snapshot } from "./events";
+import { commitLedger, loadLedger } from "./database";
 
 type Listener = (snap: Snapshot) => void;
 type Store = { state: LiveState; events: LiveEvent[]; seq: number; listeners: Set<Listener>; saveTimer?: NodeJS.Timeout; loaded: Promise<void> };
 
-const FILE = path.join(process.cwd(), ".data", "live.json");
-const TYPES = new Set<Action["type"]>(["addCredit", "topUp", "sign", "reject", "pay", "sync", "addCustomer", "setLimit", "simulateFraud", "resolveFraud", "acceptOffer", "reset"]);
+const FILE = path.join(process.env.DAFTER_DATA_DIR || path.join(process.cwd(), ".data"), "live.json");
+const TYPES = new Set<Action["type"]>(["createCheckout", "payCheckout", "addCredit", "topUp", "sign", "reject", "pay", "sync", "addCustomer", "setLimit", "simulateFraud", "resolveFraud", "acceptOffer", "reset"]);
 
 const g = globalThis as unknown as { __dafterLive?: Store };
 
 function store(): Store {
   if (!g.__dafterLive) {
     const s: Store = { state: seedState(Date.now()), events: [], seq: 0, listeners: new Set(), loaded: Promise.resolve() };
-    s.loaded = fs
-      .readFile(FILE, "utf8")
-      .then((raw) => {
-        const data = JSON.parse(raw) as { state?: LiveState; events?: LiveEvent[] };
+    s.loaded = (async () => {
+        const saved = loadLedger();
+        let data: { state?: LiveState; events?: LiveEvent[] } = saved ?? {};
+        if (!saved) {
+          try { data = JSON.parse(await fs.readFile(FILE, "utf8")); }
+          catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+        }
         // data saved before wallets existed is replaced by fresh demo data
         if (data.state?.customers && data.state.entries && data.state.customers.every((c) => typeof c.wallet === "number")) s.state = data.state;
         if (Array.isArray(data.events)) { s.events = data.events.slice(-200); s.seq = s.events.at(-1)?.seq ?? 0; }
-      })
-      .catch(() => {});
+        if (!saved) commitLedger(s.state, s.events);
+      })();
     g.__dafterLive = s;
   }
   return g.__dafterLive;
 }
 
-function save(s: Store) {
-  clearTimeout(s.saveTimer);
-  s.saveTimer = setTimeout(async () => {
-    try {
-      await fs.mkdir(path.dirname(FILE), { recursive: true });
-      const tmp = FILE + ".tmp";
-      await fs.writeFile(tmp, JSON.stringify({ state: s.state, events: s.events }), "utf8");
-      await fs.rename(tmp, FILE);
-    } catch (e) {
-      console.error("[dafter] save failed", e);
-    }
-  }, 200);
-}
-
 /** Copy of the state safe to send to clients: customer PINs are blanked (kept only in memory and on disk). */
 export function redact(state: LiveState): LiveState {
-  return { ...state, customers: state.customers.map((c) => ({ ...c, pin: "" })) };
+  return { ...state, checkouts: undefined, customers: state.customers.map((c) => ({ ...c, pin: "" })) };
 }
 
 /** Public snapshot (what /api/live/state and /api/live/stream send): PINs redacted. */
@@ -89,11 +79,12 @@ export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string
   await s.loaded;
   const res = applyAction(s.state, a, Date.now());
   const ok = !res.error;
-  if (ok) s.state = res.state;
-  const ev: LiveEvent = { seq: ++s.seq, at: Date.now(), type: a.type, ok, error: res.error, ...summarize(a, s.state, ok, res.error) };
-  s.events.push(ev);
-  if (s.events.length > 200) s.events.splice(0, s.events.length - 200);
-  if (ok) save(s);
+  const ev: LiveEvent = { seq: s.seq + 1, at: Date.now(), type: a.type, ok, error: res.error, ...summarize(a, res.state, ok, res.error) };
+  const events = [...s.events, ev].slice(-200);
+  commitLedger(res.state, events, ev);
+  s.state = res.state;
+  s.events = events;
+  s.seq = ev.seq;
   const pub = redact(s.state);
   const snap = { state: pub, events: s.events.slice(-60) };
   for (const l of s.listeners) {
@@ -106,6 +97,12 @@ export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string
 /** Server-side customer creation (used by /api/auth/signup; bypasses the HTTP authorization layer). */
 export function addCustomerServer(c: { id: string; name: string; phone: string; limit: number; pin: string }) {
   return dispatch({ type: "addCustomer", ...c });
+}
+
+export async function checkoutById(id: string) {
+  const s = store();
+  await s.loaded;
+  return s.state.checkouts?.find((c) => c.id === id);
 }
 
 /** Read-only lookup of an entry's owner, for authorization checks. */

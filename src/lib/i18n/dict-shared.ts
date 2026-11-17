@@ -6,7 +6,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Retour"
   },
   "Welcome to Dafter": {
-    "ar": "مرحبا بيك فـ Dafter",
+    "ar": "مرحبا بيك فدفتر",
     "fr": "Bienvenue sur Dafter"
   },
   "Who is signing in?": {
@@ -26,11 +26,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Je tiens un commerce"
   },
   "Record credit, collect, get financing": {
-    "ar": "قيّد الكريدي، خلّص واستافد من التمويل",
+    "ar": "قيّد الكريدي، قبض الفلوس واستافد من التمويل",
     "fr": "Noter le crédit, encaisser, se financer"
   },
   "Dafter admin": {
-    "ar": "إدارة Dafter",
+    "ar": "إدارة دفتر",
     "fr": "Administration Dafter"
   },
   "Network, risk and impact console": {
@@ -38,7 +38,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Réseau, risques et impact"
   },
   "Dafter Pass": {
-    "ar": "بطاقة Dafter",
+    "ar": "بطاقة دفتر",
     "fr": "Pass Dafter"
   },
   "Score built from signed shop tabs": {
@@ -50,11 +50,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Vérifié · Fès"
   },
   "Codes sent to your phone or email": {
-    "ar": "الكود كيوصلك فالتليفون ولا الإيميل",
+    "ar": "الكود كيوصلك فالتيليفون ولا الإيميل",
     "fr": "Codes envoyés par téléphone ou e-mail"
   },
   "Fingerprint signing on your own phone": {
-    "ar": "وقّع بالبصمة من تليفونك",
+    "ar": "وقّع بالبصمة من تيليفونك",
     "fr": "Signature par empreinte sur votre téléphone"
   },
   "Every receipt signed by both sides": {
@@ -66,11 +66,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Se connecter ou créer un compte"
   },
   "We send a one-time code to confirm it's really you.": {
-    "ar": "غادي نصيفطو ليك كود باش نتأكدو بلي نتا هو صاحب الحساب.",
+    "ar": "غادي نصيفطو ليك كود باش نتأكدو بلي هادا هو الحساب ديالك.",
     "fr": "Nous envoyons un code pour vérifier votre identité."
   },
   "Phone": {
-    "ar": "التليفون",
+    "ar": "التيليفون",
     "fr": "Téléphone"
   },
   "Email": {
@@ -78,7 +78,7 @@ export const DICT_SHARED: Dict = {
     "fr": "E-mail"
   },
   "Moroccan mobile number": {
-    "ar": "نمرة التليفون المغربي",
+    "ar": "نمرة التيليفون المغربي",
     "fr": "Numéro de mobile marocain"
   },
   "Email address": {
@@ -90,7 +90,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Recevoir un code"
   },
   "I already have a PIN": {
-    "ar": "عندي PIN من قبل",
+    "ar": "عندي كود سري من قبل",
     "fr": "J'ai déjà un PIN"
   },
   "For the jury: demo accounts": {
@@ -126,7 +126,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Créez votre compte"
   },
   "Verified ✓ {v0}. Choose your name and a 4-digit PIN.": {
-    "ar": "تأكدنا ✓ {v0}. دخل سميتك واختار PIN فيه 4 أرقام.",
+    "ar": "تأكدنا ✓ {v0}. دخل سميتك وختار كود سري فيه 4 أرقام.",
     "fr": "Vérifié ✓ {v0}. Choisissez votre nom et un PIN à 4 chiffres."
   },
   "Your full name": {
@@ -134,15 +134,15 @@ export const DICT_SHARED: Dict = {
     "fr": "Votre nom complet"
   },
   "Your PIN (to sign in and approve receipts)": {
-    "ar": "PIN ديالك للدخول وتأكيد الوصولات",
+    "ar": "الكود السري ديالك للدخول وتأكيد الوصولات",
     "fr": "Votre PIN pour vous connecter et signer les reçus"
   },
   "Create my account": {
-    "ar": "نحلّ الحساب ديالي",
+    "ar": "حلّ الحساب ديالي",
     "fr": "Créer mon compte"
   },
   "Enter your PIN": {
-    "ar": "دخل PIN ديالك",
+    "ar": "دخل الكود السري ديالك",
     "fr": "Saisissez votre PIN"
   },
   "Demo accounts": {
@@ -150,11 +150,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Comptes de démonstration"
   },
   "Every demo account uses PIN 1234.": {
-    "ar": "كل حساب ديال التجربة عندو PIN 1234.",
+    "ar": "كل حساب ديال التجربة الكود السري ديالو 1234.",
     "fr": "Tous les comptes de démonstration utilisent le PIN 1234."
   },
   "Demo PIN 1234": {
-    "ar": "PIN التجربة 1234",
+    "ar": "الكود السري ديال التجربة 1234",
     "fr": "PIN de démonstration 1234"
   },
   "Your shop": {
@@ -162,11 +162,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Votre commerce"
   },
   "Dafter operations": {
-    "ar": "عمليات Dafter",
+    "ar": "عمليات دفتر",
     "fr": "Opérations Dafter"
   },
   "Shop PIN · demo 0000": {
-    "ar": "PIN الحانوت · التجربة 0000",
+    "ar": "الكود السري ديال الحانوت · التجربة 0000",
     "fr": "PIN commerce · démo 0000"
   },
   "Admin code · demo 2026": {
@@ -190,7 +190,7 @@ export const DICT_SHARED: Dict = {
     "fr": "E-mail à {v0} · aperçu"
   },
   "{v0} added {v1}. Please confirm.": {
-    "ar": "{v0} زاد {v1}. عافاك تأكد.",
+    "ar": "{v0} زاد {v1}. عافاك أكّد.",
     "fr": "{v0} a ajouté {v1}. Veuillez confirmer."
   },
   "Customer app · {v0}": {
@@ -210,15 +210,15 @@ export const DICT_SHARED: Dict = {
     "fr": "Nous avons bloqué un virement de {amount}"
   },
   "New Android phone in {v0}, right after your SIM was re-issued. Your money did not move. Wallet transfers are locked; shop tabs still work.": {
-    "ar": "تليفون Android جديد فـ {v0} من بعد تبديل SIM. فلوسك ما تحركوش. التحويلات توقفو، والكارني باقي خدام.",
+    "ar": "تيليفون أندرويد جديد فـ {v0} من بعد تبديل الشريحة. فلوسك ما تحركوش. التحويلات توقفو، والكارني باقي خدام.",
     "fr": "Nouveau téléphone Android à {v0} après le remplacement de votre SIM. Votre argent est intact. Virements bloqués ; le carnet reste disponible."
   },
   "Wrong PIN. The demo PIN is 1234.": {
-    "ar": "PIN ماشي صحيح. PIN التجربة هو 1234.",
+    "ar": "الكود السري غالط. الكود السري ديال التجربة هو 1234.",
     "fr": "PIN incorrect. Le PIN de démonstration est 1234."
   },
   "Dafter · customer": {
-    "ar": "Dafter · الزبون",
+    "ar": "دفتر · الزبون",
     "fr": "Dafter · client"
   },
   "Your shop tabs, signed and in your pocket.": {
@@ -226,7 +226,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Vos carnets signés, toujours dans votre poche."
   },
   "Who are you?": {
-    "ar": "شكون نتا؟",
+    "ar": "شكون معانا؟",
     "fr": "Qui êtes-vous ?"
   },
   "← Not {v0}?": {
@@ -234,11 +234,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Vous n'êtes pas {v0} ?"
   },
   "Enter your 4-digit PIN": {
-    "ar": "دخل PIN ديالك فيه 4 أرقام",
+    "ar": "دخل الكود السري ديالك فيه 4 أرقام",
     "fr": "Saisissez votre PIN à 4 chiffres"
   },
   "Demo PIN: 1234": {
-    "ar": "PIN التجربة: 1234",
+    "ar": "الكود السري ديال التجربة: 1234",
     "fr": "PIN de démonstration : 1234"
   },
   "{v0} of 4 digits entered": {
@@ -270,7 +270,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Tout est réglé. Merci !"
   },
   "Pay my tab": {
-    "ar": "نخلّص الكارني",
+    "ar": "خلّص الكارني",
     "fr": "Régler mon carnet"
   },
   "My wallet": {
@@ -314,7 +314,7 @@ export const DICT_SHARED: Dict = {
     "fr": " · {v0} article(s)"
   },
   "Top up my wallet": {
-    "ar": "نعمّر المحفظة ديالي",
+    "ar": "عمّر المحفظة ديالي",
     "fr": "Recharger mon portefeuille"
   },
   "Your wallet now has": {
@@ -362,7 +362,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Ajoutez votre e-mail pour recevoir les reçus"
   },
   "Fingerprint not confirmed. Try again or use your PIN.": {
-    "ar": "البصمة ما تأكداتش. عاود ولا استعمل PIN.",
+    "ar": "البصمة ما تأكداتش. عاود ولا استعمل الكود السري.",
     "fr": "Empreinte non confirmée. Réessayez ou utilisez votre PIN."
   },
   "Refused. {v0} has been told.": {
@@ -378,7 +378,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Signé"
   },
   "By {v0}. You and {v1} now hold the same copy.": {
-    "ar": "من طرف {v0}. نتا و{v1} عندكم نفس النسخة.",
+    "ar": "من طرف {v0}. دابا عندك نفس النسخة اللي عند {v1}.",
     "fr": "Par {v0}. Vous et {v1} avez désormais la même copie."
   },
   "Check every item. Only sign if this is what you took.": {
@@ -398,7 +398,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Empreinte"
   },
   "Basic phone": {
-    "ar": "تليفون بسيط",
+    "ar": "تيليفون بسيط",
     "fr": "Téléphone classique"
   },
   "Sign with fingerprint": {
@@ -406,15 +406,15 @@ export const DICT_SHARED: Dict = {
     "fr": "Signer par empreinte"
   },
   "Your fingerprint never leaves your phone. Dafter only receives yes or no.": {
-    "ar": "البصمة كتبقى فتليفونك. Dafter كيتوصل غير بالقبول ولا الرفض.",
+    "ar": "البصمة كتبقى فتيليفونك. دفتر كيتوصل غير بالقبول ولا الرفض.",
     "fr": "Votre empreinte reste sur votre téléphone. Dafter reçoit seulement oui ou non."
   },
   "This device or connection can't do a fingerprint check (it needs HTTPS). Use your PIN.": {
-    "ar": "هاد الجهاز ولا الاتصال ما كيقبلش البصمة، خاص HTTPS. استعمل PIN.",
+    "ar": "هاد الجهاز ولا الاتصال ما كيقبلش البصمة، خاص HTTPS. استعمل الكود السري.",
     "fr": "L'empreinte nécessite un appareil compatible et HTTPS. Utilisez votre PIN."
   },
   "SMS · DAFTER": {
-    "ar": "SMS · DAFTER",
+    "ar": "رسالة من دفتر",
     "fr": "SMS · DAFTER"
   },
   "added": {
@@ -438,7 +438,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Répondre 1"
   },
   "Not mine, refuse this line": {
-    "ar": "ماشي ديالي، نرفض هاد السطر",
+    "ar": "ماشي ديالي، رفض هاد السطر",
     "fr": "Ce n'est pas à moi, refuser"
   },
   "Paid {v0}": {
@@ -498,11 +498,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Saisissez un montant"
   },
   "You're offline. Payments up to 500 DH are queued and settle when you reconnect.": {
-    "ar": "ما كاينش الريزو. الخلاص حتى لـ 500 DH كيتسجل وكيتأكد ملي يرجع الاتصال.",
+    "ar": "ما كاينش الريزو. الخلاص حتى لـ 500 درهم كيتسجل وكيتأكد ملي يرجع الاتصال.",
     "fr": "Hors ligne. Les paiements jusqu'à 500 DH sont mis en attente et réglés à la reconnexion."
   },
   "Your shop tabs, turned into a credit history you own.": {
-    "ar": "الكارني ديالك كيولي سجل ائتماني ديالك نتا.",
+    "ar": "الكارني ديالك كيولّي تاريخ ديال الكريدي باسمك.",
     "fr": "Vos carnets deviennent un historique de crédit qui vous appartient."
   },
   "Personal score": {
@@ -522,7 +522,7 @@ export const DICT_SHARED: Dict = {
     "fr": "cosigné"
   },
   "DH repaid": {
-    "ar": "DH تخلّصات",
+    "ar": "درهم تخلّصات",
     "fr": "DH remboursés"
   },
   "Share your Pass with a lender for": {
@@ -534,7 +534,7 @@ export const DICT_SHARED: Dict = {
     "fr": "24 heures"
   },
   ". They see your score and totals, never your shopping list.": {
-    "ar": ". كيشوف غير النقطة والمجاميع، ماشي لائحة المشتريات.",
+    "ar": ". كيشوف غير النقطة والمجاميع، ماشي شنو شريتي.",
     "fr": ". Il voit votre score et vos totaux, jamais vos achats."
   },
   "Switch customer": {
@@ -566,11 +566,11 @@ export const DICT_SHARED: Dict = {
     "fr": "· Bonjour,"
   },
   "Dafter Score": {
-    "ar": "نقطة Dafter",
+    "ar": "نقطة دفتر",
     "fr": "Score Dafter"
   },
   "Owed to you · {v0} neighbours": {
-    "ar": "الكريدي اللي عندك · {v0} جيران",
+    "ar": "الكريدي اللي عند الزبناء · {v0} جيران",
     "fr": "On vous doit · {v0} voisins"
   },
   "Karné · live": {
@@ -618,7 +618,7 @@ export const DICT_SHARED: Dict = {
     "fr": "{v0}% numérique"
   },
   "Dafter wallet": {
-    "ar": "محفظة Dafter",
+    "ar": "محفظة دفتر",
     "fr": "Portefeuille Dafter"
   },
   "Settled instantly": {
@@ -626,7 +626,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Réglé instantanément"
   },
   "Quick actions": {
-    "ar": "إجراءات سريعة",
+    "ar": "خدمات سريعة",
     "fr": "Actions rapides"
   },
   "Add to the karné": {
@@ -634,7 +634,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Ajouter au carnet"
   },
   "Needs attention": {
-    "ar": "خاص الانتباه",
+    "ar": "خاص تردّ البال",
     "fr": "À surveiller"
   },
   "All lines signed and nothing overdue.": {
@@ -654,7 +654,7 @@ export const DICT_SHARED: Dict = {
     "fr": "jours"
   },
   "Remind": {
-    "ar": "فكّر",
+    "ar": "فكّرو",
     "fr": "Relancer"
   },
   "Last 7 days": {
@@ -666,7 +666,7 @@ export const DICT_SHARED: Dict = {
     "fr": "En direct"
   },
   "Credit given": {
-    "ar": "الكريدي اللي تسلّف",
+    "ar": "الكريدي اللي تعطى",
     "fr": "Crédit accordé"
   },
   "Repaid": {
@@ -674,7 +674,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Remboursé"
   },
   "Last 7 days: {v0} DH credit given, {v1} DH repaid": {
-    "ar": "آخر 7 أيام: {v0} DH كريدي، {v1} DH تخلّصات",
+    "ar": "آخر 7 أيام: {v0} درهم كريدي، {v1} درهم تخلّصات",
     "fr": "7 derniers jours : {v0} DH de crédit, {v1} DH remboursés"
   },
   "Activity": {
@@ -710,7 +710,7 @@ export const DICT_SHARED: Dict = {
     "fr": "ESPÈCES"
   },
   "tap on phone": {
-    "ar": "تقريب للتليفون",
+    "ar": "تقريب للتيليفون",
     "fr": "sans contact sur téléphone"
   },
   "cash": {
@@ -746,7 +746,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Réglé"
   },
   "Offline · queued": {
-    "ar": "بلا ريزو · فالإنتظار",
+    "ar": "بلا ريزو · فالانتظار",
     "fr": "Hors ligne · en attente"
   },
   "Repaid by {v0}": {
@@ -830,7 +830,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Ajouter du crédit"
   },
   "Cash received (DH)": {
-    "ar": "الكاش اللي توصّلتي به (DH)",
+    "ar": "الكاش اللي توصّلتي به (بالدرهم)",
     "fr": "Espèces reçues (DH)"
   },
   "Record": {
@@ -858,11 +858,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Ex. Salma Bennani"
   },
   "Credit limit (DH)": {
-    "ar": "سقف الكريدي (DH)",
+    "ar": "سقف الكريدي (بالدرهم)",
     "fr": "Plafond de crédit (DH)"
   },
   "Their 4-digit PIN": {
-    "ar": "PIN ديالو فيه 4 أرقام",
+    "ar": "الكود السري ديالو فيه 4 أرقام",
     "fr": "Son PIN à 4 chiffres"
   },
   "Used to co-sign": {
@@ -886,7 +886,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Qui achète ?"
   },
   "Pick items": {
-    "ar": "اختار السلعة",
+    "ar": "ختار السلعة",
     "fr": "Choisir les articles"
   },
   "Speak": {
@@ -906,7 +906,7 @@ export const DICT_SHARED: Dict = {
     "fr": "« Ajoute à Fatima 86 dirhams et demi, huile et sucre »"
   },
   "{v0}, {v1} DH": {
-    "ar": "{v0}، {v1} DH",
+    "ar": "{v0}، {v1} درهم",
     "fr": "{v0}, {v1} DH"
   },
   "Other item": {
@@ -930,11 +930,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Ajouter un {v0}"
   },
   "{v0} DH left under {v1}'s limit": {
-    "ar": "باقي {v0} DH فالسقف ديال {v1}",
+    "ar": "باقي {v0} درهم فالسقف ديال {v1}",
     "fr": "{v0} DH disponibles sur le plafond de {v1}"
   },
   "Choose who is buying": {
-    "ar": "اختار شكون كيشري",
+    "ar": "ختار شكون كيشري",
     "fr": "Choisissez le client"
   },
   "Send {v0} to {v1} to sign": {
@@ -942,7 +942,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Envoyer {v0} à {v1} pour signature"
   },
   "Pick a customer and items": {
-    "ar": "اختار الزبون والسلعة",
+    "ar": "ختار الزبون والسلعة",
     "fr": "Choisissez un client et des articles"
   },
   "The customer": {
@@ -978,11 +978,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Scanner pour payer"
   },
   "Point any phone camera here · all Moroccan bank cards": {
-    "ar": "وجّه كاميرا التليفون هنا · جميع البطاقات المغربية",
+    "ar": "وجّه كاميرا التيليفون هنا · جميع البطاقات المغربية",
     "fr": "Pointez une caméra ici · toutes les cartes marocaines"
   },
   "Phones must be on the same Wi-Fi as this computer.": {
-    "ar": "خاص التليفونات يكونو فنفس Wi-Fi مع هاد الحاسوب.",
+    "ar": "خاص التيليفونات يكونو فنفس Wi-Fi مع هاد الحاسوب.",
     "fr": "Les téléphones doivent être sur le même Wi-Fi que cet ordinateur."
   },
   "Tap on phone": {
@@ -990,11 +990,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Sans contact sur téléphone"
   },
   "Offline: signed tokens, capped at 500 DH, synced later.": {
-    "ar": "بلا ريزو: رموز موقّعة، السقف 500 DH، والتزامن من بعد.",
+    "ar": "بلا ريزو: رموز موقّعة، السقف 500 درهم، والتزامن من بعد.",
     "fr": "Hors ligne : jetons signés, plafond de 500 DH, synchronisés ensuite."
   },
   "Contactless card or phone wallet.": {
-    "ar": "بطاقة بلا تلامس ولا محفظة التليفون.",
+    "ar": "بطاقة بلا تلامس ولا محفظة التيليفون.",
     "fr": "Carte sans contact ou portefeuille mobile."
   },
   "Customer": {
@@ -1002,11 +1002,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Client"
   },
   "Amount (DH)": {
-    "ar": "المبلغ (DH)",
+    "ar": "المبلغ (بالدرهم)",
     "fr": "Montant (DH)"
   },
   "Accept tap": {
-    "ar": "قبل الخلاص",
+    "ar": "قبض الفلوس",
     "fr": "Accepter le sans contact"
   },
   "Simulate no network": {
@@ -1026,11 +1026,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Développer"
   },
   "Your karné, read as a credit history.": {
-    "ar": "الكارني ديالك كيولي سجل ائتماني.",
+    "ar": "الكارني ديالك كيولّي تاريخ ديال الكريدي.",
     "fr": "Votre carnet devient un historique de crédit."
   },
   "Dafter Score · financing opens at {v0}": {
-    "ar": "نقطة Dafter · التمويل كيتحلّ فـ {v0}",
+    "ar": "نقطة دفتر · التمويل كيتحلّ فـ {v0}",
     "fr": "Score Dafter · financement dès {v0}"
   },
   "Every co-signed line and every repayment moves this score. It updates live.": {
@@ -1066,7 +1066,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Banque partenaire agréée"
   },
   "Atlas Distribution paid · delivery tomorrow": {
-    "ar": "Atlas Distribution تخلّص · التوصيل غدا",
+    "ar": "أطلس ديستريبيسيون تخلّص · التوصيل غدا",
     "fr": "Atlas Distribution payé · livraison demain"
   },
   "Accept and pay supplier": {
@@ -1122,15 +1122,15 @@ export const DICT_SHARED: Dict = {
     "fr": "{v0} vérifié"
   },
   "Card added and verified by your bank": {
-    "ar": "تزادَت البطاقة وتأكد منها البنك",
+    "ar": "تزادت البطاقة والبنك أكّدها",
     "fr": "Carte ajoutée et vérifiée par votre banque"
   },
   "You're using a demo account. Sign in with your phone or email to add cards, get receipts by email and secure your account.": {
-    "ar": "نتا فحساب التجربة. دخل بالتليفون ولا الإيميل باش تزيد البطاقات وتوصلك الوصولات وتحمي الحساب.",
+    "ar": "راك فحساب التجربة. دخل بالتيليفون ولا الإيميل باش تزيد البطاقات وتوصلك الوصولات وتحمي الحساب.",
     "fr": "Vous utilisez un compte de démonstration. Connectez-vous par téléphone ou e-mail pour ajouter des cartes, recevoir vos reçus et sécuriser votre compte."
   },
   "Account protected by PIN": {
-    "ar": "الحساب محمي بـ PIN",
+    "ar": "الحساب محمي بالكود السري",
     "fr": "Compte protégé par PIN"
   },
   " + verified contact": {
@@ -1146,7 +1146,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Non ajouté"
   },
   "Add your phone": {
-    "ar": "زيد التليفون ديالك",
+    "ar": "زيد التيليفون ديالك",
     "fr": "Ajouter votre téléphone"
   },
   "Add your email": {
@@ -1170,7 +1170,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Ajouter une carte"
   },
   "Your bank sends a verification code to your phone, so add your phone first.": {
-    "ar": "البنك كيصيفط كود للتليفون، زيد نمرتك أولا.",
+    "ar": "البنك كيصيفط كود للتيليفون، زيد نمرتك أولا.",
     "fr": "Votre banque envoie un code sur votre téléphone. Ajoutez d'abord votre numéro."
   },
   "Code sent to": {
@@ -1182,7 +1182,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Envoyer le code de vérification"
   },
   "Your bank wants to confirm it's you.": {
-    "ar": "البنك باغي يتأكد بلي نتا هو.",
+    "ar": "البنك باغي يتأكد بلي الحساب ديالك.",
     "fr": "Votre banque veut vérifier votre identité."
   },
   "Enter the code sent to your phone to add card ••": {
@@ -1202,7 +1202,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Nom sur la carte"
   },
   "Verify with my bank": {
-    "ar": "نتأكد مع البنك",
+    "ar": "تأكّد مع البنك",
     "fr": "Vérifier avec ma banque"
   },
   "Card details are checked and never stored. Only the last 4 digits are kept. Test card: 4242 4242 4242 4242.": {
@@ -1330,15 +1330,15 @@ export const DICT_SHARED: Dict = {
     "fr": "Confirmer la fraude"
   },
   "False alarm, unlock": {
-    "ar": "إنذار خاطئ، حلّ الحساب",
+    "ar": "إنذار غالط، حلّ الحساب",
     "fr": "Fausse alerte, débloquer"
   },
   "Simulate a SIM-swap attack": {
-    "ar": "جرّب هجوم تبديل SIM",
+    "ar": "جرّب هجوم تبديل الشريحة",
     "fr": "Simuler une attaque par échange de SIM"
   },
   "Sends a 2,400 DH wallet transfer from a new device in another city. Watch it get blocked, and the customer's phone get the alert.": {
-    "ar": "كيجرّب تحويل 2,400 DH من جهاز جديد فمدينة أخرى. شوفو كيتوقف والتنبيه كيوصل للزبون.",
+    "ar": "كيجرّب تحويل 2,400 درهم من جهاز جديد فمدينة أخرى. شوفو كيتوقف والتنبيه كيوصل للزبون.",
     "fr": "Tente un virement de 2 400 DH depuis un nouvel appareil dans une autre ville. Il est bloqué et le client reçoit une alerte."
   },
   "Launch attack": {
@@ -1394,7 +1394,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Marge contributive"
   },
   "One karné, three apps,": {
-    "ar": "كارني واحد، ثلاثة تطبيقات،",
+    "ar": "كارني واحد، تلاتة د التطبيقات،",
     "fr": "Un carnet, trois applications,"
   },
   "live.": {
@@ -1402,11 +1402,11 @@ export const DICT_SHARED: Dict = {
     "fr": "en direct."
   },
   "These are the real apps, running side by side. Use them right here, or open any of them on your own phone: every device stays in sync.": {
-    "ar": "هادو هما التطبيقات خدامين حدّ حدّ. جرّبهم هنا ولا فتليفونك، كلشي كيتزامن فالحين.",
+    "ar": "هادو هما التطبيقات خدامين حدّ حدّ. جرّبهم هنا ولا فتيليفونك، كلشي كيتزامن فالحين.",
     "fr": "Les vraies applications, côte à côte. Utilisez-les ici ou sur votre téléphone : tous les appareils restent synchronisés."
   },
   "Scan a code with a phone camera. Every phone, tablet and laptop on the same Wi-Fi shares one karné in real time.": {
-    "ar": "سكانّي الكود بالكاميرا. كل تليفون وحاسوب فنفس Wi-Fi كيشارك نفس الكارني فالحين.",
+    "ar": "سكانّي الكود بالكاميرا. كل تيليفون وحاسوب فنفس Wi-Fi كيشارك نفس الكارني فالحين.",
     "fr": "Scannez un code. Téléphones, tablettes et ordinateurs du même Wi-Fi partagent le carnet en temps réel."
   },
   "Shop app": {
@@ -1430,7 +1430,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Fatima ou un voisin"
   },
   "Co-sign lines, pay the tab, see your credit Pass. Demo PIN 1234.": {
-    "ar": "وقّع السطور، خلّص الكارني وشوف البطاقة ديالك. PIN التجربة 1234.",
+    "ar": "وقّع السطور، خلّص الكارني وشوف البطاقة ديالك. الكود السري ديال التجربة 1234.",
     "fr": "Cosignez, réglez le carnet et consultez votre Pass. PIN de démo 1234."
   },
   "Network console": {
@@ -1474,7 +1474,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Parcours terminé : crédit noté, signé, payé et attaque bloquée. En direct dans trois applications."
   },
   "Open the {v0} on your phone": {
-    "ar": "حلّ {v0} فتليفونك",
+    "ar": "حلّ {v0} فتيليفونك",
     "fr": "Ouvrir {v0} sur votre téléphone"
   },
   "Enlarge the {v0}": {
@@ -1482,11 +1482,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Agrandir {v0}"
   },
   "Open it on your phone": {
-    "ar": "حلّو فتليفونك",
+    "ar": "حلّو فتيليفونك",
     "fr": "Ouvrir sur votre téléphone"
   },
   "Point the camera at the code. Your phone joins the same live demo.": {
-    "ar": "وجّه الكاميرا للكود. تليفونك يدخل لنفس التجربة المباشرة.",
+    "ar": "وجّه الكاميرا للكود. تيليفونك يدخل لنفس التجربة المباشرة.",
     "fr": "Pointez la caméra sur le code pour rejoindre la démonstration."
   },
   "Close": {
@@ -1506,7 +1506,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Fatima · voisine"
   },
   "Dafter · HPS operations": {
-    "ar": "Dafter · عمليات HPS",
+    "ar": "دفتر · عمليات HPS",
     "fr": "Dafter · opérations HPS"
   },
   "Ahmed records a credit": {
@@ -1514,7 +1514,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Ahmed note un crédit"
   },
   "Shop phone → Add to the karné → pick Fatima, type an amount, send.": {
-    "ar": "تليفون الحانوت ← زيد فالكارني ← اختار فاطمة، دخل المبلغ وصيفط.",
+    "ar": "تيليفون الحانوت ← زيد فالكارني ← ختار فاطمة، دخل المبلغ وصيفط.",
     "fr": "Téléphone commerce → Ajouter au carnet → Fatima → montant → envoyer."
   },
   "Fatima co-signs it": {
@@ -1522,7 +1522,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Fatima cosigne"
   },
   "Customer phone → the request pops up → sign with PIN 1234 or SMS.": {
-    "ar": "تليفون الزبون ← الطلب كيبان ← وقّع بـ PIN 1234 ولا SMS.",
+    "ar": "تيليفون الزبون ← الطلب كيبان ← وقّع بالكود السري 1234 ولا SMS.",
     "fr": "Téléphone client → demande affichée → signer avec PIN 1234 ou SMS."
   },
   "Fatima pays her tab": {
@@ -1530,15 +1530,15 @@ export const DICT_SHARED: Dict = {
     "fr": "Fatima règle son carnet"
   },
   "Customer phone → Pay my tab → any amount → Pay.": {
-    "ar": "تليفون الزبون ← نخلّص الكارني ← المبلغ ← خلّص.",
+    "ar": "تيليفون الزبون ← نخلّص الكارني ← المبلغ ← خلّص.",
     "fr": "Téléphone client → Régler mon carnet → montant → Payer."
   },
   "A SIM-swap attack is stopped": {
-    "ar": "هجوم تبديل SIM كيتوقف",
+    "ar": "هجوم تبديل الشريحة كيتوقف",
     "fr": "Une attaque par échange de SIM est bloquée"
   },
   "Console → Risk → Launch attack. Watch Fatima's phone get the alert.": {
-    "ar": "اللوحة ← المخاطر ← جرّب الهجوم. شوف التنبيه فتليفون فاطمة.",
+    "ar": "اللوحة ← المخاطر ← جرّب الهجوم. شوف التنبيه فتيليفون فاطمة.",
     "fr": "Console → Risques → Lancer l'attaque. L'alerte arrive sur le téléphone de Fatima."
   },
   "Sections": {
@@ -1558,7 +1558,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Hors ligne"
   },
   "{n} queued": {
-    "ar": "{n} فالإنتظار",
+    "ar": "{n} فالانتظار",
     "fr": "{n} en attente"
   },
   "Go online": {
@@ -1610,11 +1610,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Lait 1L"
   },
   "Eggs ×6": {
-    "ar": "6 بيضات",
+    "ar": "بيض ×6",
     "fr": "Œufs ×6"
   },
   "Sugar 2kg": {
-    "ar": "سكر 2kg",
+    "ar": "سكر 2 كيلو",
     "fr": "Sucre 2kg"
   },
   "Olive oil 1L": {
@@ -1622,19 +1622,19 @@ export const DICT_SHARED: Dict = {
     "fr": "Huile d'olive 1L"
   },
   "Tea 200g": {
-    "ar": "أتاي 200g",
+    "ar": "أتاي 200 غرام",
     "fr": "Thé 200g"
   },
   "Flour 5kg": {
-    "ar": "دقيق 5kg",
+    "ar": "دقيق 5 كيلو",
     "fr": "Farine 5kg"
   },
   "Rice 1kg": {
-    "ar": "روز 1kg",
+    "ar": "روز 1 كيلو",
     "fr": "Riz 1kg"
   },
   "Tomatoes 1kg": {
-    "ar": "مطيشة 1kg",
+    "ar": "مطيشة 1 كيلو",
     "fr": "Tomates 1kg"
   },
   "Butane gas": {
@@ -1682,7 +1682,7 @@ export const DICT_SHARED: Dict = {
     "fr": "empreinte"
   },
   "pin": {
-    "ar": "PIN",
+    "ar": "الكود السري",
     "fr": "PIN"
   },
   "sms": {
@@ -1690,7 +1690,7 @@ export const DICT_SHARED: Dict = {
     "fr": "SMS"
   },
   "qr": {
-    "ar": "QR",
+    "ar": "كود QR",
     "fr": "QR"
   },
   "tap": {
@@ -1718,7 +1718,7 @@ export const DICT_SHARED: Dict = {
     "fr": "refusé"
   },
   "queued": {
-    "ar": "فالإنتظار",
+    "ar": "فالانتظار",
     "fr": "en attente"
   },
   "blocked": {
@@ -1734,11 +1734,11 @@ export const DICT_SHARED: Dict = {
     "fr": "classé"
   },
   "Paid from your Dafter wallet": {
-    "ar": "تخلّص من محفظة Dafter ديالك",
+    "ar": "تخلّص من محفظة دفتر ديالك",
     "fr": "Payé depuis votre portefeuille Dafter"
   },
   "Queued: settles when you're back online": {
-    "ar": "فالإنتظار: يتأكد ملي يرجع الريزو",
+    "ar": "فالانتظار: يتأكد ملي يرجع الريزو",
     "fr": "En attente : règlement à la reconnexion"
   },
   "Card tokenised on this device": {
@@ -1746,7 +1746,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Carte tokenisée sur cet appareil"
   },
   "Authorised through the HPS switch": {
-    "ar": "توافق عليه عبر HPS",
+    "ar": "تقبلات عبر شبكة HPS",
     "fr": "Autorisé via HPS"
   },
   "Tab updated for you and {name}": {
@@ -1770,7 +1770,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Liaison appareil et biométrie"
   },
   "SIM-swap feed from operators": {
-    "ar": "تنبيهات تبديل SIM من الشركات",
+    "ar": "تنبيهات تبديل الشريحة من الشركات",
     "fr": "Alertes opérateurs sur les échanges de SIM"
   },
   "EMV tokenisation · PCI DSS": {
@@ -1790,11 +1790,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Contrôles antiblanchiment · règles BAM"
   },
   "Hanouts on Dafter": {
-    "ar": "الحوانت فـ Dafter",
+    "ar": "الحوانت فدفتر",
     "fr": "Commerces sur Dafter"
   },
   "First-ever credit files": {
-    "ar": "أول ملفات ائتمانية",
+    "ar": "أول ملفات ديال الكريدي",
     "fr": "Premiers dossiers de crédit"
   },
   "Women-led shops financed": {
@@ -1814,7 +1814,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Pertes dues à la fraude"
   },
   "QR + tap MDR at 0.9% on 18,000 DH": {
-    "ar": "عمولة QR والتقريب 0.9% على 18,000 DH",
+    "ar": "عمولة QR والتقريب 0.9% على 18,000 درهم",
     "fr": "Commission QR et sans contact de 0,9% sur 18 000 DH"
   },
   "Financing origination share (2% of loans)": {
@@ -1822,7 +1822,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Part d'origination (2% des prêts)"
   },
   "Karné Pro (29 DH, 30% take rate)": {
-    "ar": "الكارني Pro (29 DH، اشتراك 30%)",
+    "ar": "الكارني Pro (29 درهم، اشتراك 30%)",
     "fr": "Carnet Pro (29 DH, adoption 30%)"
   },
   "Switching & scheme fees (HPS rails)": {
@@ -1842,7 +1842,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Saisissez un montant supérieur à 0"
   },
   "Over {name}'s limit of {limit} DH": {
-    "ar": "فات السقف ديال {name} اللي هو {limit} DH",
+    "ar": "فات السقف ديال {name} اللي هو {limit} درهم",
     "fr": "Le plafond de {name} de {limit} DH est dépassé"
   },
   "Entry not found": {
@@ -1854,7 +1854,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Cette ligne ne peut plus être signée"
   },
   "Wrong PIN": {
-    "ar": "PIN ماشي صحيح",
+    "ar": "الكود السري غالط",
     "fr": "PIN incorrect"
   },
   "Wrong code": {
@@ -1866,11 +1866,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Virements bloqués après une attaque interceptée"
   },
   "Nothing to pay: the tab is settled": {
-    "ar": "ما بقى والو تخلّص: الكارني خالص",
+    "ar": "ما بقا والو للخلاص: الكارني خالص",
     "fr": "Rien à payer : le carnet est réglé"
   },
   "The tab is only {amount} DH": {
-    "ar": "الكارني فيه غير {amount} DH",
+    "ar": "الكارني فيه غير {amount} درهم",
     "fr": "Le carnet est seulement de {amount} DH"
   },
   "The tab is only {amount}": {
@@ -1878,11 +1878,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Le carnet est seulement de {amount}"
   },
   "Offline payments are capped at 500 DH": {
-    "ar": "الخلاص بلا ريزو السقف ديالو 500 DH",
+    "ar": "الخلاص بلا ريزو السقف ديالو 500 درهم",
     "fr": "Les paiements hors ligne sont plafonnés à 500 DH"
   },
   "Your wallet has only {amount} DH. Top up first.": {
-    "ar": "فالمحفظة غير {amount} DH. عمّرها أولا.",
+    "ar": "فالمحفظة غير {amount} درهم. عمّرها أولا.",
     "fr": "Votre portefeuille contient seulement {amount} DH. Rechargez-le d'abord."
   },
   "Your wallet has only {amount}. Top up first.": {
@@ -1890,7 +1890,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Votre portefeuille contient seulement {amount}. Rechargez-le d'abord."
   },
   "Top up between 1 and 5,000 DH": {
-    "ar": "عمّر بين 1 و5,000 DH",
+    "ar": "عمّر بين 1 و5,000 درهم",
     "fr": "Rechargez entre 1 et 5 000 DH"
   },
   "Enter the customer's name": {
@@ -1898,7 +1898,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Saisissez le nom du client"
   },
   "PIN must be 4 digits": {
-    "ar": "خاص PIN يكون فيه 4 أرقام",
+    "ar": "خاص الكود السري يكون فيه 4 أرقام",
     "fr": "Le PIN doit contenir 4 chiffres"
   },
   "Set a credit limit": {
@@ -1978,11 +1978,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Trop de codes demandés. Réessayez plus tard."
   },
   "Too many wrong PINs. Try again in 1 minute.": {
-    "ar": "بزاف ديال PIN غالط. عاود من بعد دقيقة.",
+    "ar": "بزاف ديال الأكواد السرية الغالطة. عاود من بعد دقيقة.",
     "fr": "Trop de PIN incorrects. Réessayez dans 1 minute."
   },
   "Too many wrong PINs. Try again in {n} minutes.": {
-    "ar": "بزاف ديال PIN غالط. عاود من بعد {n} دقايق.",
+    "ar": "بزاف ديال الأكواد السرية الغالطة. عاود من بعد {n} دقايق.",
     "fr": "Trop de PIN incorrects. Réessayez dans {n} minutes."
   },
   "Enter a card number of 13 to 19 digits": {
@@ -2038,7 +2038,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Paiement de {amount} par {method} de {name}"
   },
   "Payment {amount} by {method} from {name} (offline, queued)": {
-    "ar": "خلاص {amount} بـ {method} من {name} (بلا ريزو، فالإنتظار)",
+    "ar": "خلاص {amount} بـ {method} من {name} (بلا ريزو، فالانتظار)",
     "fr": "Paiement de {amount} par {method} de {name} (hors ligne, en attente)"
   },
   "{name} topped up the wallet with {amount}": {
@@ -2070,7 +2070,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Refusé : {reason}"
   },
   "{n} months": {
-    "ar": "{n} شهور",
+    "ar": "{n} شهر",
     "fr": "{n} mois"
   },
   "New device": {
@@ -2078,7 +2078,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Nouvel appareil"
   },
   "SIM re-issued recently": {
-    "ar": "SIM تبدّلات مؤخرا",
+    "ar": "الشريحة تبدّلات مؤخرا",
     "fr": "SIM remplacée récemment"
   },
   "Impossible travel": {
@@ -2090,7 +2090,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Montant inhabituel"
   },
   "Dafter: your code is {code}. It is valid for 5 minutes. Never share it.": {
-    "ar": "Dafter: الكود ديالك هو {code}. صالح 5 دقايق. ما تعطيه لحتى واحد.",
+    "ar": "دفتر: الكود ديالك هو {code}. صالح 5 دقايق. ما تعطيه لحتى واحد.",
     "fr": "Dafter : votre code est {code}. Valable 5 minutes. Ne le partagez jamais."
   },
   "← Not": {
@@ -2102,7 +2102,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Basculer le mode hors ligne (démo)"
   },
   "Offline · {n} queued": {
-    "ar": "بلا ريزو · {n} فالإنتظار",
+    "ar": "بلا ريزو · {n} فالانتظار",
     "fr": "Hors ligne · {n} en attente"
   },
   "Offline payments synced and settled": {
@@ -2110,7 +2110,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Paiements hors ligne synchronisés et réglés"
   },
   "SIM re-issued 3h ago (operator signal)": {
-    "ar": "SIM تبدّلات قبل 3 سوايع (إشارة الشركة)",
+    "ar": "الشريحة تبدّلات قبل 3 سوايع (إشارة الشركة)",
     "fr": "SIM remplacée il y a 3 h (signal opérateur)"
   },
   "New device, no biometric binding": {
@@ -2130,11 +2130,11 @@ export const DICT_SHARED: Dict = {
     "fr": "Portefeuille bénéficiaire créé il y a 2 jours"
   },
   "Unknown Android · first seen 4 min ago": {
-    "ar": "Android غير معروف · بان قبل 4 دقايق",
+    "ar": "أندرويد ماشي معروف · بان قبل 4 دقايق",
     "fr": "Android inconnu · aperçu il y a 4 min"
   },
   "Dafter / HPS operations": {
-    "ar": "عمليات Dafter / HPS",
+    "ar": "عمليات دفتر / HPS",
     "fr": "Opérations Dafter / HPS"
   },
   "Darija": {
@@ -2162,7 +2162,7 @@ export const DICT_SHARED: Dict = {
     "fr": "Action non autorisée pour ce compte"
   },
   "Your Dafter code is {code}. Valid 5 minutes. Never share it.": {
-    "ar": "كود Dafter ديالك هو {code}. صالح 5 دقايق. ما تعطيه لحتى واحد.",
+    "ar": "كود دفتر ديالك هو {code}. صالح 5 دقايق. ما تعطيه لحتى واحد.",
     "fr": "Votre code Dafter : {code}. Valable 5 minutes. Ne le partagez jamais."
   },
   "Signed · {method}": {
@@ -2202,10 +2202,10 @@ export const DICT_SHARED: Dict = {
     "fr": "thé"
   },
   "Balance {amount}": { "ar": "الرصيد {amount}", "fr": "Solde {amount}" },
-  "CIH BANK: Your verification code to add your card ••{last4} to Dafter is {code}. Never share it.": { "ar": "CIH BANK: الكود باش تزيد البطاقة ••{last4} لـ Dafter هو {code}. ما تعطيه لحتى واحد.", "fr": "CIH BANK : votre code pour ajouter la carte ••{last4} à Dafter est {code}. Ne le partagez jamais." },
-  "Your Dafter code is {code}, valid 5 minutes. Never share it with anyone, including the shop.": { "ar": "كود Dafter ديالك هو {code}، صالح 5 دقايق. ما تعطيه لحتى واحد، حتى مول الحانوت.", "fr": "Votre code Dafter : {code}, valable 5 minutes. Ne le partagez avec personne, même le commerçant." },
+  "CIH BANK: Your verification code to add your card ••{last4} to Dafter is {code}. Never share it.": { "ar": "CIH BANK: الكود باش تزيد البطاقة ••{last4} لدفتر هو {code}. ما تعطيه لحتى واحد.", "fr": "CIH BANK : votre code pour ajouter la carte ••{last4} à Dafter est {code}. Ne le partagez jamais." },
+  "Your Dafter code is {code}, valid 5 minutes. Never share it with anyone, including the shop.": { "ar": "كود دفتر ديالك هو {code}، صالح 5 دقايق. ما تعطيه لحتى واحد، حتى مول الحانوت.", "fr": "Votre code Dafter : {code}, valable 5 minutes. Ne le partagez avec personne, même le commerçant." },
   "Verified card · expires {date}": { "ar": "بطاقة مؤكدة · الصلاحية {date}", "fr": "Carte vérifiée · expiration {date}" },
-  "Salam {name}, this is {shop}. Your tab is {amount}. You can pay any time by scanning our Dafter QR code. Shukran!": { "ar": "السلام {name}، معاك {shop}. الكارني ديالك فيه {amount}. تقدر تخلّص فاش بغيتي بسكانّي كود QR ديال Dafter. شكرا!", "fr": "Bonjour {name}, c'est {shop}. Votre carnet est de {amount}. Vous pouvez le régler à tout moment en scannant notre QR Dafter. Merci !" },
+  "Salam {name}, this is {shop}. Your tab is {amount}. You can pay any time by scanning our Dafter QR code. Shukran!": { "ar": "السلام {name}، معاك {shop}. الكارني ديالك فيه {amount}. تقدر تخلّص فاش بغيتي بسكانّي كود QR ديال دفتر. شكرا!", "fr": "Bonjour {name}, c'est {shop}. Votre carnet est de {amount}. Vous pouvez le régler à tout moment en scannant notre QR Dafter. Merci !" },
   "Microphone permission was refused.": { "ar": "الميكروفون ما مسموحش. سمح ليه فالإعدادات.", "fr": "L'accès au microphone a été refusé." },
   "Voice needs an internet connection.": { "ar": "الصوت خاصو اتصال بالإنترنت.", "fr": "La saisie vocale nécessite une connexion Internet." },
   "Voice error: {error}": { "ar": "مشكل فالصوت: {error}", "fr": "Erreur vocale : {error}" },
@@ -2214,23 +2214,23 @@ export const DICT_SHARED: Dict = {
   "This card is already on your account": { "ar": "هاد البطاقة راه فالحساب ديالك", "fr": "Cette carte est déjà enregistrée sur votre compte" },
   "Sign in with your email to receive receipts": { "ar": "دخل بالإيميل باش توصلك الوصولات", "fr": "Connectez-vous par e-mail pour recevoir les reçus" },
   "Receipt not found": { "ar": "الوصل ما تلقاش", "fr": "Reçu introuvable" },
-  "Enter your email or Moroccan mobile number": { "ar": "دخل الإيميل ولا نمرة التليفون المغربي", "fr": "Saisissez votre e-mail ou mobile marocain" },
-  "Wrong email, phone or PIN. {n} tries left.": { "ar": "الإيميل ولا التليفون ولا PIN غالط. بقاو {n} محاولات.", "fr": "E-mail, téléphone ou PIN incorrect. Il reste {n} essais." },
-  "Wrong email, phone or PIN. 1 try left.": { "ar": "الإيميل ولا التليفون ولا PIN غالط. بقات محاولة وحدة.", "fr": "E-mail, téléphone ou PIN incorrect. Il reste 1 essai." },
-  "Wrong PIN. {n} tries left.": { "ar": "PIN غالط. بقاو {n} محاولات.", "fr": "PIN incorrect. Il reste {n} essais." },
-  "Wrong PIN. 1 try left.": { "ar": "PIN غالط. بقات محاولة وحدة.", "fr": "PIN incorrect. Il reste 1 essai." },
-  "This account signs in with its email or phone": { "ar": "هاد الحساب كيدخل بالإيميل ولا التليفون", "fr": "Ce compte se connecte par e-mail ou téléphone" },
-  "Choose customer, shop or admin": { "ar": "اختار زبون، حانوت ولا إدارة", "fr": "Choisissez client, commerce ou administration" },
+  "Enter your email or Moroccan mobile number": { "ar": "دخل الإيميل ولا نمرة التيليفون المغربي", "fr": "Saisissez votre e-mail ou mobile marocain" },
+  "Wrong email, phone or PIN. {n} tries left.": { "ar": "الإيميل ولا التيليفون ولا الكود السري غالط. بقاو {n} محاولات.", "fr": "E-mail, téléphone ou PIN incorrect. Il reste {n} essais." },
+  "Wrong email, phone or PIN. 1 try left.": { "ar": "الإيميل ولا التيليفون ولا الكود السري غالط. بقات محاولة وحدة.", "fr": "E-mail, téléphone ou PIN incorrect. Il reste 1 essai." },
+  "Wrong PIN. {n} tries left.": { "ar": "الكود السري غالط. بقاو {n} محاولات.", "fr": "PIN incorrect. Il reste {n} essais." },
+  "Wrong PIN. 1 try left.": { "ar": "الكود السري غالط. بقات محاولة وحدة.", "fr": "PIN incorrect. Il reste 1 essai." },
+  "This account signs in with its email or phone": { "ar": "هاد الحساب كيدخل بالإيميل ولا التيليفون", "fr": "Ce compte se connecte par e-mail ou téléphone" },
+  "Choose customer, shop or admin": { "ar": "ختار زبون، حانوت ولا إدارة", "fr": "Choisissez client, commerce ou administration" },
   "Enter a valid email or phone number": { "ar": "دخل إيميل ولا نمرة صحيحة", "fr": "Saisissez un e-mail ou numéro valide" },
   "Your verification expired. Start again.": { "ar": "سالات مدة التأكيد. عاود من الأول.", "fr": "La vérification a expiré. Recommencez." },
   "Enter your name (2 to 40 characters)": { "ar": "دخل سميتك (من 2 حتى 40 حرف)", "fr": "Saisissez votre nom (2 à 40 caractères)" },
-  "Choose a 4-digit PIN": { "ar": "اختار PIN فيه 4 أرقام", "fr": "Choisissez un PIN à 4 chiffres" },
-  "An account already uses this email or phone. Sign in instead.": { "ar": "كاين حساب بهاد الإيميل ولا التليفون. دخل للحساب.", "fr": "Un compte utilise déjà cet e-mail ou téléphone. Connectez-vous." },
+  "Choose a 4-digit PIN": { "ar": "ختار كود سري فيه 4 أرقام", "fr": "Choisissez un PIN à 4 chiffres" },
+  "An account already uses this email or phone. Sign in instead.": { "ar": "كاين حساب بهاد الإيميل ولا التيليفون. دخل للحساب.", "fr": "Un compte utilise déjà cet e-mail ou téléphone. Connectez-vous." },
   "Could not create your account": { "ar": "ما قدرناش نحلّو الحساب", "fr": "Impossible de créer votre compte" },
   "This email or number is already used by another account": { "ar": "هاد الإيميل ولا النمرة فحساب آخر", "fr": "Cet e-mail ou numéro est utilisé par un autre compte" },
   "Enter a valid email address": { "ar": "دخل إيميل صحيح", "fr": "Saisissez une adresse e-mail valide" },
   "Enter a Moroccan mobile number (06… or 07…)": { "ar": "دخل نمرة مغربية (06… ولا 07…)", "fr": "Saisissez un mobile marocain (06… ou 07…)" },
-  "Choose email or phone": { "ar": "اختار الإيميل ولا التليفون", "fr": "Choisissez e-mail ou téléphone" },
+  "Choose email or phone": { "ar": "ختار الإيميل ولا التيليفون", "fr": "Choisissez e-mail ou téléphone" },
   "This {contact} is already used by another account": { "ar": "هاد {contact} فحساب آخر", "fr": "Ce {contact} est utilisé par un autre compte" },
   "This {contact} is already verified on your account": { "ar": "هاد {contact} راه مؤكّد فحسابك", "fr": "Ce {contact} est déjà vérifié sur votre compte" }
 };

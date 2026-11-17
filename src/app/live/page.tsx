@@ -1,7 +1,6 @@
-import { Hub } from "@/components/live/hub";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Dafter · Live apps" };
-
+/** The old website hub is gone: /live opens the app. */
 export default function Page() {
-  return <Hub />;
+  redirect("/");
 }

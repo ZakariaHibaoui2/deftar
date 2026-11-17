@@ -21,7 +21,9 @@ test("brand detection", () => {
   assert.equal(detectBrand("2720990000000000"), "mastercard");
   assert.equal(detectBrand("2721000000000000"), "other");
   assert.equal(detectBrand("5600000000000000"), "other");
-  assert.equal(detectBrand("6011111111111117"), "other");
+  assert.equal(detectBrand("6011111111111117"), "cmi"); // demo CMI presentation convention
+  assert.equal(detectBrand("9000000000000000"), "cmi");
+  assert.equal(detectBrand("378282246310005"), "other");
 });
 
 test("card validation never keeps the full number and checks expiry, cvc, holder", () => {

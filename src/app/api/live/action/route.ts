@@ -21,14 +21,17 @@ async function authorize(a: Action, s: Session | null): Promise<Verdict> {
     case "reject":
       return asCustomer(await entryOwner(a.entryId));
     case "topUp":
+    case "payCheckout":
       return asCustomer(a.customerId);
     case "pay":
       return a.method === "qr" || a.method === "wallet" ? asCustomer(a.customerId) : asRole("shop");
     case "addCredit":
-    case "addCustomer":
+    case "createCheckout":
     case "setLimit":
-    case "acceptOffer":
     case "sync":
+      return s?.admin ? "ok" : asRole("shop");
+    case "addCustomer":
+    case "acceptOffer":
       return asRole("shop");
     case "simulateFraud":
     case "resolveFraud":

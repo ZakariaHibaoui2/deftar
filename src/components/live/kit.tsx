@@ -2,14 +2,18 @@
 
 import { motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
 import QRCode from "qrcode";
+import NumberFlow from "@number-flow/react";
 import { Toaster, toast as sonner } from "sonner";
 import { Drawer } from "vaul";
 import { LogOut, Wifi, WifiOff, X } from "lucide-react";
 import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { unitOf } from "@/lib/money";
 import { Wordmark } from "@/components/dafter/ui";
 import { LangSwitch, useLang, useT, type Lang } from "@/lib/i18n";
 import { DICT_SHARED } from "@/lib/i18n/dict-shared";
+import { ClickFxLayer, DotMatrix, DotMatrixField, MascotDock } from "./fx2";
+import { useReducedMotionPref } from "./fx2/shared";
 
 export const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -101,8 +105,10 @@ export function tItems(t: TFn, lang: Lang, items: string): string {
 export type Tab<T extends string> = { id: T; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; badge?: number };
 
 /**
- * Phone: full-bleed page + bottom tab bar (safe-area aware).
- * Tablet/desktop (md+): left rail + centred content column.
+ * The Dafter app frame.
+ * Phone: full-bleed screen, glass top bar (language + obvious log out) and a floating tab dock.
+ * Laptop / tablet (md+): the app floats as one window over a living dot field, with a side rail.
+ * ClickFxLayer (feedback on every press) and MascotDock (Dafti) are mounted here, once.
  */
 export function AppShell<T extends string>({
   tabs, tab, onTab, title, status, children, aside, onLogout,
@@ -110,80 +116,131 @@ export function AppShell<T extends string>({
   tabs: Tab<T>[]; tab: T; onTab: (t: T) => void; title: string; status?: ReactNode; children: ReactNode; aside?: ReactNode; onLogout?: () => void;
 }) {
   const tr = useT();
+  const go = (id: T) => { if (id !== tab) onTab(id); };
   return (
-    <div className="app-modern paper min-h-dvh bg-paper text-ink md:grid md:grid-cols-[232px_minmax(0,1fr)] lg:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-e md:border-rule md:bg-paper-2 md:px-4 md:py-6">
-        <span dir="ltr" className="flex rtl:justify-end"><Wordmark tone="light" className="px-2" /></span>
-        <p className="mt-1 px-2 text-[12px] text-ink-soft">{title}</p>
-        <nav className="mt-8 flex flex-col gap-1" aria-label={tr("Sections")}>
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => onTab(t.id)}
-              aria-current={t.id === tab ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[14px] font-medium transition-colors duration-200",
-                t.id === tab ? "bg-majorelle-soft text-majorelle" : "text-ink-soft hover:bg-paper-3 hover:text-ink",
-              )}
-            >
-              <t.icon className="size-5" strokeWidth={t.id === tab ? 2.2 : 1.7} />
-              {tr(t.label)}
-              {!!t.badge && <span className="ms-auto grid min-w-5 place-items-center rounded-full bg-saffron px-1.5 text-[11px] font-bold text-ink">{t.badge}</span>}
-            </button>
-          ))}
-        </nav>
-        <div className="mt-auto space-y-3">
-          {status}
-          <LangSwitch />
-          {onLogout && (
-            <button onClick={onLogout} className="flex w-full items-center gap-3 rounded-2xl border border-stamp/30 bg-stamp-soft px-3 py-2.5 text-[14px] font-semibold text-stamp-deep transition-colors hover:bg-stamp/20">
-              <LogOut className="size-5 rtl:rotate-180" /> {tr("Log out")}
-            </button>
-          )}
-        </div>
-      </aside>
+    <div className="app-modern paper relative min-h-dvh text-ink md:flex md:h-dvh md:items-stretch md:justify-center md:overflow-hidden md:p-5 lg:p-7">
+      <div aria-hidden className="zellige pointer-events-none fixed inset-0 opacity-[0.035]" />
+      <div aria-hidden className="pointer-events-none fixed inset-0 hidden md:block"><DotMatrixField color="#8f84ff" /></div>
+      <ClickFxLayer />
 
-      <div className="min-w-0">
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-rule bg-paper/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),10px)] backdrop-blur md:hidden">
-          <span dir="ltr" className="inline-flex shrink-0"><Wordmark tone="light" className="scale-90 origin-left" /></span>
-          <div className="flex items-center gap-2">
-            {status}
+      <div className="relative min-h-dvh md:grid md:h-full md:min-h-0 md:w-full md:max-w-[1240px] md:grid-cols-[236px_minmax(0,1fr)] md:overflow-hidden md:rounded-[34px] md:glass-strong lg:grid-cols-[256px_minmax(0,1fr)]">
+        {/* side rail (md+) */}
+        <aside className="hidden md:flex md:min-h-0 md:flex-col md:border-e md:border-white/[0.07] md:bg-white/[0.02] md:px-4 md:py-6">
+          <span dir="ltr" className="flex px-2 rtl:justify-end"><Wordmark tone="light" /></span>
+          <p className="mt-1.5 truncate px-2 text-[12px] text-ink-soft">{title}</p>
+          <nav className="mt-8 flex flex-col gap-1.5" aria-label={tr("Sections")}>
+            {tabs.map((t) => {
+              const on = t.id === tab;
+              return (
+                <button key={t.id} onClick={() => go(t.id)} aria-current={on ? "page" : undefined}
+                  className={cn("press relative flex items-center gap-3 rounded-2xl px-3 py-3 text-[14.5px] font-semibold transition-colors duration-200", on ? "text-white" : "text-ink-soft hover:bg-white/[0.05] hover:text-ink")}>
+                  {on && <motion.span layoutId="rail-pill" className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[#7a6aff] to-[#4433f0] shadow-[0_14px_30px_-14px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.25)]" transition={{ type: "spring", duration: 0.45, bounce: 0.18 }} />}
+                  <t.icon className="relative size-5" strokeWidth={on ? 2.3 : 1.8} />
+                  <span className="relative">{tr(t.label)}</span>
+                  {!!t.badge && <span className="relative ms-auto grid min-w-5 place-items-center rounded-full bg-saffron px-1.5 text-[11px] font-bold text-[#2a1a00]">{t.badge}</span>}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="mt-auto space-y-3">
+            {status && <div className="flex">{status}</div>}
             <LangSwitch />
-            {onLogout && <button onClick={onLogout} aria-label={tr("Log out")} className="grid size-9 shrink-0 place-items-center rounded-full border border-stamp/30 bg-stamp-soft text-stamp-deep"><LogOut className="size-4 rtl:rotate-180" /></button>}
+            {onLogout && (
+              <button onClick={onLogout} className="press flex w-full items-center gap-3 rounded-2xl border border-stamp/35 bg-stamp-soft px-3 py-3 text-[14px] font-semibold text-stamp-deep transition-colors hover:bg-stamp/25">
+                <LogOut className="size-5 rtl:rotate-180" /> {tr("Log out")}
+              </button>
+            )}
           </div>
+        </aside>
+
+        <div className="relative min-w-0 md:min-h-0 md:overflow-y-auto md:overscroll-contain" data-app-scroll>
+          {/* top bar (phones) */}
+          <div className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-white/[0.06] bg-[#070820]/75 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),10px)] backdrop-blur-xl md:hidden">
+            <span dir="ltr" className="inline-flex shrink-0"><Wordmark tone="light" className="origin-left scale-90" /></span>
+            <div className="flex min-w-0 items-center gap-1.5">
+              {status}
+              <LangSwitch />
+              {onLogout && (
+                <button onClick={onLogout} aria-label={tr("Log out")} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-stamp/40 bg-stamp-soft px-2.5 text-[12.5px] font-semibold text-stamp-deep">
+                  <LogOut className="size-4 rtl:rotate-180" />
+                </button>
+              )}
+            </div>
+          </div>
+          <main className={cn("mx-auto w-full px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-4 sm:px-6 md:px-8 md:pb-14 md:pt-8", aside ? "max-w-[1000px] xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-7" : "max-w-[760px]")}>
+            <div className="@container min-w-0">{children}</div>
+            {aside && <div className="hidden xl:block">{aside}</div>}
+          </main>
         </div>
-        <main className={cn("mx-auto w-full px-4 pb-[calc(110px+env(safe-area-inset-bottom))] pt-4 sm:px-6 md:pb-12 md:pt-8", aside ? "max-w-6xl xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-8" : "max-w-3xl")}>
-          <div className="@container min-w-0">{children}</div>
-          {aside && <div className="hidden xl:block">{aside}</div>}
-        </main>
       </div>
 
-      {/* floating pill tab bar (phones) */}
+      {/* floating tab dock (phones) */}
       <nav
-        className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 flex justify-between gap-1 rounded-full border border-white/10 bg-[#14151e]/80 p-1.5 shadow-[0_20px_50px_-12px_rgb(0_0_0/0.8)] backdrop-blur-xl md:hidden"
+        className="glass-strong fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),12px)] z-40 mx-auto flex max-w-[480px] justify-between gap-1 rounded-[26px] p-1.5 md:hidden"
         aria-label={tr("Sections")}
       >
         {tabs.map((t) => {
           const on = t.id === tab;
           return (
-            <button
-              key={t.id}
-              onClick={() => onTab(t.id)}
-              aria-current={on ? "page" : undefined}
-              className={cn(
-                "relative flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full text-[12.5px] font-semibold transition-colors duration-300",
-                on ? "text-white" : "text-ink-soft",
-              )}
-            >
-              {on && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-full bg-gradient-to-br from-[#8a7bff] to-[#5b4bff] shadow-[0_8px_20px_-8px_rgb(122_106_255/0.9)]" transition={{ type: "spring", stiffness: 520, damping: 40 }} />}
-              <t.icon className="relative size-[19px]" strokeWidth={on ? 2.3 : 1.8} />
-              <span className={cn("relative", !on && "sr-only")}>{tr(t.label)}</span>
-              {!!t.badge && <span className="absolute end-[18%] top-1.5 grid min-w-4 place-items-center rounded-full bg-saffron px-1 text-[10px] font-bold text-ink">{t.badge}</span>}
+            <button key={t.id} onClick={() => go(t.id)} aria-current={on ? "page" : undefined}
+              className={cn("press relative flex h-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold transition-colors duration-200", on ? "text-white" : "text-ink-soft")}>
+              {on && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-[20px] bg-gradient-to-br from-[#7a6aff] to-[#4433f0] shadow-[0_10px_24px_-10px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.25)]" transition={{ type: "spring", duration: 0.42, bounce: 0.2 }} />}
+              <motion.span key={on ? "on" : "off"} initial={on ? { scale: 0.8, rotate: -12 } : false} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", duration: 0.45, bounce: 0.45 }} className="relative">
+                <t.icon className="size-[21px]" strokeWidth={on ? 2.3 : 1.8} />
+              </motion.span>
+              <span className="relative max-w-full truncate px-1">{tr(t.label)}</span>
+              {!!t.badge && <span className="absolute end-[16%] top-1 grid min-w-[18px] place-items-center rounded-full bg-saffron px-1 text-[10px] font-bold text-[#2a1a00] ring-2 ring-[#11133a]">{t.badge}</span>}
             </button>
           );
         })}
       </nav>
+      <MascotDock />
     </div>
+  );
+}
+
+/** Screen title block used at the top of every tab. */
+export function ScreenHead({ kicker, title, children, className }: { kicker?: ReactNode; title: ReactNode; children?: ReactNode; className?: string }) {
+  return (
+    <header className={cn("flex flex-wrap items-end justify-between gap-3", className)}>
+      <div className="min-w-0">
+        {kicker && <p className="text-[13px] font-medium text-ink-soft">{kicker}</p>}
+        <h1 className="mt-0.5 text-[30px] font-semibold leading-[1.05] tracking-[-0.04em] sm:text-[36px]">{title}</h1>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+/**
+ * Staggered scroll entrance for a list of blocks (max 4 steps of 60 ms): each block swings up out of
+ * depth (a few degrees of rotateX in perspective) as it scrolls into view. Reduced motion: a plain fade.
+ */
+export function Rise({ i = 0, children, className }: { i?: number; children: ReactNode; className?: string }) {
+  const rm = useReducedMotionPref();
+  return (
+    <motion.div initial={rm ? { opacity: 0 } : { opacity: 0, y: 26, rotateX: 9, scale: 0.97 }} whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.12 }} transition={{ duration: 0.7, ease, delay: Math.min(i, 4) * 0.06 }}
+      style={{ transformPerspective: 1100, transformOrigin: "50% 100%" }} className={className}>
+      {children}
+    </motion.div>
+  );
+}
+
+/** Money as LED dot-matrix numerals + a small "DH". The accessible name is the plain amount. */
+export function DotMoney({ value, digits = 2, className, unit = true, color }: { value: number; digits?: number; className?: string; dot?: number; unit?: boolean; color?: string }) {
+  const { lang } = useLang();
+  const locale = lang === "fr" ? "fr-FR" : "en-US";
+  // whole-dirham totals drop the ",00" so big numbers stay calm; cents still show when present
+  const d = digits === 2 && Math.abs(value - Math.round(value)) < 0.005 ? 0 : digits;
+  const fmt = { minimumFractionDigits: d, maximumFractionDigits: d };
+  const n = value.toLocaleString(locale, fmt);
+  return (
+    <span role="img" aria-label={`${n} ${unitOf(lang)}`} style={{ color }} className={cn("amount-display flex max-w-full items-baseline gap-[0.18em] leading-none", className)}>
+      {/* the number always reads left to right; the unit follows it in reading order (after it in RTL too) */}
+      <NumberFlow aria-hidden dir="ltr" value={value} locales={locale} format={fmt} className="min-w-0 tracking-[-0.045em]" />
+      {unit && <span aria-hidden className="mb-[0.06em] shrink-0 text-[0.36em] font-semibold leading-none tracking-normal opacity-70">{unitOf(lang)}</span>}
+    </span>
   );
 }
 
@@ -196,12 +253,15 @@ export function ConnectionPill({ connected, offline, queued, onToggle }: { conne
       title={t("Toggle offline mode (demo)")}
       aria-label={label}
       className={cn(
-        "flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition-colors",
+        "press flex h-9 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold transition-colors",
         offline ? "bg-saffron-soft text-saffron-deep" : connected ? "bg-mint-soft text-mint-deep" : "bg-paper-3 text-ink-soft",
       )}
     >
-      {offline ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
-      <span className="hidden min-[420px]:inline">{label}</span>
+      <span className="relative grid size-3.5 place-items-center">
+        {!offline && connected && <span className="absolute inset-0 animate-ping rounded-full bg-mint/40" />}
+        {offline ? <WifiOff className="size-3.5" /> : <Wifi className="relative size-3.5" />}
+      </span>
+      <span className="hidden min-[420px]:inline md:inline">{label}</span>
     </button>
   );
 }
@@ -213,25 +273,28 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
   const t = useT();
   const { dir } = useLang();
   return (
-    <Drawer.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }} shouldScaleBackground={false}>
+    // handleOnly: only the grab bar drags the sheet, so swipes inside lists scroll them
+    // instead of being taken by the drawer gesture (the customer picker could not scroll on phones).
+    <Drawer.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }} shouldScaleBackground={false} handleOnly>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px]" />
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-[#03041a]/60 backdrop-blur-[3px]" />
         <Drawer.Content
           aria-describedby={undefined}
           dir={dir}
+          style={{ background: "radial-gradient(120% 60% at 100% 0%, rgb(91 75 255 / 0.28), transparent 55%), radial-gradient(90% 50% at 0% 100%, rgb(20 184 176 / 0.14), transparent 60%), linear-gradient(180deg, #15174a 0%, #0b0c2e 100%)" }}
           className={cn(
-            "app-modern paper fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[94dvh] w-full flex-col rounded-t-[30px] bg-paper-2 text-ink shadow-[0_-24px_70px_-24px_oklch(0.2_0.03_272/0.5)] outline-none",
+            "app-modern paper fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[94dvh] w-full flex-col rounded-t-[32px] border-t border-white/10 text-ink shadow-[0_-30px_80px_-20px_rgb(0_0_0/0.85)] outline-none md:bottom-5 md:max-h-[88dvh] md:rounded-[32px] md:border",
             wide ? "sm:max-w-xl" : "sm:max-w-md",
           )}
         >
-          <div className="mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full bg-rule" aria-hidden />
-          <div className="flex items-center justify-between px-5 pt-2">
-            <Drawer.Title className="text-[15px] font-semibold">{title ?? t("Details")}</Drawer.Title>
-            <button onClick={onClose} aria-label={t("Close")} className="grid size-9 place-items-center rounded-full text-ink-soft hover:bg-paper-3">
+          <Drawer.Handle className="!mx-auto !mt-3 !h-1.5 !w-12 shrink-0 !rounded-full !bg-white/25" />
+          <div className="flex items-center justify-between gap-3 px-5 pt-2">
+            <Drawer.Title className="text-[17px] font-semibold tracking-[-0.02em]">{title ?? t("Details")}</Drawer.Title>
+            <button onClick={onClose} aria-label={t("Close")} className="press grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.06] text-ink-soft hover:bg-white/10 hover:text-ink">
               <X className="size-4" />
             </button>
           </div>
-          <div className="overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-2" data-vaul-no-drag={false}>{children}</div>
+          <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-2" data-vaul-no-drag>{children}</div>
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>
@@ -259,15 +322,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastCtx.Provider value={push}>
       {children}
       <Toaster
+        containerAriaLabel={t("Notifications")}
+        hotkey={[]}
         position="top-center"
         richColors={false}
         offset={16}
         toastOptions={{
           classNames: {
-            toast: "!rounded-2xl !border-0 !bg-ink !text-paper !shadow-[0_18px_44px_-18px_oklch(0.2_0.03_272/0.6)] !font-sans !text-[14px]",
-            success: "[&_[data-icon]]:!text-mint",
-            warning: "[&_[data-icon]]:!text-saffron",
-            error: "!bg-stamp-deep",
+            toast: "!rounded-2xl !border !border-white/10 !bg-[#1a1c52]/95 !text-[#f6f4ff] !shadow-[0_24px_50px_-18px_rgb(0_0_0/0.85)] !backdrop-blur-xl !font-sans !text-[14px]",
+            success: "[&_[data-icon]]:!text-[#19d3a2]",
+            warning: "[&_[data-icon]]:!text-[#ffb020]",
+            error: "!bg-[#5a1626]/95 [&_[data-icon]]:!text-[#ff9a90]",
           },
         }}
       />
@@ -282,7 +347,7 @@ export function RealQR({ value, size = 220, className }: { value: string; size?:
   const [svg, setSvg] = useState("");
   useEffect(() => {
     let alive = true;
-    QRCode.toString(value, { type: "svg", errorCorrectionLevel: "M", margin: 1, color: { dark: "#1f2033", light: "#00000000" } })
+    QRCode.toString(value, { type: "svg", errorCorrectionLevel: "M", margin: 1, color: { dark: "#14164a", light: "#00000000" } })
       .then((s) => alive && setSvg(s))
       .catch(() => alive && setSvg(""));
     return () => { alive = false; };
@@ -403,14 +468,14 @@ export function Field({ label, children, hint, group }: { label: string; childre
 }
 
 export const inputCls =
-  "w-full rounded-2xl border border-rule bg-paper-2 px-4 py-3 text-[16px] text-ink outline-none transition-colors placeholder:text-ink-soft focus:border-majorelle focus:ring-2 focus:ring-majorelle/20";
+  "w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-[16px] text-ink outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-ink-soft/70 focus:border-majorelle-bright/70 focus:bg-white/[0.07] focus:ring-4 focus:ring-majorelle/25";
 
 export function PrimaryButton({ className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       {...p}
       className={cn(
-        "flex w-full items-center justify-center gap-2 rounded-2xl bg-majorelle px-5 py-4 text-[15px] font-semibold text-white transition-[transform,background-color,opacity] duration-200 hover:bg-[oklch(0.56_0.21_274)] active:scale-[0.98] disabled:opacity-40",
+        "relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-b from-[#7d6dff] to-[#4a39f2] px-5 py-4 text-[15.5px] font-semibold text-white shadow-[0_16px_34px_-14px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.3)] transition-[transform,filter,opacity] duration-150 ease-out hover:brightness-110 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none",
         className,
       )}
     />
@@ -421,7 +486,7 @@ export function GhostButton({ className, ...p }: React.ButtonHTMLAttributes<HTML
   return (
     <button
       {...p}
-      className={cn("flex w-full items-center justify-center gap-2 rounded-2xl bg-paper-3 px-5 py-4 text-[15px] font-semibold text-ink transition-transform duration-200 active:scale-[0.98] disabled:opacity-40", className)}
+      className={cn("flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-5 py-4 text-[15px] font-semibold text-ink transition-[transform,background-color] duration-150 ease-out hover:bg-white/[0.1] active:scale-[0.97] disabled:opacity-40", className)}
     />
   );
 }
@@ -461,8 +526,10 @@ export function useRelTime() {
 }
 
 export function useNow(ms = 30000) {
-  const [now, setNow] = useState(() => Date.now());
+  // Keep prerendering and the first client render deterministic.
+  const [now, setNow] = useState(0);
   useEffect(() => {
+    setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), ms);
     return () => clearInterval(id);
   }, [ms]);

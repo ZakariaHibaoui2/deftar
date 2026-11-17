@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Dafter · the hanout notebook, made bankable",
     short_name: "Dafter",
     description: "Co-signed shop credit, QR and tap payments, offline acceptance and fraud protection for neighbourhood shops.",
-    start_url: "/live",
+    start_url: "/",
     display: "standalone",
     orientation: "any",
     background_color: "#0a0b11",
@@ -17,7 +17,7 @@ export default function manifest(): MetadataRoute.Manifest {
     shortcuts: [
       { name: "Shop app", url: "/m" },
       { name: "Customer app", url: "/c" },
-      { name: "Network console", url: "/ops" },
+      { name: "Network console", url: "/admin" },
     ],
   };
 }

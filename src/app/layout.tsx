@@ -17,21 +17,25 @@ const plexAr = IBM_Plex_Sans_Arabic({ variable: "--font-plex-ar", subsets: ["ara
 const kufi = Noto_Kufi_Arabic({ variable: "--font-kufi", subsets: ["arabic"], weight: ["400", "600"] });
 
 export const metadata: Metadata = {
-  title: "Dafter · the hanout notebook, made bankable",
+  title: "Dafter",
+  applicationName: "Dafter",
   description:
     "Dafter turns the paper credit notebook every Moroccan hanout keeps into a co-signed digital ledger, with QR and tap-on-phone repayment, offline acceptance, AI fraud defence and stock financing.",
-  appleWebApp: { capable: true, title: "Dafter", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Dafter", statusBarStyle: "black-translucent" },
+  // The app ships its own Darija, French and English. Browser auto-translate (Chrome/Google Translate)
+  // would machine-translate the Darija back ("الجوج" → "the Gog"), so tell it not to.
+  other: { google: "notranslate" },
 };
 
-export const viewport: Viewport = { themeColor: "#13142a", viewportFit: "cover", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#070820", viewportFit: "cover", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
-      lang="ar" dir="rtl" suppressHydrationWarning
+      lang="ar" dir="rtl" translate="no" suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} ${kufi.variable} ${plexAr.variable} h-full antialiased`}
     >
-      <body className="grain h-full min-h-dvh"><LangProvider><MotionProvider>{children}</MotionProvider></LangProvider></body>
+      <body className="grain notranslate h-full min-h-dvh" translate="no"><LangProvider><MotionProvider>{children}</MotionProvider></LangProvider></body>
     </html>
   );
 }

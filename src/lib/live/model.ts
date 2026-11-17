@@ -7,6 +7,11 @@ export type SignMethod = "fingerprint" | "pin" | "sms";
 export type PayMethod = "qr" | "tap" | "cash" | "wallet";
 
 export type ReceiptLine = { name: string; qty: number; price: number };
+export type Checkout = {
+  id: string; amount: number; lines: ReceiptLine[]; customerId?: string;
+  createdAt: number; expiresAt: number; status: "open" | "paid";
+  paidAt?: number; paidBy?: string; paymentId?: string;
+};
 
 /** Everyday hanout products with typical prices (DH), for one-tap receipts. */
 export const CATALOG: { name: string; price: number; emoji: string }[] = [
@@ -22,6 +27,26 @@ export const CATALOG: { name: string; price: number; emoji: string }[] = [
   { name: "Butane gas", price: 50, emoji: "🔥" },
   { name: "Soap", price: 6, emoji: "🧼" },
   { name: "Water 1.5L", price: 6, emoji: "💧" },
+  { name: "Coffee 250g", price: 28, emoji: "☕" },
+  { name: "Yogurt ×4", price: 12, emoji: "🥛" },
+  { name: "Butter 250g", price: 22, emoji: "🧈" },
+  { name: "Cheese portions", price: 16, emoji: "🧀" },
+  { name: "Sardines can", price: 8, emoji: "🐟" },
+  { name: "Tomato paste", price: 7, emoji: "🥫" },
+  { name: "Pasta 500g", price: 8, emoji: "🍝" },
+  { name: "Couscous 1kg", price: 14, emoji: "🍲" },
+  { name: "Lentils 1kg", price: 16, emoji: "🫘" },
+  { name: "Chickpeas 1kg", price: 18, emoji: "🫘" },
+  { name: "Fresh mint", price: 3, emoji: "🌿" },
+  { name: "Olives 500g", price: 15, emoji: "🫒" },
+  { name: "Dates 500g", price: 25, emoji: "🌴" },
+  { name: "Biscuits", price: 5, emoji: "🍪" },
+  { name: "Soda 1L", price: 10, emoji: "🥤" },
+  { name: "Detergent 1kg", price: 25, emoji: "🧺" },
+  { name: "Bleach 1L", price: 8, emoji: "🧴" },
+  { name: "Toilet paper ×4", price: 14, emoji: "🧻" },
+  { name: "Candles", price: 5, emoji: "🕯️" },
+  { name: "Phone top-up 20", price: 20, emoji: "📱" },
 ];
 
 export const linesTotal = (l: ReceiptLine[]) => Math.round(l.reduce((a, x) => a + x.qty * x.price, 0) * 100) / 100;
@@ -51,6 +76,8 @@ export type Entry = {
   signedWith?: SignMethod;
   signedAt?: number;
   offline?: boolean;
+  /** An immediate purchase, separate from repayment of an existing credit tab. */
+  checkoutId?: string;
 };
 
 export type FraudAlert = {
@@ -75,6 +102,7 @@ export type Offer = {
 };
 
 export type LiveState = {
+  checkouts?: Checkout[];
   version: number;
   merchant: { id: string; name: string; owner: string; first: string; city: string; since: number; cashToday: number };
   customers: Customer[];
@@ -86,6 +114,8 @@ export type LiveState = {
 };
 
 export type Action =
+  | { type: "createCheckout"; id: string; customerId?: string; lines: ReceiptLine[] }
+  | { type: "payCheckout"; checkoutId: string; customerId: string; method: "qr" | "wallet" }
   | { type: "addCredit"; id: string; customerId: string; amount: number; items?: string; lines?: ReceiptLine[]; source: "voice" | "manual"; offline?: boolean }
   | { type: "topUp"; id: string; customerId: string; amount: number }
   | { type: "sign"; entryId: string; method: SignMethod; pin?: string }
@@ -156,7 +186,7 @@ export function balanceOf(s: LiveState, customerId: string): number {
   for (const x of s.entries) {
     if (x.customerId !== customerId) continue;
     if (x.kind === "credit" && x.status === "signed") b += x.amount;
-    if (x.kind === "payment" && (x.status === "settled" || x.status === "queued")) b -= x.amount;
+    if (x.kind === "payment" && !x.checkoutId && (x.status === "settled" || x.status === "queued")) b -= x.amount;
   }
   return Math.max(0, round2(b));
 }
@@ -170,7 +200,7 @@ export function oldestOpenDays(s: LiveState, customerId: string, now: number): n
   if (balanceOf(s, customerId) <= 0) return 0;
   const credits = s.entries.filter((x) => x.customerId === customerId && x.kind === "credit" && x.status === "signed").sort((a, b) => a.createdAt - b.createdAt);
   // FIFO: payments clear the oldest credit first
-  let paid = s.entries.filter((x) => x.customerId === customerId && x.kind === "payment" && x.status !== "rejected").reduce((a, x) => a + x.amount, 0);
+  let paid = s.entries.filter((x) => x.customerId === customerId && x.kind === "payment" && !x.checkoutId && x.status !== "rejected").reduce((a, x) => a + x.amount, 0);
   for (const c of credits) {
     if (paid >= c.amount) { paid -= c.amount; continue; }
     return Math.max(0, Math.floor((now - c.createdAt) / 86400e3));
@@ -236,6 +266,36 @@ const money = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >
 
 export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
   switch (a.type) {
+    case "createCheckout": {
+      if (!a.id || a.id.length > 100 || !Array.isArray(a.lines) || !a.lines.length || a.lines.length > 30) return fail(s, "Choose at least one item");
+      if (a.customerId && !s.customers.some((c) => c.id === a.customerId)) return fail(s, "Unknown customer");
+      if (a.lines.some((l) => !l.name.trim() || l.name.length > 40 || !Number.isInteger(l.qty) || l.qty < 1 || l.qty > 999 || !money(l.price))) return fail(s, "Check the item quantities and prices");
+      if ((s.checkouts ?? []).some((c) => c.id === a.id)) return { state: s };
+      const lines = a.lines.map((l) => ({ name: l.name.trim(), qty: l.qty, price: round2(l.price) }));
+      const amount = linesTotal(lines);
+      if (!money(amount)) return fail(s, "Enter an amount above 0");
+      const checkout: Checkout = { id: a.id, customerId: a.customerId, amount, lines, createdAt: now, expiresAt: now + 10 * 60_000, status: "open" };
+      return ok({ ...s, checkouts: [...(s.checkouts ?? []).filter((c) => c.status === "paid" || c.expiresAt > now), checkout] });
+    }
+    case "payCheckout": {
+      const checkout = s.checkouts?.find((c) => c.id === a.checkoutId);
+      const c = s.customers.find((c) => c.id === a.customerId);
+      if (!checkout) return fail(s, "Checkout not found");
+      if (!c) return fail(s, "Please sign in");
+      if (checkout.customerId && checkout.customerId !== c.id) return fail(s, "This checkout belongs to another customer");
+      if (checkout.status === "paid") return checkout.paidBy === c.id ? { state: s } : fail(s, "This checkout has already been paid");
+      if (checkout.expiresAt <= now) return fail(s, "This QR has expired. Ask the shop for a new one.");
+      if (a.method !== "qr" && a.method !== "wallet") return fail(s, "Choose a payment method");
+      if (a.method === "wallet" && s.alerts.some((x) => x.customerId === c.id && x.status === "blocked")) return fail(s, "Wallet transfers are locked after a blocked attack");
+      if (a.method === "wallet" && c.wallet < checkout.amount) return fail(s, `Your wallet has only ${c.wallet.toFixed(2)} DH. Top up first.`);
+      const id = `purchase-${checkout.id}`;
+      const entry: Entry = { id, checkoutId: checkout.id, customerId: c.id, kind: "payment", amount: checkout.amount, source: a.method, status: "settled", createdAt: now, lines: checkout.lines, items: checkout.lines.map((l) => `${l.name} ×${l.qty}`).join(", ") };
+      return ok({ ...s,
+        customers: a.method === "wallet" ? s.customers.map((x) => x.id === c.id ? { ...x, wallet: round2(x.wallet - checkout.amount) } : x) : s.customers,
+        entries: [entry, ...s.entries],
+        checkouts: s.checkouts!.map((x) => x.id === checkout.id ? { ...x, status: "paid", paidAt: now, paidBy: c.id, paymentId: id } : x),
+      });
+    }
     case "reset":
       return { state: { ...seedState(now), version: s.version + 1 } };
 

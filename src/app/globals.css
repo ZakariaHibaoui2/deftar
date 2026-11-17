@@ -39,12 +39,27 @@
   --color-stamp-deep: oklch(0.5 0.19 27);
   --color-stamp-soft: oklch(0.94 0.04 27);
 
+  --color-zellige: oklch(0.7 0.12 190);
+  --color-zellige-soft: oklch(0.3 0.05 195);
+  --color-clay: oklch(0.68 0.16 40);
+  --color-violet: oklch(0.62 0.22 300);
+
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root {
   color-scheme: dark;
 }
+
+.amount-display { font-family: var(--font-geist-sans), sans-serif; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.045em; text-rendering: geometricPrecision; }
+.customer-picker { scrollbar-width: thin; scrollbar-color: #8f84ff #ffffff08; }
+body:has([role="dialog"]) .companion-dock { visibility: hidden; pointer-events: none; }
+.customer-picker::-webkit-scrollbar { width: 5px; }
+.customer-picker::-webkit-scrollbar-thumb { background: #8f84ff; border-radius: 8px; }
+.checkout-launch { background: radial-gradient(ellipse at 0% 0%, #14cc9e18, transparent 70%), linear-gradient(130deg, #151d37, #0a1329); }
+.checkout-cube { transform: perspective(500px) rotateY(-12deg) rotateX(8deg); transition: transform .5s cubic-bezier(.16,1,.3,1); }
+@media (hover:hover) { .checkout-launch:hover .checkout-cube { transform: perspective(500px) rotateY(10deg) rotateX(-6deg) translateY(-3px); } }
+@media (prefers-reduced-motion:reduce) { .checkout-cube { transform:none; transition:none; } }
 
 html,
 body {
@@ -144,49 +159,120 @@ body {
 /* ------------------------------------------------------------------ */
 .app-modern {
   color-scheme: dark;
-  --color-paper: #0a0b11;
-  --color-paper-2: #14151e;
-  --color-paper-3: #1d1f2c;
-  --color-rule: #272a3a;
-  --color-ink: #f3f4fa;
-  --color-ink-soft: #9b9fb4;
-  --color-majorelle: #7a6aff;
-  --color-majorelle-soft: #221e48;
-  --color-majorelle-bright: #a99fff;
+  /* night over the medina: deep indigo layers, Majorelle blue, saffron, mint and zellige teal */
+  --color-paper: #070820;
+  --color-paper-2: #11133a;
+  --color-paper-3: #1b1e4d;
+  --color-rule: #2b2f66;
+  --color-ink: #f6f4ff;
+  --color-ink-soft: #a7a9d6;
+  --color-majorelle: #5b4bff;
+  --color-majorelle-soft: #1f1b5e;
+  --color-majorelle-bright: #b0a6ff;
   --color-saffron: #ffb020;
-  --color-saffron-deep: #ffc766;
-  --color-saffron-soft: #2c2311;
-  --color-mint: #14cc9e;
-  --color-mint-deep: #4ee6bf;
-  --color-mint-soft: #0f2b24;
-  --color-stamp: #f04438;
-  --color-stamp-deep: #ff8a80;
-  --color-stamp-soft: #301617;
-  --color-ink-950: #06070b;
-  --color-ink-900: #0f1018;
-  --color-ink-850: #171823;
-  --color-ink-800: #20222f;
-  --color-ink-700: #2f3244;
-  --color-ink-500: #6e7287;
-  --color-ink-300: #a9acbd;
-  --color-ink-100: #eef0f6;
+  --color-saffron-deep: #ffcc6b;
+  --color-saffron-soft: #33260f;
+  --color-mint: #19d3a2;
+  --color-mint-deep: #5cf0c8;
+  --color-mint-soft: #0c2f2e;
+  --color-stamp: #ff5a4e;
+  --color-stamp-deep: #ff9a90;
+  --color-stamp-soft: #3a1524;
+  --color-zellige: #14b8b0;
+  --color-zellige-soft: #0b2c3a;
+  --color-clay: #ff7a4d;
+  --color-violet: #b25cff;
+  --color-ink-950: #04051a;
+  --color-ink-900: #0b0d2b;
+  --color-ink-850: #12143a;
+  --color-ink-800: #1b1e4a;
+  --color-ink-700: #2c3070;
+  --color-ink-500: #6e72a8;
+  --color-ink-300: #aeb1da;
+  --color-ink-100: #eeefff;
   background:
-    radial-gradient(900px 520px at 85% -10%, rgb(122 106 255 / 0.22), transparent 60%),
-    radial-gradient(700px 480px at -10% 110%, rgb(20 204 158 / 0.12), transparent 60%),
-    var(--color-paper);
+    radial-gradient(1100px 620px at 92% -12%, rgb(91 75 255 / 0.42), transparent 62%),
+    radial-gradient(800px 520px at -12% 18%, rgb(178 92 255 / 0.18), transparent 60%),
+    radial-gradient(900px 560px at 10% 112%, rgb(20 184 176 / 0.22), transparent 60%),
+    radial-gradient(600px 380px at 100% 100%, rgb(255 176 32 / 0.12), transparent 60%),
+    linear-gradient(180deg, #080a2a 0%, #05061a 100%);
   background-attachment: fixed;
   color: var(--color-ink);
   font-feature-settings: "ss01", "cv11";
 }
-/* glass surfaces in dark mode: cards get a hairline + inner light */
-.app-modern .bg-paper-2 { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 0 0 1px var(--color-rule); }
+/* zellige star lattice, very faint, over the whole app */
+.zellige {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'><g fill='none' stroke='%23ffffff' stroke-opacity='0.9' stroke-width='0.8'><path d='M28 6l6 16 16 6-16 6-6 16-6-16-16-6 16-6z'/><path d='M28 14l4 10 10 4-10 4-4 10-4-10-10-4 10-4z'/><path d='M0 0l6 6M56 0l-6 6M0 56l6-6M56 56l-6-6'/></g></svg>");
+  background-size: 56px 56px;
+}
+/* glass surfaces: hairline, inner light, soft depth */
+.app-modern .bg-paper-2 { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.06); }
+@utility glass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.085), rgb(255 255 255 / 0.03));
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 24px 60px -36px rgb(0 0 0 / 0.9);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+@utility glass-strong {
+  background: linear-gradient(180deg, rgb(24 26 74 / 0.86), rgb(10 11 40 / 0.9));
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 30px 80px -30px rgb(0 0 0 / 0.95);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+/* hero surfaces */
+.hero-majorelle {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 176 32 / 0.35), transparent 45%),
+    radial-gradient(90% 80% at 0% 100%, rgb(178 92 255 / 0.55), transparent 55%),
+    linear-gradient(150deg, #6c5cff 0%, #4433f0 42%, #241a9e 78%, #150f5c 100%);
+}
+.hero-zellige {
+  background:
+    radial-gradient(110% 90% at 100% 0%, rgb(92 240 200 / 0.4), transparent 50%),
+    radial-gradient(90% 80% at 0% 100%, rgb(255 176 32 / 0.22), transparent 55%),
+    linear-gradient(150deg, #0e8f8a 0%, #0b5f6e 45%, #0a2c4d 100%);
+}
+.hero-saffron {
+  background:
+    radial-gradient(110% 90% at 100% 0%, rgb(255 240 200 / 0.45), transparent 50%),
+    linear-gradient(150deg, #ffbf3d 0%, #ff8a3d 55%, #e2553a 100%);
+}
+.hero-night {
+  background:
+    radial-gradient(110% 90% at 100% 0%, rgb(91 75 255 / 0.45), transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, rgb(20 184 176 / 0.3), transparent 55%),
+    linear-gradient(160deg, #191c55 0%, #0b0c2c 100%);
+}
+.text-gradient {
+  background: linear-gradient(100deg, #fff 0%, #d9d3ff 40%, #ffd28a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility press {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  &:active { transform: scale(0.97); }
+}
+@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.float-y { animation: float-y 4.5s ease-in-out infinite; }
+@keyframes sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(220%) skewX(-18deg); } }
+.sheen { position: relative; overflow: hidden; }
+.sheen::after {
+  content: ""; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent);
+  animation: sheen 3.6s cubic-bezier(0.77, 0, 0.175, 1) infinite; pointer-events: none;
+}
+@keyframes scan-line { 0% { transform: translateY(0); opacity: 0; } 10%, 90% { opacity: 1; } 100% { transform: translateY(var(--scan, 220px)); opacity: 0; } }
+.scan-line { animation: scan-line 2.4s cubic-bezier(0.77, 0, 0.175, 1) infinite; }
 /* modern fintech numerals and headings: tight grotesk, not serif */
 .app-modern .font-serif:not(.keep-serif) {
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   font-weight: 650;
   letter-spacing: -0.045em;
 }
-.app-modern ::selection { background: rgb(91 75 255 / 0.18); }
+.app-modern ::selection { background: rgb(91 75 255 / 0.35); }
 
 /* Arabic: a clean UI face, slightly larger, no negative tracking (it breaks joined letters) */
 html[lang="ar"] body, html[lang="ar"] .app-modern, html[lang="ar"] .app-modern .font-serif:not(.keep-serif) {
@@ -196,3 +282,8 @@ html[lang="ar"] body, html[lang="ar"] .app-modern, html[lang="ar"] .app-modern .
 html[lang="ar"] .app-modern [class*="tracking-"] { letter-spacing: 0 !important; }
 /* money, codes and card numbers always read left-to-right */
 .tnum, .font-mono { direction: ltr; unicode-bidi: isolate; }
+
+/* a transaction that just arrived in the database: mint wash that fades out */
+@keyframes row-fresh { 0% { background-color: rgb(92 240 200 / 0.22); box-shadow: inset 3px 0 0 #5cf0c8; } 100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; } }
+.row-fresh { animation: row-fresh 2.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .row-fresh { animation-duration: 0.01s; } }

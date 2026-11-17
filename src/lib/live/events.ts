@@ -1,4 +1,4 @@
-import type { Action, LiveState } from "./model";
+import { linesTotal, type Action, type LiveState } from "./model";
 
 export type LiveEvent = {
   seq: number;
@@ -20,8 +20,16 @@ export function summarize(a: Action, s: LiveState, ok: boolean, error?: string):
   const name = (id?: string) => s.customers.find((c) => c.id === id)?.name ?? "a customer";
   if (!ok) return { summary: `Refused: ${error ?? "invalid action"}` };
   switch (a.type) {
+    case "createCheckout": return { summary: "Checkout QR created", customerId: a.customerId, amount: linesTotal(a.lines) };
+    case "payCheckout": {
+      const c = s.checkouts?.find((c) => c.id === a.checkoutId);
+      return { summary: "Instant purchase paid", customerId: a.customerId, amount: c?.amount };
+    }
     case "addCredit":
-      return { summary: `Credit ${dh(a.amount)} for ${name(a.customerId)}, awaiting signature`, customerId: a.customerId, amount: a.amount };
+    {
+      const amt = a.lines?.length ? linesTotal(a.lines) : a.amount;
+      return { summary: `Credit ${dh(amt)} for ${name(a.customerId)}, awaiting signature`, customerId: a.customerId, amount: amt };
+    }
     case "sign": {
       const e = s.entries.find((x) => x.id === a.entryId);
       return { summary: `${name(e?.customerId)} signed ${dh(e?.amount ?? 0)} by ${a.method}`, customerId: e?.customerId, amount: e?.amount };

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { translate } from "./translate";
+import { setCurrentLang } from "./current";
 
 export type Lang = "ar" | "fr" | "en";
 export type Dict = Record<string, { ar: string; fr: string }>;
@@ -30,7 +31,12 @@ function read(): Lang {
 export function LangProvider({ children }: { children: ReactNode }) {
   // server render + first paint use Arabic; the stored choice applies right after mount
   const [lang, setLangState] = useState<Lang>("ar");
-  useEffect(() => { setLangState(read()); }, []);
+  useEffect(() => {
+    const initial = read();
+    setLangState(initial);
+    // A language chosen through a shared link also survives sign-in redirects.
+    try { localStorage.setItem(KEY, initial); } catch { /* storage may be unavailable */ }
+  }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -52,6 +58,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
     } catch { /* storage can be unavailable in private browsing */ }
     setLangState(l);
   }, []);
+  setCurrentLang(lang); // plain helpers (money) format in the language being rendered
   const t = useCallback((s: string, vars?: Record<string, string | number>) => translate(lang, s, vars), [lang]);
   const value = useMemo(() => ({ lang, setLang, t, dir: (lang === "ar" ? "rtl" : "ltr") as "rtl" | "ltr" }), [lang, setLang, t]);
   return <LangCtx.Provider value={value}>{children}</LangCtx.Provider>;

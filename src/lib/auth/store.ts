@@ -35,7 +35,7 @@ export type AuthData = {
   locks: Record<string, Lock>;
 };
 
-const FILE = path.join(process.cwd(), ".data", "auth.json");
+const FILE = path.join(process.env.DAFTER_DATA_DIR || path.join(process.cwd(), ".data"), "auth.json");
 const empty = (): AuthData => ({ users: [], codes: {}, sends: {}, pendingCards: [], locks: {} });
 
 type Store = { data: AuthData; loaded: Promise<void>; chain: Promise<unknown> };
