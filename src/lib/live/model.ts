@@ -75,7 +75,7 @@ export type Entry = {
   items?: string;
   /** itemised receipt: what was actually taken, so the customer can check before signing */
   lines?: ReceiptLine[];
-  source: "voice" | "manual" | PayMethod;
+  source: "manual" | PayMethod;
   status: "pending" | "signed" | "rejected" | "settled" | "queued";
   createdAt: number;
   signedWith?: SignMethod;
@@ -142,7 +142,7 @@ export type LiveState = {
 export type Action =
   | { type: "createCheckout"; id: string; customerId?: string; lines: ReceiptLine[] }
   | { type: "payCheckout"; checkoutId: string; customerId: string; method: "qr" | "wallet" }
-  | { type: "addCredit"; id: string; customerId: string; amount: number; items?: string; lines?: ReceiptLine[]; source: "voice" | "manual"; offline?: boolean }
+  | { type: "addCredit"; id: string; customerId: string; amount: number; items?: string; lines?: ReceiptLine[]; source: "manual"; offline?: boolean }
   | { type: "topUp"; id: string; customerId: string; amount: number }
   | { type: "sign"; entryId: string; method: SignMethod; pin?: string }
   | { type: "reject"; entryId: string }
@@ -268,7 +268,7 @@ export function scoreCoach(s: LiveState, now = Date.now()): { action: string; n:
     Array.from({ length: k }, (_, i) => ({ id: `coach-${kind}-${i}`, customerId: s.customers[0]?.id ?? "x", kind, amount: 10, source, status, createdAt: now }));
   const tries: { action: string; n: number; next: LiveState }[] = [
     { action: "Get the {n} waiting lines signed", n: pending.length, next: { ...s, entries: s.entries.map((x) => (x.status === "pending" && x.kind === "credit" ? { ...x, status: "signed" } : x)) } },
-    { action: "Record {n} more co-signed lines", n: 6, next: { ...s, entries: [...fake(6, "credit", "voice", "signed"), ...s.entries] } },
+    { action: "Record {n} more co-signed lines", n: 6, next: { ...s, entries: [...fake(6, "credit", "manual", "signed"), ...s.entries] } },
     { action: "Collect {n} repayments by QR instead of cash", n: 3, next: { ...s, entries: [...fake(3, "payment", "qr", "settled"), ...s.entries] } },
   ];
   return tries.filter((t) => t.n > 0).map((t) => ({ action: t.action, n: t.n, points: scoreOf(t.next).score - base })).filter((t) => t.points > 0).sort((a, b) => b.points - a.points);
@@ -476,37 +476,4 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Voice / text parsing: "zid l fatima 86 dirham w nos, zit w sukkar" */
-/* ------------------------------------------------------------------ */
 
-const NUM_WORDS: Record<string, number> = {
-  wahed: 1, jouj: 2, tlata: 3, rb3a: 4, khamsa: 5, stta: 6, sb3a: 7, tmenya: 8, ts3oud: 9, "3achra": 10,
-  one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100,
-  un: 1, deux: 2, trois: 3, cinq: 5, dix: 10, vingt: 20, trente: 30, cinquante: 50, cent: 100,
-};
-
-export type ParsedEntry = { customerId?: string; customerName?: string; amount?: number; items?: string };
-
-export function parseSpokenEntry(text: string, customers: Customer[]): ParsedEntry {
-  const t = text.toLowerCase().replace(/[،,]/g, " ").replace(/\s+/g, " ").trim();
-  // customer: best match on first name
-  let best: Customer | undefined;
-  for (const c of customers) {
-    const first = c.name.toLowerCase().split(/[ .]/)[0];
-    const alt = c.name.toLowerCase().replace(/^m(me|adame)\s+/, "").split(" ")[0];
-    if (t.includes(first) || (alt.length > 2 && t.includes(alt))) { best = c; break; }
-  }
-  // amount: digits (86, 86.5, 86,5) + "w nos"/"et demi"/"and a half"
-  let amount: number | undefined;
-  const m = t.match(/(\d+(?:[.,]\d{1,2})?)/);
-  if (m) amount = parseFloat(m[1].replace(",", "."));
-  else for (const [w, v] of Object.entries(NUM_WORDS)) if (new RegExp(`\\b${w}\\b`).test(t)) { amount = (amount ?? 0) + v; }
-  if (amount !== undefined && /(w nos|wa nos|nouss|et demi|and a half|w nss)/.test(t)) amount += 0.5;
-  // items: what follows the currency word
-  let items: string | undefined;
-  const im = t.match(/(?:dirham|dh|درهم|dirhams)\s*(?:w nos|wa nos|et demi|and a half)?\s*(.*)$/);
-  if (im && im[1]) items = im[1].replace(/^(w |wa |et |and )/, "").trim();
-  if (items) items = items.replace(/\bzit\b/g, "oil").replace(/\bsukkar\b|\bsokkar\b/g, "sugar").replace(/\bkhobz\b/g, "bread").replace(/\bhlib\b|\bhalib\b/g, "milk").replace(/\batay\b/g, "tea").replace(/\bw\b/g, "&");
-  return { customerId: best?.id, customerName: best?.name, amount, items: items ? items.charAt(0).toUpperCase() + items.slice(1) : undefined };
-}

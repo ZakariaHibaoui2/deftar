@@ -51,8 +51,6 @@ export const DICT_V4: Dict = {
   "Send the reminder on WhatsApp": { ar: "صيفط التذكير فواتساب", fr: "Envoyer le rappel sur WhatsApp" },
   "Phone number": { ar: "نمرة التيليفون", fr: "Numéro de téléphone" },
   "Opens WhatsApp with the message written. Leave the number empty to pick a contact.": { ar: "كيحل واتساب والميساج مكتوب. خلّي النمرة خاوية باش تختار شي واحد من الكونطاكت.", fr: "Ouvre WhatsApp avec le message rédigé. Laissez le numéro vide pour choisir un contact." },
-  "Stop": { ar: "وقّف", fr: "Arrêter" },
-  "Listen": { ar: "سمع", fr: "Écouter" },
   // score coach + restock
   "How to raise your score": { ar: "كيفاش تطلّع النقطة ديالك", fr: "Comment augmenter votre score" },
   "{n} points to unlock stock financing.": { ar: "باقي {n} نقطة باش يتحلّ تمويل السلعة.", fr: "{n} points avant de débloquer le financement du stock." },

@@ -6,7 +6,7 @@
 import { balanceOf, type Customer, type Entry, type FraudAlert, type LiveState, type ReceiptLine } from "@/lib/live/model";
 
 export type TxnType = "credit" | "payment" | "topup" | "transfer";
-export type TxnMethod = "qr" | "tap" | "wallet" | "card" | "cash" | "voice" | "manual";
+export type TxnMethod = "qr" | "tap" | "wallet" | "card" | "cash" | "manual";
 export type TxnStatus = "pending" | "signed" | "approved" | "settled" | "queued" | "rejected" | "flagged";
 export type StepState = "done" | "active" | "waiting" | "failed" | "skipped";
 
@@ -61,7 +61,6 @@ function riskOf(e: Entry, c: Customer | undefined): { risk: number; reasons: { l
   else reasons.push({ label: "Ticket in line with this customer's history", weight: 0.01 });
   if (e.offline) reasons.push({ label: "Accepted offline, capped at 500 DH", weight: 0.07 });
   if (c && Number(c.since) >= 2025) reasons.push({ label: "Customer is new to the shop", weight: 0.06 });
-  if (e.source === "voice") reasons.push({ label: "Entered by voice, itemised for co-signature", weight: 0.01 });
   if (e.status === "rejected") reasons.push({ label: "Customer refused this line", weight: 0.12 });
   const risk = Math.max(0.01, Math.min(0.99, base + reasons.reduce((a, r) => a + r.weight, 0)));
   return { risk: Math.round(risk * 100) / 100, reasons };
@@ -130,7 +129,7 @@ export function pipeline(x: Txn): Step[] {
   const steps: Step[] = [];
   steps.push({
     id: "init", title: "Initiated",
-    detail: x.type === "credit" ? (x.method === "voice" ? "Shop dictated the line by voice" : "Shop typed the line") : x.type === "topup" ? "Customer funded the wallet from a card" : x.method === "tap" ? "Customer paid by NFC tap-on-phone" : x.method === "qr" ? "Customer paid by QR scan" : x.method === "wallet" ? "Customer paid with the Dafter wallet" : "Customer paid cash at the counter",
+    detail: x.type === "credit" ? "Shop picked the items" : x.type === "topup" ? "Customer funded the wallet from a card" : x.method === "tap" ? "Customer paid by NFC tap-on-phone" : x.method === "qr" ? "Customer paid by QR scan" : x.method === "wallet" ? "Customer paid with the Dafter wallet" : "Customer paid cash at the counter",
     state: "done", at: d(0),
   });
   if (x.type === "credit") {

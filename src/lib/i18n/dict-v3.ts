@@ -28,7 +28,6 @@ export const DICT_V3: Dict = {
   "Payment started": { ar: "بدا الخلاص", fr: "Paiement lancé" },
   "Authorised through the HPS switch": { ar: "تقبلات عبر شبكة HPS", fr: "Autorisé via le switch HPS" },
   "Settled to the shop wallet": { ar: "دخلات للمحفظة ديال الحانوت", fr: "Versé au portefeuille de la boutique" },
-  "By voice": { ar: "بالصوت", fr: "À la voix" },
   "Picked items": { ar: "بالسلعة المختارة", fr: "Articles choisis" },
   "Offline token, synced later": { ar: "توكن بلا ريزو، تزامن من بعد", fr: "Jeton hors ligne, synchronisé ensuite" },
   "Waiting": { ar: "كنتسناو", fr: "En attente" },

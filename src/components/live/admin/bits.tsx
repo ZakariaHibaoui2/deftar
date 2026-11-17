@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, CreditCard, Mic, Nfc, PenLine, QrCode, Wallet, WifiOff } from "lucide-react";
+import { Banknote, CreditCard, Nfc, PenLine, QrCode, Wallet, WifiOff } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { TxnMethod, TxnStatus, TxnType } from "./derive";
@@ -28,8 +28,7 @@ export const METHOD_META: Record<TxnMethod, { label: string; Icon: typeof QrCode
   wallet: { label: "Wallet", Icon: Wallet },
   card: { label: "Card", Icon: CreditCard },
   cash: { label: "Cash", Icon: Banknote },
-  voice: { label: "Voice ledger", Icon: Mic },
-  manual: { label: "Typed ledger", Icon: PenLine },
+  manual: { label: "Picked items", Icon: PenLine },
 };
 
 export function TypeChip({ type }: { type: TxnType }) {

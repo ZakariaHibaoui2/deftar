@@ -364,46 +364,6 @@ export function RealQR({ value, size = 220, className }: { value: string; size?:
   );
 }
 
-/* --------------------------- Voice input --------------------------- */
-
-type SR = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null };
-
-export function useSpeech(lang: string) {
-  const t = useT();
-  const [supported, setSupported] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const rec = useRef<SR | null>(null);
-  useEffect(() => {
-    const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
-    setSupported(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
-  }, []);
-  const start = useCallback(() => {
-    const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
-    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) { setError(t("Voice input isn't supported in this browser. Type the entry instead.")); return; }
-    const r = new Ctor();
-    r.lang = lang;
-    r.interimResults = true;
-    r.continuous = false;
-    r.onresult = (e) => {
-      let s = "";
-      for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript;
-      setText(s);
-    };
-    r.onerror = (e) => setError(e.error === "not-allowed" ? t("Microphone permission was refused.") : e.error === "network" ? t("Voice needs an internet connection.") : t("Voice error: {error}", { error: e.error }));
-    r.onend = () => setListening(false);
-    rec.current = r;
-    setError(null);
-    setText("");
-    setListening(true);
-    try { r.start(); } catch { setListening(false); }
-  }, [lang, t]);
-  const stop = useCallback(() => { rec.current?.stop(); setListening(false); }, []);
-  return { supported, listening, text, setText, error, start, stop };
-}
-
 /* --------------------------- Biometrics ---------------------------- */
 
 const b64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf)));

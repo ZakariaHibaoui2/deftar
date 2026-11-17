@@ -4,17 +4,17 @@ import { digitsOnly, latinDigits, parseAmount } from "@/lib/digits";
 import { useT, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Check, Clock, House, Keyboard, LoaderCircle, LogOut, Mic, MicOff, Plus, QrCode, Search, Send, ShieldCheck, Smartphone, Sprout, Truck, UserPlus, Wallet, X, Banknote, TrendingUp, ReceiptText, ShoppingBasket, Volume2, VolumeX } from "lucide-react";
+import { BookOpen, Check, Clock, House, LoaderCircle, LogOut, Plus, QrCode, Search, Send, ShieldCheck, Smartphone, Sprout, Truck, UserPlus, Wallet, X, Banknote, TrendingUp, ReceiptText, ShoppingBasket } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fmtNum, money } from "@/lib/money";
 import { Avatar } from "@/components/dafter/ui";
 import { newId, useLive } from "@/lib/live/client";
 import {
-  balanceOf, CATALOG, digitalToday, linesTotal, oldestOpenDays, OFFER_THRESHOLD, parseSpokenEntry, pendingOf, scoreCoach, scoreOf, totalOwed, walletBalance,
+  balanceOf, CATALOG, digitalToday, linesTotal, oldestOpenDays, OFFER_THRESHOLD, pendingOf, scoreCoach, scoreOf, totalOwed, walletBalance,
   type Entry, type LiveState, type ReceiptLine, type Checkout,
 } from "@/lib/live/model";
-import { AppShell, ConnectionPill, DotMoney, Tilt3D, ease, Field, GhostButton, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useSpeech, useToast } from "./kit";
+import { AppShell, ConnectionPill, DotMoney, Tilt3D, ease, Field, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useToast } from "./kit";
 import { useBaseUrl } from "./use-base-url";
 import { useRequireRole } from "./login";
 import { logout, api } from "./auth-client";
@@ -28,7 +28,7 @@ import { CommandMenu } from "./command-menu";
 
 type TabId = "today" | "book" | "collect" | "grow" | "transactions";
 const dhs = (n: number) => money(n);
-const SOURCE: Record<string, string> = { qr: "QR · bank card", tap: "tap on phone", cash: "cash", wallet: "wallet", voice: "voice", manual: "typed" };
+const SOURCE: Record<string, string> = { qr: "QR · bank card", tap: "tap on phone", cash: "cash", wallet: "wallet", manual: "typed" };
 
 export function MerchantLive() {
   return (
@@ -135,7 +135,7 @@ function Today({ s, onAdd, onCheckout, onOpen, onGo }: { s: LiveState; onAdd: ()
   const score = scoreOf(s).score;
   const date = new Date(now).toLocaleDateString(uiLang === "ar" ? "ar-MA-u-nu-latn" : uiLang === "fr" ? "fr-MA" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
   const actions = [
-    { key: "add", label: "Add credit", aria: "Add to the karné", Icon: Mic, go: onAdd, tone: "from-[#8a7bff] to-[#4433f0]", glow: "rgb(91_75_255/0.9)" },
+    { key: "add", label: "Add credit", aria: "Add to the karné", Icon: ShoppingBasket, go: onAdd, tone: "from-[#8a7bff] to-[#4433f0]", glow: "rgb(91_75_255/0.9)" },
     { key: "collect", label: "Collect", aria: "Collect", Icon: QrCode, go: () => onGo("collect"), tone: "from-[#2fe0d0] to-[#0b7f86]", glow: "rgb(20_184_176/0.8)" },
     { key: "remind", label: "Remind", aria: "Remind", Icon: Send, go: () => onGo("book"), tone: "from-[#ffcf5a] to-[#ff8a3d]", glow: "rgb(255_176_32/0.8)" },
     { key: "book", label: "Karné", aria: "Karné", Icon: BookOpen, go: () => onGo("book"), tone: "from-[#d18bff] to-[#8a3df0]", glow: "rgb(178_92_255/0.8)" },
@@ -482,9 +482,8 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
           <Avatar short={initials(c.name)} hue={c.hue} size={52} />
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-3">
         <PrimaryButton onClick={() => onAdd(c.id)}><Plus className="size-4" />{tr("Add credit")}</PrimaryButton>
-        <Speak text={reminder} />
       </div>
       {pendingOf(s, c.id).length > 0 && <WhatsAppSend text={tr("{shop} added {amount} to your karné. Check the items and sign here: {link}", { shop: tr(s.merchant.name), amount: dhs(pendingOf(s, c.id).reduce((t, x) => t + x.amount, 0)), link: `${base}/c` })} label={tr("Send the signature request on WhatsApp")} />}
       <AutoRemind customerId={c.id} />
@@ -538,39 +537,21 @@ function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: () => voi
 
 /* ---------------------------- Add credit --------------------------- */
 
-const VOICE_LANGS = [
-  { id: "ar-MA", label: "Darija" },
-  { id: "fr-FR", label: "Français" },
-  { id: "en-US", label: "English" },
-];
-
 function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; open: boolean; preset?: string; instant?: boolean; onClose: () => void }) {
   const tr = useT();
   const live = useLive();
   const toast = useToast();
-  const [lang, setLang] = useState("ar-MA");
   const [purchase, setPurchase] = useState(!!instant);
   const [search, setSearch] = useState("");
   const [checkout, setCheckout] = useState<Checkout | null>(null);
-  const sp = useSpeech(lang);
-  const [mode, setMode] = useState<"items" | "voice">("items");
   const [customerId, setCustomerId] = useState<string | undefined>(preset);
   const [lines, setLines] = useState<ReceiptLine[]>([]);
   const [other, setOther] = useState({ name: "", price: "" });
   const [busy, setBusy] = useState(false);
   const [itemQuery, setItemQuery] = useState("");
   const items = CATALOG.filter((p) => !itemQuery || `${p.name} ${tr(p.name)}`.toLowerCase().includes(itemQuery.trim().toLowerCase()));
-  const source = useRef<"voice" | "manual">("manual");
 
-  useEffect(() => { if (open) { setPurchase(!!instant); setSearch(""); setCheckout(null); setCustomerId(preset); setLines([]); setOther({ name: "", price: "" }); setItemQuery(""); sp.setText(""); source.current = "manual"; } }, [open, preset, instant]); // eslint-disable-line react-hooks/exhaustive-deps
-  // voice fills the receipt with what was said
-  useEffect(() => {
-    if (!sp.text) return;
-    const p = parseSpokenEntry(sp.text, s.customers);
-    source.current = "voice";
-    if (p.customerId) setCustomerId(p.customerId);
-    if (p.amount !== undefined) setLines([{ name: p.items || "Groceries", qty: 1, price: p.amount }]);
-  }, [sp.text, s.customers]);
+  useEffect(() => { if (open) { setPurchase(!!instant); setSearch(""); setCheckout(null); setCustomerId(preset); setLines([]); setOther({ name: "", price: "" }); setItemQuery(""); } }, [open, preset, instant]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (name: string, price: number) => setLines((ls) => {
     const i = ls.findIndex((l) => l.name === name && l.price === price);
@@ -588,7 +569,7 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
   const submit = async () => {
     if (!c || !lines.length) return;
     setBusy(true);
-    const r = await live.send({ type: "addCredit", id: newId("e"), customerId: c.id, amount: total, lines, source: source.current });
+    const r = await live.send({ type: "addCredit", id: newId("e"), customerId: c.id, amount: total, lines, source: "manual" });
     setBusy(false);
     if (r.ok) {
       toast(live.offline ? tr("Saved offline. {v0} signs when you're back online.", { v0: c.name.split(" ")[0] }) : tr("Receipt sent to {v0} to co-sign", { v0: c.name.split(" ")[0] }), "ok");
@@ -624,30 +605,7 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
         </div>
       </Field>
 
-      <div className="mt-4 grid grid-cols-2 rounded-2xl bg-white/[0.06] p-1 text-[13px] font-semibold">
-        {(["items", "voice"] as const).map((m) => (
-          <button key={m} onClick={() => setMode(m)} disabled={m === "voice" && !sp.supported} className={cn("relative flex items-center justify-center gap-1.5 rounded-xl py-2.5 disabled:opacity-40", mode === m ? "text-white" : "text-ink-soft")}>
-            {mode === m && <motion.span layoutId="add-mode" className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#7d6dff] to-[#4a39f2]" transition={{ type: "spring", duration: 0.4, bounce: 0.2 }} />}
-            <span className="relative flex items-center gap-1.5">{m === "items" ? <Keyboard className="size-4" /> : <Mic className="size-4" />}{m === "items" ? tr("Pick items") : tr("Speak")}</span>
-          </button>
-        ))}
-      </div>
-
-      {mode === "voice" ? (
-        <div className="hero-night mt-3 rounded-[24px] border border-white/10 p-4">
-          <div className="flex flex-wrap gap-1.5">
-            {VOICE_LANGS.map((l) => <button key={l.id} onClick={() => setLang(l.id)} className={cn("press rounded-full px-3 py-1.5 text-[12px] font-semibold", lang === l.id ? "bg-white text-[#14164a]" : "bg-white/[0.07] text-ink-soft")}>{tr(l.label)}</button>)}
-          </div>
-          <div className="mt-4 flex items-center gap-4">
-            <button onClick={sp.listening ? sp.stop : () => { source.current = "voice"; sp.start(); fx.react("think"); }} aria-label={sp.listening ? tr("Stop listening") : tr("Start speaking")} className={cn("press grid size-16 shrink-0 place-items-center rounded-full text-white transition-colors", sp.listening ? "cue bg-stamp" : "bg-gradient-to-b from-[#7d6dff] to-[#4a39f2] shadow-[0_14px_30px_-12px_rgb(91_75_255/0.95)]")}>
-              {sp.listening ? <MicOff className="size-6" /> : <Mic className="size-6" />}
-            </button>
-            <p className="min-h-[3em] text-[18px] font-medium leading-snug">{sp.text || <span className="text-ink-soft">{tr("“Zid l Fatima 86 dirham w nos, zit w sukkar”")}</span>}</p>
-          </div>
-          {sp.error && <p className="mt-3 text-[13px] text-stamp-deep">{tr(sp.error)}</p>}
-        </div>
-      ) : (
-        <>
+      <>
         <label className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5"><Search className="size-4 text-ink-soft" /><input value={itemQuery} onChange={(e) => setItemQuery(e.target.value)} placeholder={tr("Find an item")} aria-label={tr("Find an item")} className="w-full bg-transparent text-[16px] outline-none" />{itemQuery && <button onClick={() => setItemQuery("")} aria-label={tr("Clear search")}><X className="size-4 text-ink-soft" /></button>}</label>
         <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
           {items.length === 0 && <p className="col-span-full p-4 text-center text-[13px] text-ink-soft">{tr("No items found")}</p>}
@@ -663,10 +621,9 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
             );
           })}
         </div>
-        </>
-      )}
+      </>
 
-      {mode === "items" && (
+      {(
         <div className="mt-3 flex gap-2">
           <input className={cn(inputCls, "py-2.5 text-[14px]")} placeholder={tr("Other item")} value={other.name} onChange={(e) => setOther({ ...other, name: e.target.value })} />
           <input className={cn(inputCls, "w-28 py-2.5 text-[14px]")} placeholder={tr("Price")} inputMode="decimal" value={other.price} onChange={(e) => setOther({ ...other, price: e.target.value })} />
@@ -928,31 +885,6 @@ export function WhatsAppSend({ text, label }: { text: string; label: string }) {
   );
 }
 
-/** Reads a message aloud with the phone's own Arabic / French voice: for customers who listen rather than read. */
-export function Speak({ text }: { text: string }) {
-  const tr = useT();
-  const { lang } = useLang();
-  const [on, setOn] = useState(false);
-  const say = () => {
-    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    if (!synth) return;
-    if (on) { synth.cancel(); setOn(false); return; }
-    const u = new SpeechSynthesisUtterance(text.replace(/[⁦-⁩]/g, ""));
-    const want = lang === "ar" ? ["ar-MA", "ar"] : lang === "fr" ? ["fr-MA", "fr"] : ["en"];
-    const voices = synth.getVoices();
-    u.voice = want.map((w) => voices.find((v) => v.lang.toLowerCase().startsWith(w.toLowerCase()))).find(Boolean) ?? null;
-    u.lang = u.voice?.lang ?? (lang === "ar" ? "ar-MA" : lang === "fr" ? "fr-FR" : "en-GB");
-    u.rate = 0.92;
-    u.onend = () => setOn(false);
-    setOn(true); fx.react("happy");
-    synth.cancel(); synth.speak(u);
-  };
-  return (
-    <button onClick={say} className="press flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-4 text-[15px] font-semibold">
-      {on ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}{on ? tr("Stop") : tr("Listen")}
-    </button>
-  );
-}
 
 /** How to raise the Dafter Score: each action with the exact points it would add (scoreCoach re-runs the score). */
 function ScoreCoach({ s }: { s: LiveState }) {

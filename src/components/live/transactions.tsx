@@ -197,7 +197,7 @@ function TxDetails({ r, name, date, events }: { r: Row; name: string; date: (n: 
   const e = r.entry;
   const steps = r.kind === "credit" && !e.checkoutId
     ? [
-        { label: "Recorded by the shop", at: e.createdAt, ok: true, Icon: ReceiptText, note: e.source === "voice" ? t("By voice") : t("Picked items") },
+        { label: "Recorded by the shop", at: e.createdAt, ok: true, Icon: ReceiptText, note: t("Picked items") },
         { label: "Sent to the customer to check", at: e.createdAt, ok: true, Icon: Send },
         { label: "Co-signed by the customer", at: e.signedAt, ok: !!e.signedAt, Icon: Fingerprint, note: e.signedWith ? t(e.signedWith) : undefined },
         { label: "Saved on the ledger", at: e.signedAt ?? e.createdAt, ok: done(r.status), Icon: ShieldCheck },

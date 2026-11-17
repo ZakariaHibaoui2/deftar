@@ -885,26 +885,6 @@ export const DICT_SHARED: Dict = {
     "ar": "شكون كيشري؟",
     "fr": "Qui achète ?"
   },
-  "Pick items": {
-    "ar": "ختار السلعة",
-    "fr": "Choisir les articles"
-  },
-  "Speak": {
-    "ar": "هضر",
-    "fr": "Parler"
-  },
-  "Stop listening": {
-    "ar": "حبس التسجيل",
-    "fr": "Arrêter l'écoute"
-  },
-  "Start speaking": {
-    "ar": "بدا تهضر",
-    "fr": "Commencer à parler"
-  },
-  "“Zid l Fatima 86 dirham w nos, zit w sukkar”": {
-    "ar": "«زيد لفاطمة 86 درهم ونص، زيت وسكر»",
-    "fr": "« Ajoute à Fatima 86 dirhams et demi, huile et sucre »"
-  },
   "{v0}, {v1} DH": {
     "ar": "{v0}، {v1} درهم",
     "fr": "{v0}, {v1} DH"
@@ -1593,10 +1573,6 @@ export const DICT_SHARED: Dict = {
     "ar": "قبل {n} أيام",
     "fr": "il y a {n} jours"
   },
-  "Voice input isn't supported in this browser. Type the entry instead.": {
-    "ar": "هاد المتصفح ما كيقبلش الصوت. كتب السطر.",
-    "fr": "La saisie vocale n'est pas disponible. Saisissez la ligne."
-  },
   "Microphone permission denied. Allow it in the browser settings, or type the entry.": {
     "ar": "الميكروفون ما مسموحش. سمح ليه فالإعدادات ولا كتب السطر.",
     "fr": "Microphone refusé. Autorisez-le dans les paramètres ou saisissez la ligne."
@@ -2206,8 +2182,6 @@ export const DICT_SHARED: Dict = {
   "Your Dafter code is {code}, valid 5 minutes. Never share it with anyone, including the shop.": { "ar": "كود دفتر ديالك هو {code}، صالح 5 دقايق. ما تعطيه لحتى واحد، حتى مول الحانوت.", "fr": "Votre code Dafter : {code}, valable 5 minutes. Ne le partagez avec personne, même le commerçant." },
   "Verified card · expires {date}": { "ar": "بطاقة مؤكدة · الصلاحية {date}", "fr": "Carte vérifiée · expiration {date}" },
   "Salam {name}, this is {shop}. Your tab is {amount}. You can pay any time by scanning our Dafter QR code. Shukran!": { "ar": "السلام {name}، معاك {shop}. الكارني ديالك فيه {amount}. تقدر تخلّص فاش بغيتي بسكانّي كود QR ديال دفتر. شكرا!", "fr": "Bonjour {name}, c'est {shop}. Votre carnet est de {amount}. Vous pouvez le régler à tout moment en scannant notre QR Dafter. Merci !" },
-  "Microphone permission was refused.": { "ar": "الميكروفون ما مسموحش. سمح ليه فالإعدادات.", "fr": "L'accès au microphone a été refusé." },
-  "Voice needs an internet connection.": { "ar": "الصوت خاصو اتصال بالإنترنت.", "fr": "La saisie vocale nécessite une connexion Internet." },
   "Voice error: {error}": { "ar": "مشكل فالصوت: {error}", "fr": "Erreur vocale : {error}" },
   "Card not found": { "ar": "البطاقة ما تلقاتش", "fr": "Carte introuvable" },
   "Add and verify your phone number first, your bank sends the code there": { "ar": "زيد وأكد نمرتك أولا، البنك كيصيفط ليها الكود", "fr": "Ajoutez et vérifiez d'abord votre téléphone : votre banque y envoie le code" },
