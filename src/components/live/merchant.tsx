@@ -21,6 +21,7 @@ import { logout, api } from "./auth-client";
 import { CheckoutQR } from "./checkout";
 import { TransactionDatabase } from "./transactions";
 import { DotMatrix, fx, SnowGlobe } from "./fx2";
+import { AutoRemind } from "./notify-settings";
 import { ProductPhoto, ShopPhoto } from "./shop-photo";
 import { LoopVideo, MEDIA } from "./media";
 import { CommandMenu } from "./command-menu";
@@ -486,6 +487,7 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
         <Speak text={reminder} />
       </div>
       {pendingOf(s, c.id).length > 0 && <WhatsAppSend text={tr("{shop} added {amount} to your karné. Check the items and sign here: {link}", { shop: tr(s.merchant.name), amount: dhs(pendingOf(s, c.id).reduce((t, x) => t + x.amount, 0)), link: `${base}/c` })} label={tr("Send the signature request on WhatsApp")} />}
+      <AutoRemind customerId={c.id} />
       <WhatsAppSend text={reminder} label={tr("Send the reminder on WhatsApp")} />
       <a href={`/statement?c=${c.id}`} target="_blank" rel="noreferrer" className="press mt-3 flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[14px] font-semibold"><ReceiptText className="size-4" />{tr("Monthly statement")}</a>
       {b > 0 && (

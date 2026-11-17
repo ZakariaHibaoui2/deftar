@@ -19,6 +19,7 @@ import { useMe } from "./auth-client";
 import { fx } from "./fx2";
 import { MEDIA } from "./media";
 import { isoPair } from "@/lib/live/iso8583";
+import { MessagesLog } from "./notify-settings";
 
 type Row = { id: string; customer_id: string; kind: string; amount: number; status: string; created_at: number; entry: Entry & { customerName?: string } };
 type Audit = { id: number; at: number; action: string; ok: number; summary: string; customer_id?: string; amount?: number };
@@ -115,6 +116,7 @@ export function TransactionDatabase({ embedded = false }: { embedded?: boolean }
     </section>
 
     <AuditPanel refreshKey={live.state?.version ?? 0} />
+    <MessagesLog />
 
     <div className="glass-strong overflow-hidden rounded-[26px]">
       <div className="flex flex-wrap items-center gap-3 p-4">

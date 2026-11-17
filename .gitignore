@@ -43,3 +43,5 @@ next-env.d.ts
 tests/shots/
 lint.json
 .playwright-cli/
+
+!.env.example

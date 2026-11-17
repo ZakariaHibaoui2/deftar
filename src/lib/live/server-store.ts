@@ -5,6 +5,7 @@ import { applyAction, seedState, type Action, type LiveState } from "./model";
 import { summarize, type LiveEvent, type Snapshot } from "./events";
 import { scoreTransfer } from "./fraud-model";
 import { commitLedger, loadLedger } from "./database";
+import { onLedgerAction } from "@/lib/notify/hooks";
 
 type Listener = (snap: Snapshot) => void;
 type Store = { state: LiveState; events: LiveEvent[]; seq: number; listeners: Set<Listener>; saveTimer?: NodeJS.Timeout; loaded: Promise<void> };
@@ -97,6 +98,10 @@ export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string
   const snap = { state: pub, events: s.events.slice(-60) };
   for (const l of s.listeners) {
     try { l(snap); } catch { /* listener gone */ }
+  }
+  // WhatsApp / SMS notifications go through the queue; a failure there never affects the ledger
+  if (ok) {
+    try { onLedgerAction(a, s.state); } catch (e) { console.error("[notify] could not queue a notification", e); }
   }
   // the returned state goes to clients (POST /api/live/action), so it is redacted too
   return { ok, error: res.error, state: pub };

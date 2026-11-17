@@ -7,9 +7,10 @@ import { DICT_FX } from "./dict-fx";
 import { DICT_CHECKOUT } from "./dict-checkout";
 import { DICT_V3 } from "./dict-v3";
 import { DICT_V4 } from "./dict-v4";
+import { DICT_V5 } from "./dict-v5";
 import type { Dict, Lang } from "./index";
 
-const dictionary: Dict = { ...DICT_SHARED, ...DICT_CUSTOMER, ...DICT_MERCHANT, ...DICT_CARDS, ...DICT_ADMIN, ...DICT_FX, ...DICT_CHECKOUT, ...DICT_V3, ...DICT_V4 };
+const dictionary: Dict = { ...DICT_SHARED, ...DICT_CUSTOMER, ...DICT_MERCHANT, ...DICT_CARDS, ...DICT_ADMIN, ...DICT_FX, ...DICT_CHECKOUT, ...DICT_V3, ...DICT_V4, ...DICT_V5 };
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Dynamic server messages keep their English wire format. Match their sentence
 // templates here so errors/events translate without changing the shared model.

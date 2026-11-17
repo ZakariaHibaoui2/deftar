@@ -1,0 +1,164 @@
+/**
+ * Every notification text lives here: the WhatsApp templates (as submitted to Meta) and the SMS texts.
+ * Pure (no imports): the Node tests check every text against the length rules.
+ *
+ * WhatsApp: only approved UTILITY templates are sent for notifications. Their {{n}} parameters follow `vars` order.
+ *   The verification code uses Meta's AUTHENTICATION category (Meta refuses codes in UTILITY templates).
+ * SMS: rendered from `sms[lang]`, must stay ≤ 160 characters with worst-case values (see renderSms).
+ */
+
+export type NotifyEvent = "credit_added" | "payment_received" | "payment_reminder";
+export type NotifyChannel = "whatsapp" | "sms";
+export type NotifyLang = "ar" | "fr" | "en";
+
+export const EVENTS = ["credit_added", "payment_received", "payment_reminder"] as const satisfies readonly NotifyEvent[];
+export const SMS_MAX = 160;
+
+/** Meta language codes for each app language (Darija is submitted under "ar"). */
+export const WA_LANG: Record<NotifyLang, string> = { ar: "ar", fr: "fr", en: "en" };
+
+type EventConfig = {
+  /** English label; the settings screen translates it */
+  label: string;
+  /** variable names; WhatsApp template parameters {{1}}, {{2}}… follow this order */
+  vars: readonly string[];
+  whatsapp: { template: string; category: "UTILITY"; body: Record<NotifyLang, string>; footer: Record<NotifyLang, string> };
+  sms: Record<NotifyLang, string>;
+  /** on by default once a channel is switched on */
+  defaultOn: boolean;
+};
+
+const FOOTER: Record<NotifyLang, string> = { ar: "صيفط STOP باش توقف هاد الرسائل", fr: "Répondez STOP pour ne plus recevoir", en: "Reply STOP to stop these messages" };
+
+export const MESSAGES: Record<NotifyEvent, EventConfig> = {
+  credit_added: {
+    label: "New line on my karné",
+    vars: ["shop", "amount", "balance"],
+    defaultOn: true,
+    whatsapp: {
+      template: "dafter_credit_added",
+      category: "UTILITY",
+      body: {
+        ar: "{{1}} زاد سطر جديد فالكارني ديالك: {{2}} درهم. الباقي دابا: {{3}} درهم. حلّ تطبيق دفتر باش توقّع عليه.",
+        fr: "{{1}} a ajouté une ligne à votre carnet : {{2}} DH. Solde actuel : {{3}} DH. Ouvrez Dafter pour la signer.",
+        en: "{{1}} added a line to your tab: {{2}} DH. Current balance: {{3}} DH. Open Dafter to sign it.",
+      },
+      footer: FOOTER,
+    },
+    sms: {
+      ar: "دفتر: {shop} زاد {amount} درهم فالكارني. الباقي {balance} درهم. وقّع فالتطبيق. STOP باش توقف",
+      fr: "Dafter: {shop} a ajouté {amount} DH à votre carnet. Solde {balance} DH. Signez dans l'app. STOP pour vous désinscrire",
+      en: "Dafter: {shop} added {amount} DH to your tab. Balance {balance} DH. Sign it in the app. Reply STOP to opt out",
+    },
+  },
+  payment_received: {
+    label: "Payment received",
+    vars: ["shop", "amount", "balance"],
+    defaultOn: true,
+    whatsapp: {
+      template: "dafter_payment_received",
+      category: "UTILITY",
+      body: {
+        ar: "{{1}} توصّل بخلاص ديال {{2}} درهم. الباقي دابا: {{3}} درهم. شكراً!",
+        fr: "{{1}} a bien encaissé votre paiement de {{2}} DH. Solde actuel : {{3}} DH. Merci !",
+        en: "{{1}} received your payment of {{2}} DH. Current balance: {{3}} DH. Thank you!",
+      },
+      footer: FOOTER,
+    },
+    sms: {
+      ar: "دفتر: {shop} توصّل ب{amount} درهم. الباقي {balance} درهم. شكراً! STOP باش توقف",
+      fr: "Dafter: {shop} a encaissé {amount} DH. Solde {balance} DH. Merci ! STOP pour vous désinscrire",
+      en: "Dafter: {shop} received {amount} DH. Balance {balance} DH. Thank you! Reply STOP to opt out",
+    },
+  },
+  payment_reminder: {
+    label: "Payment reminders",
+    vars: ["shop", "balance"],
+    defaultOn: true,
+    whatsapp: {
+      template: "dafter_payment_reminder",
+      category: "UTILITY",
+      body: {
+        ar: "تذكير من {{1}}: الكريدي ديالك فيه {{2}} درهم. تقدر تخلّص فتطبيق دفتر ولا فالحانوت.",
+        fr: "Rappel de {{1}} : votre carnet est à {{2}} DH. Vous pouvez payer dans Dafter ou au magasin.",
+        en: "Reminder from {{1}}: your tab is at {{2}} DH. You can pay in Dafter or at the shop.",
+      },
+      footer: FOOTER,
+    },
+    sms: {
+      ar: "دفتر: تذكير من {shop}: الكريدي ديالك {balance} درهم. خلّص فالتطبيق ولا فالحانوت. STOP باش توقف",
+      fr: "Dafter: rappel de {shop}: votre carnet est à {balance} DH. Payez dans l'app ou au magasin. STOP pour vous désinscrire",
+      en: "Dafter: reminder from {shop}: your tab is {balance} DH. Pay in the app or at the shop. Reply STOP to opt out",
+    },
+  },
+};
+
+/** Verification code (AUTHENTICATION template on WhatsApp, plain SMS otherwise). */
+export const OTP = {
+  template: "dafter_otp",
+  sms: {
+    ar: "دفتر: الكود ديالك {code}. صالح 5 دقايق. ما تعطيه لحتى واحد.",
+    fr: "Dafter: votre code est {code}. Valable 5 minutes. Ne le partagez avec personne.",
+    en: "Dafter: your code is {code}. Valid for 5 minutes. Never share it.",
+  } as Record<NotifyLang, string>,
+};
+
+/** Replies that stop messages (English, French, Darija/Arabic). Matched on the whole trimmed reply. */
+export const STOP_WORDS = ["stop", "stopall", "unsubscribe", "cancel", "end", "quit", "arret", "arrêt", "arreter", "arrêter", "desabonner", "désabonner", "وقف", "حبس", "ستوب", "بلاش"];
+export const START_WORDS = ["start", "unstop", "yes", "oui", "ابدا", "بدا", "رجع"];
+const norm = (s: string) => s.trim().toLowerCase().replace(/[.!؟?]+$/u, "");
+export const isStop = (text: string) => STOP_WORDS.includes(norm(text));
+export const isStart = (text: string) => START_WORDS.includes(norm(text));
+
+/* ------------------------------------------------------------------ */
+/* SMS length                                                          */
+/* ------------------------------------------------------------------ */
+const GSM_BASIC = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
+const GSM_EXT = "^{}\\[~]|€\f";
+
+/** Encoding and segment count the way carriers count them (GSM-7: 160/153, UCS-2: 70/67). */
+export function smsInfo(text: string): { encoding: "GSM-7" | "UCS-2"; length: number; units: number; segments: number } {
+  let units = 0;
+  let gsm = true;
+  for (const ch of text) {
+    if (GSM_BASIC.includes(ch)) units += 1;
+    else if (GSM_EXT.includes(ch)) units += 2;
+    else { gsm = false; break; }
+  }
+  const length = [...text].length;
+  if (gsm) return { encoding: "GSM-7", length, units, segments: units <= 160 ? 1 : Math.ceil(units / 153) };
+  const u16 = text.length; // UTF-16 code units
+  return { encoding: "UCS-2", length, units: u16, segments: u16 <= 70 ? 1 : Math.ceil(u16 / 67) };
+}
+
+const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
+
+/**
+ * Renders the SMS text and keeps it ≤ 160 characters: a long shop name is shortened first,
+ * the opt-out instruction is never dropped.
+ */
+export function renderSms(event: NotifyEvent, lang: NotifyLang, vars: Record<string, string>): string {
+  const tpl = MESSAGES[event].sms[lang];
+  let text = fill(tpl, vars);
+  if ([...text].length <= SMS_MAX || !vars.shop) return text.slice(0, SMS_MAX);
+  const over = [...text].length - SMS_MAX;
+  const shop = [...vars.shop];
+  const keep = Math.max(4, shop.length - over - 1);
+  text = fill(tpl, { ...vars, shop: shop.slice(0, keep).join("") + "…" });
+  return [...text].slice(0, SMS_MAX).join("");
+}
+
+export const renderOtpSms = (lang: NotifyLang, code: string) => fill(OTP.sms[lang], { code });
+
+/** The WhatsApp body as the customer will read it (stored in the log). */
+export function renderWhatsApp(event: NotifyEvent, lang: NotifyLang, vars: Record<string, string>): string {
+  const c = MESSAGES[event];
+  return c.whatsapp.body[lang].replace(/\{\{(\d+)\}\}/g, (_, n: string) => vars[c.vars[Number(n) - 1]] ?? "");
+}
+
+/** Ordered template parameters for the WhatsApp Cloud API. */
+export const templateParams = (event: NotifyEvent, vars: Record<string, string>) => MESSAGES[event].vars.map((k) => vars[k] ?? "");
+
+export const isEvent = (v: unknown): v is NotifyEvent => typeof v === "string" && (EVENTS as readonly string[]).includes(v);
+export const isChannel = (v: unknown): v is NotifyChannel => v === "whatsapp" || v === "sms";
+export const isLang = (v: unknown): v is NotifyLang => v === "ar" || v === "fr" || v === "en";

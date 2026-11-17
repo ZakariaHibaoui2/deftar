@@ -20,6 +20,7 @@ import { initials } from "./merchant";
 import { CardStack } from "./cards";
 import { Companion, DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
 import { ShopPhoto } from "./shop-photo";
+import { NotifySettings } from "./notify-settings";
 
 type TabId = "tab" | "pay" | "pass";
 const dhs = (n: number) => money(n);
@@ -648,6 +649,7 @@ function Pass({ s, id, onProfile, onLogout }: { s: LiveState; id: string; onProf
           <p className="text-[13px] text-ink-soft">{tr("Share your Pass with a lender for")} <span className="font-semibold text-ink">{tr("24 hours")}</span>{tr(". They see your score and totals, never your shopping list.")}</p>
         </div>
       </Rise>
+      <Rise i={2}><NotifySettings /></Rise>
       <Rise i={2}><ConsentManager s={s} id={id} /></Rise>
       <Rise i={3}><FamilyTabs s={s} id={id} /></Rise>
       <Rise i={3}>
