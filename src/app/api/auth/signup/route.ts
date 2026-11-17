@@ -1,3 +1,4 @@
+import { mail } from "@/lib/notify/hooks";
 import { hashPin, isPin, maskPhone, randomId, verifyToken, type Channel } from "@/lib/auth/core";
 import { staffFlags } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
@@ -25,6 +26,7 @@ export async function POST(req: Request) {
 
   const { hash, salt } = hashPin(pin);
   const asOwner = b.data.role === "shop";
+  const lang = b.data.lang === "fr" || b.data.lang === "en" ? b.data.lang : "ar";
   const customerId = asOwner ? undefined : randomId("c-");
   // reserve the target first so two parallel signups with the same token cannot both win
   const reserved = await mutate((d, now) => {
@@ -36,6 +38,7 @@ export async function POST(req: Request) {
       emailVerified: tok.channel === "email",
       phoneVerified: tok.channel === "phone",
       ...(customerId ? { customerId } : {}),
+      lang,
       pinHash: hash,
       pinSalt: salt,
       cards: [],
@@ -51,6 +54,7 @@ export async function POST(req: Request) {
     await mutate((d) => { d.users = d.users.filter((u) => u.id !== reserved.id); });
     return fail(live.error ?? "Could not create your account", 422);
   }
+  mail({ uid: reserved.id }, "welcome", { name }, `welcome:${reserved.id}`, lang);
   const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: reserved.id, customerId });
   return json({ ok: true, user: toPublic(reserved) }, 200, cookie);
 }

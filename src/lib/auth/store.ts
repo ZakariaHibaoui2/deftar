@@ -14,6 +14,8 @@ export type User = {
   phoneVerified: boolean;
   /** the person's karné at the store; a store owner who isn't also a customer has none */
   customerId?: string;
+  /** language chosen at sign-up (emails are written in it) */
+  lang?: "ar" | "fr" | "en";
   pinHash: string;
   pinSalt: string;
   cards: Card[];

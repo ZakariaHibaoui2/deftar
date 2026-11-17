@@ -1,3 +1,4 @@
+import { mail } from "@/lib/notify/hooks";
 import { checkCode, randomId } from "@/lib/auth/core";
 import { currentUser } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
@@ -27,5 +28,6 @@ export async function POST(req: Request) {
     return { card, user: toPublic(u) };
   });
   if ("error" in out) return fail(out.error, 401);
+  mail({ uid: user.id }, "security", { what: "card_added", detail: `${out.card.brand.toUpperCase()} ••${out.card.last4}`, at: Date.now() }, `card_added:${out.card.id}`);
   return json({ ok: true, card: out.card, user: out.user });
 }

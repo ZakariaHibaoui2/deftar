@@ -7,11 +7,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Fingerprint, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Avatar, Wordmark } from "@/components/dafter/ui";
+import { Wordmark } from "@/components/dafter/ui";
 import { useLive } from "@/lib/live/client";
 import { inputCls, PrimaryButton, useNow } from "./kit";
 import { PinPad } from "./customer";
-import { initials } from "./merchant";
 import { api, fetchMe, type Me, type Preview } from "./auth-client";
 import { ClickFxLayer, Companion, DotMatrix, fx, Mascot, Symbiote, type MascotMood } from "./fx2";
 import { LoopVideo, MEDIA } from "./media";
@@ -95,6 +94,7 @@ const ROLES: { id: Role; title: string; sub: string; icon: typeof Store; hero: s
 
 export function LoginPage({ me }: { me?: Me | null } = {}) {
   const tr = useT();
+  const { lang } = useLang();
   const live = useLive();
   const [role, setRole] = useState<Role | null>(null);
   const [step, setStep] = useState<Step>("roles");
@@ -123,7 +123,6 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     setNext(q.get("next"));
   }, []);
 
-  const s = live.state;
   const done = (fallback: string) => {
     setOk(true); setBusy(false);
     fx.burst("success"); fx.react("happy");
@@ -168,7 +167,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   };
   const signup = async () => {
     setBusy(true); setErr("");
-    const r = await api("/api/auth/signup", { signupToken, name, pin, role: role === "shop" ? "shop" : "customer" });
+    const r = await api("/api/auth/signup", { signupToken, name, pin, role: role === "shop" ? "shop" : "customer", lang });
     if (!r.ok) return fail(r.error);
     signedIn();
   };

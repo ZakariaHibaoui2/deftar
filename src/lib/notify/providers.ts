@@ -156,3 +156,22 @@ export const safeEqual = (a: string, b: string) => {
   const y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 };
+
+/* ------------------------------------------------------------------ */
+/* Email: Resend                                                       */
+/* ------------------------------------------------------------------ */
+/** Email is sent when RESEND_API_KEY is set, unless EMAIL_DRY_RUN=1 (then it is only logged). */
+export const emailDryRun = () => process.env.EMAIL_DRY_RUN === "1" || !process.env.RESEND_API_KEY;
+
+export async function sendEmailMessage(to: string, subject: string, html: string, text: string): Promise<SendResult> {
+  if (emailDryRun()) return dry("resend");
+  const from = process.env.DAFTER_EMAIL_FROM || "Dafter <onboarding@resend.dev>";
+  const r = await post("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to: [to], subject, html, text, ...(process.env.DAFTER_EMAIL_REPLY_TO ? { reply_to: process.env.DAFTER_EMAIL_REPLY_TO } : {}) }),
+  });
+  if (r.status === 0) return { ok: false, provider: "resend", error: `Network: ${r.error}`, retryable: true };
+  if (r.status < 300 && typeof r.body.id === "string") return { ok: true, provider: "resend", providerId: r.body.id, dryRun: false };
+  return { ok: false, provider: "resend", error: `Resend ${r.status}: ${String(r.body.message ?? r.body.name ?? "refused")}`.slice(0, 300), retryable: r.status >= 500 || r.status === 429 };
+}

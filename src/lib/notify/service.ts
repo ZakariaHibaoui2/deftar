@@ -5,7 +5,8 @@ import { read as readAuth, mutate as mutateAuth } from "@/lib/auth/store";
 import { database } from "@/lib/live/database";
 import { EVENTS, MESSAGES, OTP, renderOtpSms, renderSms, renderWhatsApp, templateParams, WA_LANG, type NotifyChannel, type NotifyEvent, type NotifyLang } from "./messages";
 import { isMobile, maskE164, toE164 } from "./phone";
-import { notifyConfig, sendSms, sendWhatsAppTemplate, type SendResult } from "./providers";
+import { emailDryRun, notifyConfig, sendEmailMessage, sendSms, sendWhatsAppTemplate, type SendResult } from "./providers";
+import { renderEmail, type EmailData, type EmailKind, type EmailLang } from "./email-templates";
 
 /* ------------------------------------------------------------------ */
 /* Tables                                                              */
@@ -251,7 +252,7 @@ export const MAX_ATTEMPTS = 5;
 /** 5 s, 20 s, 80 s, 5 min… (×4 each time, capped at 15 min) plus up to 20 % jitter. NOTIFY_RETRY_BASE_MS changes the 5 s (tests). */
 export const backoffMs = (attempts: number) => Math.min(15 * 60_000, (Number(process.env.NOTIFY_RETRY_BASE_MS) || 5_000) * 4 ** (attempts - 1)) * (1 + Math.random() * 0.2);
 
-type Job = { id: string; idem_key: string; customer_id: string; event: NotifyEvent; channel: NotifyChannel; to_phone: string; lang: NotifyLang; vars: string; body: string; status: string; attempts: number };
+type Job = { id: string; idem_key: string; customer_id: string; event: NotifyEvent; channel: NotifyChannel | "email"; to_phone: string; lang: NotifyLang; vars: string; body: string; status: string; attempts: number };
 
 export function startWorker() {
   if (g.__notifyWorker) return;
@@ -285,6 +286,7 @@ export async function tick() {
 
 async function deliver(job: Job) {
   const d = db();
+  if (job.channel === "email") return deliverEmail(job);
   const p = getPrefs(job.customer_id);
   if (job.channel === "whatsapp" ? p.whatsappOptOutAt : p.smsOptOutAt) {
     d.prepare("UPDATE notifications SET status='cancelled', error='Opted out (STOP)', updated_at=? WHERE id=?").run(Date.now(), job.id);
@@ -295,6 +297,12 @@ async function deliver(job: Job) {
   const r: SendResult = job.channel === "whatsapp"
     ? await sendWhatsAppTemplate(job.to_phone, MESSAGES[job.event].whatsapp.template, WA_LANG[job.lang], templateParams(job.event, vars))
     : await sendSms(job.to_phone, job.body);
+  settle(job, r);
+}
+
+/** Records a send result: sent, retry later with backoff, or failed (+ SMS fallback for WhatsApp). */
+function settle(job: Job, r: SendResult) {
+  const d = db();
   const attempts = job.attempts + 1;
   const now = Date.now();
   if (r.ok) {
@@ -302,7 +310,7 @@ async function deliver(job: Job) {
     statusLog(job.id, "sent", r.dryRun ? "dry run: not sent to the provider" : `${r.provider} ${r.providerId}`);
     return;
   }
-  if (r.optedOut) optOut(job.customer_id, job.channel, "provider says the number opted out");
+  if (r.optedOut && job.channel !== "email") optOut(job.customer_id, job.channel, "provider says the number opted out");
   if (r.retryable && attempts < MAX_ATTEMPTS) {
     d.prepare("UPDATE notifications SET status='retrying', attempts=?, next_at=?, provider=?, error=?, updated_at=? WHERE id=?").run(attempts, now + backoffMs(attempts), r.provider, r.error, now, job.id);
     statusLog(job.id, "retrying", r.error);
@@ -380,8 +388,55 @@ export function listNotifications(opts: { customerId?: string; limit?: number } 
     : d.prepare("SELECT * FROM notifications ORDER BY created_at DESC LIMIT ?").all(opts.limit ?? 100)) as Row[];
   const log = d.prepare("SELECT at, status, detail FROM notification_status_log WHERE notification_id=? ORDER BY id");
   return rows.map((r) => ({
-    id: r.id, key: r.idem_key, customerId: r.customer_id, event: r.event, channel: r.channel, to: maskE164(String(r.to_phone)), lang: r.lang,
+    id: r.id, key: r.idem_key, customerId: r.customer_id, event: r.event, channel: r.channel, to: r.channel === "email" ? maskEmail(String(r.to_phone)) : maskE164(String(r.to_phone)), lang: r.lang,
     body: r.body, status: r.status, attempts: r.attempts, provider: r.provider, providerId: r.provider_id, error: r.error, fallbackOf: r.fallback_of,
     dryRun: !!r.dry_run, createdAt: r.created_at, updatedAt: r.updated_at, history: log.all(String(r.id)),
   }));
 }
+
+/* ------------------------------------------------------------------ */
+/* Email: one call per account event                                   */
+/* ------------------------------------------------------------------ */
+const maskEmail = (e: string) => { const [u, dom] = e.split("@"); return `${u.slice(0, 2)}•••@${dom ?? ""}`; };
+
+export type EmailTarget = { uid?: string; customerId?: string };
+
+/**
+ * Queues an account email (welcome, receipt, payment, security…) to the account's verified email address.
+ * Same queue, retries and idempotency as WhatsApp/SMS. New event types: one call to notifyEmail().
+ * Returns false when the account has no verified email (nothing to send) or the key was already used.
+ */
+export async function notifyEmail(target: EmailTarget, kind: EmailKind, data: EmailData, idempotencyKey: string, lang?: EmailLang): Promise<boolean> {
+  const users = (await readAuth()).users;
+  const u = users.find((x) => (target.uid && x.id === target.uid) || (target.customerId && x.customerId === target.customerId));
+  if (!u?.email || !u.emailVerified) return false;
+  // explicit language > the language saved on the WhatsApp/SMS settings > the one chosen at sign-up
+  const prefs = u.customerId ? getPrefs(u.customerId) : null;
+  const l: EmailLang = lang ?? (prefs?.updatedAt && (prefs.whatsapp || prefs.sms) ? prefs.lang : u.lang ?? prefs?.lang ?? "ar");
+  const id = newId();
+  const now = Date.now();
+  const base = notifyConfig().publicUrl || "http://localhost:3000";
+  const preview = renderEmail(kind, l, data, base);
+  const r = db().prepare(`INSERT OR IGNORE INTO notifications (id, idem_key, customer_id, event, channel, to_phone, lang, vars, body, status, attempts, next_at, dry_run, created_at, updated_at)
+    VALUES (?,?,?,?, 'email', ?,?,?,?, 'queued', 0, ?, 0, ?, ?)`).run(id, `email:${idempotencyKey}`, u.customerId ?? u.id, kind, u.email, l, JSON.stringify({ kind, data, base }), preview.subject, now, now, now);
+  if (!r.changes) return false;
+  statusLog(id, "queued", "email");
+  kick();
+  return true;
+}
+
+/** The same email to every customer of the store who has a verified email (e.g. a newly published item). */
+export async function notifyEmailAllCustomers(customerIds: string[], kind: EmailKind, data: EmailData, keyPrefix: string) {
+  let n = 0;
+  for (const c of customerIds) if (await notifyEmail({ customerId: c }, kind, data, `${keyPrefix}:${c}`)) n++;
+  return n;
+}
+
+async function deliverEmail(job: Job) {
+  const v = JSON.parse(job.vars) as { kind: EmailKind; data: EmailData; base: string };
+  const m = renderEmail(v.kind, job.lang as EmailLang, v.data, v.base);
+  const r = await sendEmailMessage(job.to_phone, m.subject, m.html, m.text);
+  settle(job, r);
+}
+
+export const emailMode = () => (emailDryRun() ? "dry-run" : "resend");

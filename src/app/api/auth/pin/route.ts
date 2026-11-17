@@ -1,3 +1,4 @@
+import { mail } from "@/lib/notify/hooks";
 import { ensureCustomer } from "@/lib/live/server-store";
 import { detectChannel, hashPin, normalizeTarget, verifyPin } from "@/lib/auth/core";
 import { clearFails, lockError, recordFail, staffFlags } from "@/lib/auth/flows";
@@ -31,6 +32,7 @@ export async function POST(req: Request) {
   }
   await mutate((x) => clearFails(x, lockKey));
   await ensureCustomer(user, String(b.data.pin));
+  mail({ uid: user.id }, "security", { what: "signin", detail: "PIN", at: Date.now() }, `signin:${user.id}:${Date.now()}`);
   const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
   return json({ ok: true, user: toPublic(user) }, 200, cookie);
 }

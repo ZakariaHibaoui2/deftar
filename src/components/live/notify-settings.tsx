@@ -6,7 +6,7 @@
  * - MessagesLog: every message and its delivery status (the notifications table).
  */
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, CheckCheck, LoaderCircle, MessageCircle, MessageSquareText, Send, ShieldCheck } from "lucide-react";
+import { BellRing, CheckCheck, LoaderCircle, Mail, MessageCircle, MessageSquareText, Send, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLang, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -203,7 +203,8 @@ export function AutoRemind({ customerId }: { customerId: string }) {
   );
 }
 
-type LogItem = { id: string; event: string; channel: Channel; to: string; body: string; status: string; attempts: number; error?: string | null; fallbackOf?: string | null; dryRun: boolean; createdAt: number; history: { at: number; status: string; detail?: string | null }[] };
+const LOG_CH = { ...CH, email: { name: "Email", icon: Mail, tint: "text-saffron", ring: "" } } as const;
+type LogItem = { id: string; event: string; channel: Channel | "email"; to: string; body: string; status: string; attempts: number; error?: string | null; fallbackOf?: string | null; dryRun: boolean; createdAt: number; history: { at: number; status: string; detail?: string | null }[] };
 const STATUS_TINT: Record<string, string> = { sent: "text-sky-300", delivered: "text-mint", read: "text-mint", failed: "text-stamp", retrying: "text-saffron", queued: "text-ink-soft", sending: "text-ink-soft", cancelled: "text-ink-soft" };
 
 /** Shop / admin: the notifications table, refreshed every few seconds. */
@@ -222,11 +223,11 @@ export function MessagesLog() {
   }, []);
   return (
     <section className="glass mt-4 rounded-[24px] p-4">
-      <h2 className="flex items-center gap-2 text-[16px] font-semibold"><BellRing className="size-4 text-saffron" />{tr("WhatsApp & SMS messages")}{data?.dryRun && <span className="rounded-full border border-saffron/40 px-2 py-0.5 text-[10px] font-semibold text-saffron">DRY RUN</span>}</h2>
+      <h2 className="flex items-center gap-2 text-[16px] font-semibold"><BellRing className="size-4 text-saffron" />{tr("WhatsApp, SMS & email")}{data?.dryRun && <span className="rounded-full border border-saffron/40 px-2 py-0.5 text-[10px] font-semibold text-saffron">DRY RUN</span>}</h2>
       {!data ? <p className="mt-2 text-[12px] text-ink-soft">…</p> : !data.items.length ? <p className="mt-2 text-[12px] text-ink-soft">{tr("No messages yet.")}</p> : (
         <ul className="mt-3 divide-y divide-white/[0.06]">
           {data.items.map((m) => {
-            const C = CH[m.channel] ?? CH.sms;
+            const C = LOG_CH[m.channel] ?? CH.sms;
             return (
               <li key={m.id} className="py-2">
                 <button onClick={() => setOpen(open === m.id ? null : m.id)} className="flex w-full items-center gap-3 text-start">

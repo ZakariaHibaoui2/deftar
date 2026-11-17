@@ -35,14 +35,18 @@ class Server:
     def __exit__(self, *a): self.stop()
 
 
-def sign_up(page, base, role, phone, name, pin="2580", lang="en"):
+def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None):
     """role: 'customer' | 'shop'. Goes through phone → 6-digit code → name + PIN, exactly like a person."""
     page.goto(f"{base}/login?lang={lang}"); page.wait_for_timeout(2200)
     page.get_by_role("button", name=re.compile("I'm a customer" if role == "customer" else "I run a shop")).click(); page.wait_for_timeout(500)
-    page.locator("input[inputmode=tel]").fill(phone)
+    if email:
+        page.get_by_role("button", name=re.compile("^Email")).click(); page.wait_for_timeout(300)
+        page.locator("input[inputmode=email]").fill(email)
+    else:
+        page.locator("input[inputmode=tel]").fill(phone)
     page.get_by_role("button", name=re.compile("Send me a code")).click(); page.wait_for_timeout(1500)
     try:
-        msg = page.get_by_text(re.compile(r"your code is \d{6}")).first.inner_text(timeout=8000)
+        msg = page.get_by_text(re.compile(r"(your code is|Dafter code is) \d{6}")).first.inner_text(timeout=8000)
     except Exception:
         page.screenshot(path=os.path.join(ROOT, "tests", "shots", "real", "signup-failed.png")); raise
     code = re.search(r"\d{6}", msg).group(0)

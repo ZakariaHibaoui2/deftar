@@ -1,3 +1,4 @@
+import { mail } from "@/lib/notify/hooks";
 import { ensureCustomer } from "@/lib/live/server-store";
 import { SIGNUP_TOKEN_TTL_MS, normalizeTarget, signToken, type Channel } from "@/lib/auth/core";
 import { consumeCode, staffFlags } from "@/lib/auth/flows";
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
     // a preview code was shown on screen, not delivered: it proves nothing about owning the account
     if (!res.delivered) return json({ ok: true, isNew: false, needPin: true });
     await ensureCustomer(user);
+    mail({ uid: user.id }, "security", { what: "signin", detail: `${channel === "email" ? "email" : "SMS"} code`, at: Date.now() }, `signin:${user.id}:${Date.now()}`);
     const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
     return json({ ok: true, isNew: false, user: toPublic(user) }, 200, cookie);
   }
