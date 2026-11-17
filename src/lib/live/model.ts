@@ -60,7 +60,12 @@ export type Customer = {
   since: string;
   pin: string; // demo PIN for the prototype (never do this in production)
   wallet: number; // money the customer holds in their Dafter wallet (DH)
+  /** relatives who may pay this tab (one household, several payers) */
+  family?: string[];
+  /** who may see this customer's Dafter Pass, for how long (Law 09-08: explicit, time-boxed, revocable) */
+  grants?: Grant[];
 };
+export type Grant = { id: string; lender: string; scope: "score" | "score+totals"; at: number; until: number; revokedAt?: number };
 
 export type Entry = {
   id: string;
@@ -81,6 +86,8 @@ export type Entry = {
 };
 
 export type FraudAlert = {
+  /** which model scored it (kind, trees, held-out AUC, training rows) */
+  model?: { kind: string; trees: number; auc: number; trainedOn: number };
   id: string;
   customerId: string;
   amount: number;
@@ -120,11 +127,13 @@ export type Action =
   | { type: "topUp"; id: string; customerId: string; amount: number }
   | { type: "sign"; entryId: string; method: SignMethod; pin?: string }
   | { type: "reject"; entryId: string }
-  | { type: "pay"; id: string; customerId: string; amount: number; method: PayMethod; offline?: boolean }
+  | { type: "pay"; id: string; customerId: string; amount: number; method: PayMethod; offline?: boolean; payer?: string }
+  | { type: "grantConsent"; id: string; customerId: string; lender: string; scope: Grant["scope"]; hours: number }
+  | { type: "revokeConsent"; customerId: string; grantId: string }
   | { type: "sync" } // settles queued offline payments
   | { type: "addCustomer"; id: string; name: string; phone: string; limit: number; pin: string }
   | { type: "setLimit"; customerId: string; limit: number }
-  | { type: "simulateFraud"; id: string; customerId: string; amount: number }
+  | { type: "simulateFraud"; id: string; customerId: string; amount: number; verdict?: { score: number; factors: { label: string; weight: number }[]; model?: FraudAlert["model"] } }
   | { type: "resolveFraud"; alertId: string; status: "confirmed" | "cleared" }
   | { type: "acceptOffer" }
   | { type: "reset" };
@@ -141,10 +150,10 @@ export function seedState(now: number): LiveState {
   const h = 3600e3;
   const d = 24 * h;
   const customers: Customer[] = [
-    { id: "c-fatima", name: "Fatima Zahra B.", phone: "+212 6•• •• 47", hue: 274, limit: 1000, since: "2019", pin: "1234", wallet: 54 },
+    { id: "c-fatima", name: "Fatima Zahra B.", phone: "+212 6•• •• 47", hue: 274, limit: 1000, since: "2019", pin: "1234", wallet: 54, family: ["c-hamza"] },
     { id: "c-youssef", name: "Youssef El Idrissi", phone: "+212 6•• •• 12", hue: 27, limit: 1300, since: "2021", pin: "1234", wallet: 0 },
     { id: "c-benali", name: "Mme Benali", phone: "+212 6•• •• 80", hue: 165, limit: 800, since: "2008", pin: "1234", wallet: 120 },
-    { id: "c-hamza", name: "Hamza A.", phone: "+212 7•• •• 03", hue: 75, limit: 300, since: "2025", pin: "1234", wallet: 35 },
+    { id: "c-hamza", name: "Hamza A.", phone: "+212 7•• •• 03", hue: 75, limit: 300, since: "2025", pin: "1234", wallet: 35, family: ["c-fatima"] },
     { id: "c-khadija", name: "Khadija Amrani", phone: "+212 6•• •• 59", hue: 320, limit: 600, since: "2016", pin: "1234", wallet: 80 },
     { id: "c-omar", name: "Omar Tazi", phone: "+212 6•• •• 31", hue: 220, limit: 500, since: "2012", pin: "1234", wallet: 210 },
   ];
@@ -247,6 +256,23 @@ export function scoreOf(s: LiveState): { score: number; factors: { label: string
   };
 }
 
+/**
+ * Score coach: what each concrete action would add to the Dafter Score, computed by re-running scoreOf on a
+ * "what if" copy of the ledger. Only actions that actually move the score are returned, best first.
+ */
+export function scoreCoach(s: LiveState, now = Date.now()): { action: string; n: number; points: number }[] {
+  const base = scoreOf(s).score;
+  const pending = s.entries.filter((x) => x.kind === "credit" && x.status === "pending");
+  const fake = (k: number, kind: Entry["kind"], source: Entry["source"], status: Entry["status"]): Entry[] =>
+    Array.from({ length: k }, (_, i) => ({ id: `coach-${kind}-${i}`, customerId: s.customers[0]?.id ?? "x", kind, amount: 10, source, status, createdAt: now }));
+  const tries: { action: string; n: number; next: LiveState }[] = [
+    { action: "Get the {n} waiting lines signed", n: pending.length, next: { ...s, entries: s.entries.map((x) => (x.status === "pending" && x.kind === "credit" ? { ...x, status: "signed" } : x)) } },
+    { action: "Record {n} more co-signed lines", n: 6, next: { ...s, entries: [...fake(6, "credit", "voice", "signed"), ...s.entries] } },
+    { action: "Collect {n} repayments by QR instead of cash", n: 3, next: { ...s, entries: [...fake(3, "payment", "qr", "settled"), ...s.entries] } },
+  ];
+  return tries.filter((t) => t.n > 0).map((t) => ({ action: t.action, n: t.n, points: scoreOf(t.next).score - base })).filter((t) => t.points > 0).sort((a, b) => b.points - a.points);
+}
+
 export const OFFER_THRESHOLD = 650;
 
 /* ------------------------------------------------------------------ */
@@ -333,6 +359,8 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
     case "pay": {
       const c = s.customers.find((x) => x.id === a.customerId);
       if (!c) return fail(s, "Unknown customer");
+      if (a.payer && a.payer !== c.id && !(c.family ?? []).includes(a.payer)) return fail(s, "Only family members linked to this tab can pay it");
+      if (a.payer && a.payer !== c.id && a.method === "wallet") return fail(s, "Choose a payment method");
       if (!money(a.amount)) return fail(s, "Enter an amount above 0");
       if (s.entries.some((x) => x.id === a.id)) return ok(s);
       if (s.alerts.some((x) => x.customerId === c.id && x.status === "blocked") && a.method === "wallet") return fail(s, "Wallet transfers are locked after a blocked attack");
@@ -385,17 +413,27 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
       const c = s.customers.find((x) => x.id === a.customerId);
       if (!c) return fail(s, "Unknown customer");
       if (s.alerts.some((x) => x.id === a.id)) return ok(s);
+      // scored on the server by the trained model (fraud-model.ts, attached in server-store); rules as fallback
+      const verdict = a.verdict ?? { score: 0.94, factors: [{ label: "SIM re-issued recently", weight: 0.31 }, { label: "New device, no biometric binding", weight: 0.24 }, { label: "Impossible travel", weight: 0.18 }, { label: "Unusual amount", weight: 0.13 }, { label: "Brand-new beneficiary wallet", weight: 0.08 }], model: undefined };
       const alert: FraudAlert = {
-        id: a.id, customerId: c.id, amount: round2(a.amount), city: "Tanger", device: "Unknown Android · first seen 4 min ago", score: 0.94, at: now, status: "blocked",
-        factors: [
-          { label: "SIM re-issued 3h ago (operator signal)", weight: 0.31 },
-          { label: "New device, no biometric binding", weight: 0.24 },
-          { label: "Geo jump of 300 km in 40 min", weight: 0.18 },
-          { label: "Amount is 11× the median ticket", weight: 0.13 },
-          { label: "Beneficiary wallet is 2 days old", weight: 0.08 },
-        ],
+        id: a.id, customerId: c.id, amount: round2(a.amount), city: "Tanger", device: "Unknown Android · first seen 4 min ago", score: verdict.score, at: now, status: "blocked",
+        factors: verdict.factors, model: verdict.model,
       };
       return ok({ ...s, alerts: [alert, ...s.alerts] });
+    }
+
+    case "grantConsent": {
+      const c = s.customers.find((x) => x.id === a.customerId);
+      if (!c) return fail(s, "Unknown customer");
+      if (!a.lender.trim() || a.lender.length > 60 || !(a.hours > 0 && a.hours <= 24 * 30)) return fail(s, "Choose who can see it and for how long");
+      if ((c.grants ?? []).some((g) => g.id === a.id)) return ok(s);
+      const g: Grant = { id: a.id, lender: a.lender.trim(), scope: a.scope === "score" ? "score" : "score+totals", at: now, until: now + a.hours * 3_600_000 };
+      return ok({ ...s, customers: s.customers.map((x) => (x.id === c.id ? { ...x, grants: [g, ...(x.grants ?? [])] } : x)) });
+    }
+    case "revokeConsent": {
+      const c = s.customers.find((x) => x.id === a.customerId);
+      if (!c || !(c.grants ?? []).some((g) => g.id === a.grantId)) return fail(s, "Entry not found");
+      return ok({ ...s, customers: s.customers.map((x) => (x.id === c.id ? { ...x, grants: (x.grants ?? []).map((g) => (g.id === a.grantId && !g.revokedAt ? { ...g, revokedAt: now } : g)) } : x)) });
     }
 
     case "resolveFraud":

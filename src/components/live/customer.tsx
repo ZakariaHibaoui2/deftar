@@ -8,14 +8,14 @@ import { Receipt } from "./receipt";
 import { api, brandLabel, ensureDemoSession, fetchMe, logout, useMe, type Card, type Preview } from "./auth-client";
 import { ProfileSheet } from "./profile";
 import { PreviewBubble } from "./login";
-import { ArrowDownLeft, ArrowUpRight, BadgeCheck, Check, ChevronRight, CreditCard, Delete, Fingerprint, KeyRound, LoaderCircle, LogOut, Mail, MessageSquareText, Plus, QrCode, Settings, ShieldCheck, Sparkles, Store, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, BadgeCheck, Check, ChevronRight, CreditCard, Delete, Fingerprint, KeyRound, LoaderCircle, LogOut, Mail, MessageSquareText, Plus, QrCode, ReceiptText, Settings, ShieldCheck, Sparkles, Store, Users, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/money";
 import { Avatar } from "@/components/dafter/ui";
 import { newId, useLive } from "@/lib/live/client";
 import { balanceOf, pendingOf, type Entry, type LiveState, type SignMethod } from "@/lib/live/model";
-import { Tilt3D, AppShell, biometricAvailable, ConnectionPill, DotMoney, ease, GhostButton, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useToast, verifyBiometric } from "./kit";
+import { Tilt3D, AppShell, biometricAvailable, ConnectionPill, DotMoney, ease, GhostButton, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useToast, verifyBiometric } from "./kit";
 import { initials } from "./merchant";
 import { CardStack } from "./cards";
 import { Companion, DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
@@ -649,7 +649,15 @@ function Pass({ s, id, onProfile, onLogout }: { s: LiveState; id: string; onProf
           <p className="text-[13px] text-ink-soft">{tr("Share your Pass with a lender for")} <span className="font-semibold text-ink">{tr("24 hours")}</span>{tr(". They see your score and totals, never your shopping list.")}</p>
         </div>
       </Rise>
-      <Rise i={2}>
+      <Rise i={2}><ConsentManager s={s} id={id} /></Rise>
+      <Rise i={3}><FamilyTabs s={s} id={id} /></Rise>
+      <Rise i={3}>
+        <a href={`/statement?c=${id}`} target="_blank" rel="noreferrer" className="press glass mt-4 flex items-center gap-3 rounded-[24px] p-4">
+          <span className="grid size-10 place-items-center rounded-xl bg-majorelle/25 text-majorelle-bright"><ReceiptText className="size-5" /></span>
+          <span className="min-w-0 flex-1"><b className="block text-[15px]">{tr("Monthly statement")}</b><span className="text-[12px] text-ink-soft">{tr("Every line of the month, ready to save as PDF or share.")}</span></span>
+        </a>
+      </Rise>
+      <Rise i={4}>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <GhostButton onClick={onProfile}><Settings className="size-4" />{tr("Profile & security")}</GhostButton>
           <button onClick={onLogout} className="press flex items-center justify-center gap-2 rounded-2xl border border-stamp/40 bg-stamp-soft px-4 py-4 text-[15px] font-semibold text-stamp-deep"><LogOut className={cn("size-4", lang === "ar" && "rotate-180")} />{tr("Log out")}</button>
@@ -657,5 +665,92 @@ function Pass({ s, id, onProfile, onLogout }: { s: LiveState; id: string; onProf
         <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-ink-soft"><Sparkles className="size-3.5 text-saffron" />{tr("Pay on time and sign every line to grow your score.")}</p>
       </Rise>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Consent: who can see my Pass, for how long (Law 09-08)              */
+/* ------------------------------------------------------------------ */
+const LENDERS = ["Partner bank (pilot)", "Al Barid Bank", "Grossiste Atlas Distribution"];
+function ConsentManager({ s, id }: { s: LiveState; id: string }) {
+  const tr = useT();
+  const live = useLive();
+  const toast = useToast();
+  const now = useNow(30_000);
+  const [lender, setLender] = useState(LENDERS[0]);
+  const [hours, setHours] = useState(24);
+  const c = s.customers.find((x) => x.id === id);
+  const grants = c?.grants ?? [];
+  const active = grants.filter((g) => !g.revokedAt && g.until > now);
+  const past = grants.filter((g) => g.revokedAt || g.until <= now).slice(0, 4);
+  const grant = async () => {
+    const r = await live.send({ type: "grantConsent", id: newId("g"), customerId: id, lender, scope: "score+totals", hours });
+    if (r.ok) { toast(tr("{who} can see your Pass for {h} hours", { who: tr(lender), h: hours }), "ok"); fx.react("happy"); } else toast(r.error ?? "Error", "err");
+  };
+  const revoke = async (grantId: string) => {
+    const r = await live.send({ type: "revokeConsent", customerId: id, grantId });
+    if (r.ok) { toast(tr("Access revoked"), "ok"); fx.react("happy"); } else toast(r.error ?? "Error", "err");
+  };
+  const left = (until: number) => { const h = Math.max(0, Math.round((until - now) / 3_600_000)); return h >= 24 ? tr("{n} days left", { n: Math.round(h / 24) }) : tr("{n} h left", { n: h }); };
+  return (
+    <section className="glass mt-4 rounded-[24px] p-4">
+      <h2 className="flex items-center gap-2 text-[16px] font-semibold"><ShieldCheck className="size-4 text-mint" />{tr("Who can see my Pass")}</h2>
+      <p className="mt-1 text-[12px] text-ink-soft">{tr("You choose who, and for how long. They see your score and totals, never what you bought. You can stop it at any time (Law 09-08).")}</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+        <select value={lender} onChange={(e) => setLender(e.target.value)} aria-label={tr("Lender")} className={inputCls}>{LENDERS.map((l) => <option key={l} value={l}>{tr(l)}</option>)}</select>
+        <select value={hours} onChange={(e) => setHours(Number(e.target.value))} aria-label={tr("Duration")} className={inputCls}>{[24, 72, 168].map((h) => <option key={h} value={h}>{h === 24 ? tr("24 hours") : h === 72 ? tr("3 days") : tr("7 days")}</option>)}</select>
+        <button onClick={grant} className="press rounded-2xl bg-gradient-to-b from-[#7d6dff] to-[#4a39f2] px-4 py-3 text-[14px] font-semibold text-white">{tr("Share")}</button>
+      </div>
+      <ul className="mt-3 space-y-2">
+        {active.map((g) => (
+          <li key={g.id} className="flex items-center gap-3 rounded-2xl border border-mint/25 bg-mint/[0.07] px-3 py-2.5">
+            <span className="size-2 animate-pulse rounded-full bg-mint" />
+            <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{tr(g.lender)}</b><span className="text-[11px] text-ink-soft">{left(g.until)}</span></span>
+            <button onClick={() => revoke(g.id)} className="press rounded-full border border-stamp/40 px-3 py-1.5 text-[12px] font-semibold text-stamp-deep">{tr("Revoke")}</button>
+          </li>
+        ))}
+        {past.map((g) => (
+          <li key={g.id} className="flex items-center gap-3 px-3 py-1.5 text-[12px] text-ink-soft">
+            <span className="size-1.5 rounded-full bg-white/25" /><span className="flex-1 truncate">{tr(g.lender)}</span><span>{g.revokedAt ? tr("Revoked") : tr("Expired")}</span>
+          </li>
+        ))}
+        {!grants.length && <li className="text-[12px] text-ink-soft">{tr("Nobody can see your Pass right now.")}</li>}
+      </ul>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Family karné: pay a relative's tab                                  */
+/* ------------------------------------------------------------------ */
+function FamilyTabs({ s, id }: { s: LiveState; id: string }) {
+  const tr = useT();
+  const live = useLive();
+  const toast = useToast();
+  const me = s.customers.find((x) => x.id === id);
+  const family = s.customers.filter((x) => (x.family ?? []).includes(id) || (me?.family ?? []).includes(x.id));
+  if (!family.length) return null;
+  const payFor = async (who: string, amount: number) => {
+    const r = await live.send({ type: "pay", id: newId("p"), customerId: who, amount, method: "qr", payer: id });
+    if (r.ok) { toast(tr("Paid {amount} on {name}'s tab", { amount: dhs(amount), name: tr(s.customers.find((x) => x.id === who)?.name ?? "") }), "ok"); fx.burst("coins"); fx.react("happy"); }
+    else toast(r.error ?? "Payment refused", "err");
+  };
+  return (
+    <section className="glass mt-4 rounded-[24px] p-4">
+      <h2 className="flex items-center gap-2 text-[16px] font-semibold"><Users className="size-4 text-saffron" />{tr("Family karné")}</h2>
+      <p className="mt-1 text-[12px] text-ink-soft">{tr("One household, several payers: settle a relative's tab from your phone.")}</p>
+      <ul className="mt-3 space-y-2">
+        {family.map((f) => {
+          const owed = balanceOf(s, f.id);
+          return (
+            <li key={f.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5">
+              <Avatar short={f.name.split(" ").map((w) => w[0]).join("").slice(0, 2)} hue={f.hue} size={34} />
+              <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{tr(f.name)}</b><span className="tnum text-[12px] text-ink-soft">{owed > 0 ? money(owed) : tr("All settled")}</span></span>
+              {owed > 0 && <button onClick={() => payFor(f.id, Math.min(owed, 50))} className="press rounded-full bg-mint px-3 py-1.5 text-[12px] font-semibold text-[#052e25]">{tr("Pay {amount}", { amount: money(Math.min(owed, 50)) })}</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

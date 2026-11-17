@@ -11,7 +11,7 @@ import { fmtNum, money } from "@/lib/money";
 import { Avatar } from "@/components/dafter/ui";
 import { newId, useLive } from "@/lib/live/client";
 import {
-  balanceOf, CATALOG, digitalToday, linesTotal, oldestOpenDays, OFFER_THRESHOLD, parseSpokenEntry, pendingOf, scoreOf, totalOwed, walletBalance,
+  balanceOf, CATALOG, digitalToday, linesTotal, oldestOpenDays, OFFER_THRESHOLD, parseSpokenEntry, pendingOf, scoreCoach, scoreOf, totalOwed, walletBalance,
   type Entry, type LiveState, type ReceiptLine, type Checkout,
 } from "@/lib/live/model";
 import { AppShell, ConnectionPill, DotMoney, Tilt3D, ease, Field, GhostButton, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useSpeech, useToast } from "./kit";
@@ -458,6 +458,7 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
   const now = useNow();
   const c = s.customers.find((x) => x.id === id);
   const [cash, setCash] = useState("");
+  const { base } = useBaseUrl();
   if (!c) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
   const b = balanceOf(s, c.id);
   const entries = s.entries.filter((e) => e.customerId === c.id && e.kind !== "topup").sort((x, y) => y.createdAt - x.createdAt);
@@ -481,8 +482,11 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <PrimaryButton onClick={() => onAdd(c.id)}><Plus className="size-4" />{tr("Add credit")}</PrimaryButton>
-        <a href={`https://wa.me/?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noreferrer" onClick={() => fx.react("happy")} className="press flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-4 text-[15px] font-semibold"><Send className="size-4 rtl:-scale-x-100" />{tr("Remind")}</a>
+        <Speak text={reminder} />
       </div>
+      {pendingOf(s, c.id).length > 0 && <WhatsAppSend text={tr("{shop} added {amount} to your karné. Check the items and sign here: {link}", { shop: tr(s.merchant.name), amount: dhs(pendingOf(s, c.id).reduce((t, x) => t + x.amount, 0)), link: `${base}/c` })} label={tr("Send the signature request on WhatsApp")} />}
+      <WhatsAppSend text={reminder} label={tr("Send the reminder on WhatsApp")} />
+      <a href={`/statement?c=${c.id}`} target="_blank" rel="noreferrer" className="press mt-3 flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[14px] font-semibold"><ReceiptText className="size-4" />{tr("Monthly statement")}</a>
       {b > 0 && (
         <div className="mt-3 flex gap-2">
           <input inputMode="decimal" value={cash} onChange={(e) => setCash(e.target.value)} placeholder={tr("Cash received (DH)")} className={inputCls} />
@@ -892,12 +896,108 @@ function Grow({ s }: { s: LiveState }) {
             </div>
           </section>
         </Rise>
+        <Rise i={3}><ScoreCoach s={s} /></Rise>
+        <Rise i={4}><Restock s={s} /></Rise>
       </div>
       <div className="mt-6 flex flex-wrap gap-2">
         <button onClick={() => logout("staff")} className="press flex items-center gap-2 rounded-2xl border border-stamp/40 bg-stamp-soft px-5 py-3.5 text-[14px] font-semibold text-stamp-deep"><LogOut className="size-4 rtl:rotate-180" />{tr("Log out")}</button>
         <GhostButton className="w-auto py-3.5 text-[14px]" onClick={async () => { if (confirmReset()) { await live.send({ type: "reset" }); toast("Demo data reset", "info"); fx.react("wave"); } }}><RotateCcw className="size-4" />{tr("Reset demo data")}</GhostButton>
       </div>
     </div>
+  );
+}
+
+/** Opens WhatsApp with the message ready, to any number typed here (free click-to-chat, no business API). */
+export function WhatsAppSend({ text, label }: { text: string; label: string }) {
+  const tr = useT();
+  const [num, setNum] = useState("");
+  const digits = latinDigits(num).replace(/\D/g, "");
+  const intl = digits.startsWith("0") ? "212" + digits.slice(1) : digits.startsWith("212") ? digits : digits ? "212" + digits : "";
+  const href = `https://wa.me/${intl.length >= 11 ? intl : ""}?text=${encodeURIComponent(text)}`;
+  return (
+    <div className="mt-3 rounded-2xl border border-[#25d366]/30 bg-[#25d366]/[0.07] p-3">
+      <p className="mb-2 text-[12px] font-semibold text-[#5be58f]">{label}</p>
+      <div className="flex gap-2">
+        <input value={num} onChange={(e) => setNum(e.target.value)} inputMode="tel" dir="ltr" placeholder="06 12 34 56 78" aria-label={tr("Phone number")} className={cn(inputCls, "py-2.5 text-[15px]")} />
+        <a href={href} target="_blank" rel="noreferrer" onClick={() => fx.react("happy")} className="press flex shrink-0 items-center gap-2 rounded-2xl bg-[#25d366] px-4 text-[14px] font-semibold text-[#062b14]"><Send className="size-4 rtl:-scale-x-100" />WhatsApp</a>
+      </div>
+      <p className="mt-2 text-[11px] text-ink-soft">{tr("Opens WhatsApp with the message written. Leave the number empty to pick a contact.")}</p>
+    </div>
+  );
+}
+
+/** Reads a message aloud with the phone's own Arabic / French voice: for customers who listen rather than read. */
+export function Speak({ text }: { text: string }) {
+  const tr = useT();
+  const { lang } = useLang();
+  const [on, setOn] = useState(false);
+  const say = () => {
+    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+    if (!synth) return;
+    if (on) { synth.cancel(); setOn(false); return; }
+    const u = new SpeechSynthesisUtterance(text.replace(/[⁦-⁩]/g, ""));
+    const want = lang === "ar" ? ["ar-MA", "ar"] : lang === "fr" ? ["fr-MA", "fr"] : ["en"];
+    const voices = synth.getVoices();
+    u.voice = want.map((w) => voices.find((v) => v.lang.toLowerCase().startsWith(w.toLowerCase()))).find(Boolean) ?? null;
+    u.lang = u.voice?.lang ?? (lang === "ar" ? "ar-MA" : lang === "fr" ? "fr-FR" : "en-GB");
+    u.rate = 0.92;
+    u.onend = () => setOn(false);
+    setOn(true); fx.react("happy");
+    synth.cancel(); synth.speak(u);
+  };
+  return (
+    <button onClick={say} className="press flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-4 text-[15px] font-semibold">
+      {on ? <MicOff className="size-4" /> : <Mic className="size-4" />}{on ? tr("Stop") : tr("Listen")}
+    </button>
+  );
+}
+
+/** How to raise the Dafter Score: each action with the exact points it would add (scoreCoach re-runs the score). */
+function ScoreCoach({ s }: { s: LiveState }) {
+  const tr = useT();
+  const tips = scoreCoach(s);
+  const score = scoreOf(s).score;
+  const gap = Math.max(0, OFFER_THRESHOLD - score);
+  return (
+    <section className="glass h-full rounded-[30px] p-5">
+      <h2 className="flex items-center gap-2 text-[16px] font-semibold"><TrendingUp className="size-4 text-mint" />{tr("How to raise your score")}</h2>
+      <p className="mt-1 text-[13px] text-ink-soft">{gap > 0 ? tr("{n} points to unlock stock financing.", { n: gap }) : tr("Financing is unlocked. Keep signing to keep a good rate.")}</p>
+      <ul className="mt-4 space-y-2">
+        {tips.map((x) => (
+          <li key={x.action} className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-3.5 py-3">
+            <span className="text-[14px]">{tr(x.action, { n: x.n })}</span>
+            <span className="tnum shrink-0 rounded-full bg-mint/15 px-2.5 py-1 text-[13px] font-semibold text-mint">+{x.points}</span>
+          </li>
+        ))}
+        {!tips.length && <li className="text-[13px] text-ink-soft">{tr("Your score is at its best for now.")}</li>}
+      </ul>
+    </section>
+  );
+}
+
+/** What sells most on credit in the last 14 days → a reorder suggestion from the grossiste. */
+function Restock({ s }: { s: LiveState }) {
+  const tr = useT();
+  const now = useNow();
+  const since = now - 14 * 86_400_000;
+  const tally = new Map<string, number>();
+  for (const e of s.entries) if (e.createdAt >= since) for (const l of e.lines ?? []) tally.set(l.name, (tally.get(l.name) ?? 0) + l.qty);
+  const top = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const max = top[0]?.[1] ?? 1;
+  return (
+    <section className="glass h-full rounded-[30px] p-5">
+      <h2 className="flex items-center gap-2 text-[16px] font-semibold"><Truck className="size-4 text-saffron rtl:-scale-x-100" />{tr("What to reorder")}</h2>
+      <p className="mt-1 text-[13px] text-ink-soft">{tr("Best sellers on your karné, last 14 days. Reorder from the grossiste, paid by your financing.")}</p>
+      <ul className="mt-4 space-y-3">
+        {top.map(([name, q]) => (
+          <li key={name}>
+            <div className="flex justify-between gap-3 text-[13px]"><span className="font-medium">{tr(name)}</span><span className="tnum text-ink-soft">×{q}</span></div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.07]"><motion.div initial={{ width: 0 }} whileInView={{ width: `${(q / max) * 100}%` }} viewport={{ once: true }} transition={{ duration: 0.7, ease }} className="h-full rounded-full bg-gradient-to-r from-[#ffcf5a] to-[#ff8a3d]" /></div>
+          </li>
+        ))}
+        {!top.length && <li className="text-[13px] text-ink-soft">{tr("Itemised receipts will show what to reorder.")}</li>}
+      </ul>
+    </section>
   );
 }
 

@@ -24,7 +24,11 @@ async function authorize(a: Action, s: Session | null): Promise<Verdict> {
     case "payCheckout":
       return asCustomer(a.customerId);
     case "pay":
-      return a.method === "qr" || a.method === "wallet" ? asCustomer(a.customerId) : asRole("shop");
+      // a relative paying a family tab acts as themself (the model checks the family link)
+      return a.method === "qr" || a.method === "wallet" ? asCustomer(a.payer ?? a.customerId) : asRole("shop");
+    case "grantConsent":
+    case "revokeConsent":
+      return asCustomer(a.customerId);
     case "addCredit":
     case "createCheckout":
     case "setLimit":

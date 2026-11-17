@@ -7,7 +7,7 @@
  */
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Banknote, Check, CircleDashed, Clock3, Database, Fingerprint, HardDrive, QrCode, ReceiptText, RefreshCw, Search, Send, ShieldCheck, Smartphone, Wallet, X } from "lucide-react";
+import { ArrowLeft, Banknote, Check, CircleDashed, Clock3, Database, Fingerprint, HardDrive, QrCode, ReceiptText, RefreshCw, Search, Send, ShieldAlert, ShieldCheck, Smartphone, Wallet, Wrench, X } from "lucide-react";
 import { LangSwitch, useLang } from "@/lib/i18n";
 import { useLive } from "@/lib/live/client";
 import type { Entry } from "@/lib/live/model";
@@ -16,7 +16,9 @@ import { cn } from "@/lib/utils";
 import { DotMoney, localeOf, Sheet, tServer } from "./kit";
 import { BasketLines } from "./checkout";
 import { useMe } from "./auth-client";
+import { fx } from "./fx2";
 import { MEDIA } from "./media";
+import { isoPair } from "@/lib/live/iso8583";
 
 type Row = { id: string; customer_id: string; kind: string; amount: number; status: string; created_at: number; entry: Entry & { customerName?: string } };
 type Audit = { id: number; at: number; action: string; ok: number; summary: string; customer_id?: string; amount?: number };
@@ -111,6 +113,8 @@ export function TransactionDatabase({ embedded = false }: { embedded?: boolean }
         ))}
       </dl>
     </section>
+
+    <AuditPanel refreshKey={live.state?.version ?? 0} />
 
     <div className="glass-strong overflow-hidden rounded-[26px]">
       <div className="flex flex-wrap items-center gap-3 p-4">
@@ -226,6 +230,8 @@ function TxDetails({ r, name, date, events }: { r: Row; name: string; date: (n: 
       </div>
     </div> : null}
 
+    <IsoViewer r={r} />
+
     {e.lines?.length ? <BasketLines checkout={{ lines: e.lines }} /> : e.items ? <p className="rounded-2xl bg-white/[0.04] p-3 text-[14px]">{t(e.items)}</p> : null}
 
     <dl className="space-y-2.5 rounded-2xl bg-white/5 p-4 text-[13px]">
@@ -242,4 +248,92 @@ export function TransactionsPage() {
   const { me } = useMe();
   useEffect(() => { if (me && !me.shop && !me.admin) window.location.replace("/login?role=shop&next=/transactions"); }, [me]);
   return <div className="app-modern min-h-dvh px-4 py-5 text-ink sm:px-6"><header className="mx-auto mb-7 flex max-w-6xl items-center justify-between"><a href={me?.admin ? "/admin" : "/m"} className="flex items-center gap-2 text-[14px] font-medium"><ArrowLeft className="size-4 rtl:rotate-180" />{t("Back")}</a><LangSwitch /></header>{me && (me.shop || me.admin) && <TransactionDatabase />}</div>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tamper-evident audit chain                                          */
+/* ------------------------------------------------------------------ */
+type ChainReport = { ok: boolean; links: number; lines: number; head: string; checkedAt: number; broken?: { kind: "link" | "record"; entryId: string; seq?: number; expected: string; found: string } };
+
+/** SHA-256 hash chain over every ledger line. Verify recomputes it; the admin can tamper with a row to show detection. */
+function AuditPanel({ refreshKey }: { refreshKey: number }) {
+  const { t } = useLang();
+  const { me } = useMe();
+  const [r, setR] = useState<ChainReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const verify = async () => {
+    setBusy(true);
+    const j = await fetch("/api/audit", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+    setBusy(false);
+    if (j?.ok) { setR(j.report); if (!j.report.ok) { fx.burst("error"); fx.react("sad"); } }
+  };
+  const act = async (action: "tamper" | "repair") => {
+    setBusy(true);
+    const j = await fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) }).then((x) => x.json()).catch(() => null);
+    setBusy(false);
+    if (j?.ok) { setR(j.report); if (j.report.ok) { fx.burst("success"); fx.react("happy"); } else { fx.burst("error"); fx.react("wow"); } }
+  };
+  useEffect(() => { verify(); }, [refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ok = r?.ok;
+  return (
+    <section className={cn("mb-5 rounded-[24px] border p-4 transition-colors duration-500 sm:p-5", !r ? "border-white/10 bg-white/[0.03]" : ok ? "border-mint/30 bg-mint/[0.07]" : "border-stamp/50 bg-stamp-soft")}>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={cn("grid size-11 shrink-0 place-items-center rounded-2xl", ok === false ? "bg-stamp text-white" : "bg-mint/20 text-mint")}>{ok === false ? <ShieldAlert className="size-5" /> : <ShieldCheck className="size-5" />}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold">{!r ? t("Checking the audit chain…") : ok ? t("Audit chain intact: no record was edited") : t("Tampering detected")}</p>
+          <p className="mt-0.5 text-[12px] text-ink-soft">
+            {r ? t("{n} links · {m} ledger lines · SHA-256", { n: r.links, m: r.lines }) : "SHA-256"}
+            {r && <> · <span dir="ltr" className="font-mono">{r.head.slice(0, 12)}…</span></>}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={verify} disabled={busy} className="press rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-[13px] font-semibold disabled:opacity-50">{t("Verify integrity")}</button>
+          {me?.admin && (ok === false
+            ? <button onClick={() => act("repair")} disabled={busy} className="press flex items-center gap-1.5 rounded-full bg-mint px-3.5 py-2 text-[13px] font-semibold text-[#052e25] disabled:opacity-50"><Wrench className="size-4" />{t("Restore from the ledger")}</button>
+            : <button onClick={() => act("tamper")} disabled={busy} className="press rounded-full border border-stamp/40 px-3.5 py-2 text-[13px] font-semibold text-stamp-deep disabled:opacity-50">{t("Try to tamper (demo)")}</button>)}
+        </div>
+      </div>
+      {r?.broken && (
+        <div className="mt-3 rounded-2xl bg-black/25 p-3 text-[12px]">
+          <p className="font-semibold text-stamp-deep">{r.broken.kind === "record" ? t("A stored record no longer matches its signed hash") : t("A link in the chain was rewritten")}</p>
+          <dl className="mt-2 grid gap-1 font-mono text-[11px]" dir="ltr">
+            <div className="flex gap-2"><dt className="text-ink-soft">record</dt><dd className="break-all">{r.broken.entryId}</dd></div>
+            <div className="flex gap-2"><dt className="text-ink-soft">expected</dt><dd className="break-all text-mint">{r.broken.expected.slice(0, 32)}…</dd></div>
+            <div className="flex gap-2"><dt className="text-ink-soft">found</dt><dd className="break-all text-stamp-deep">{r.broken.found.slice(0, 32)}…</dd></div>
+          </dl>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The two ISO 8583 messages behind a card / QR / tap payment, field by field. */
+function IsoViewer({ r }: { r: Row }) {
+  const { t } = useLang();
+  const live = useLive();
+  const [tab, setTab] = useState(0);
+  const pair = isoPair(r.entry, live.state?.merchant.id ?? "hanout");
+  if (!pair) return null;
+  const m = pair[tab];
+  return (
+    <div className="overflow-hidden rounded-2xl border border-[#7a6aff]/30 bg-[#070820]">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
+        <p className="text-[12px] font-semibold text-[#b4abff]">{t("ISO 8583 messages (simulated HPS switch)")}</p>
+        <div className="flex gap-1" dir="ltr">{pair.map((x, k) => <button key={x.mti} onClick={() => setTab(k)} aria-pressed={tab === k} className={cn("rounded-lg px-2.5 py-1 font-mono text-[12px] font-semibold", tab === k ? "bg-[#7a6aff] text-white" : "text-ink-soft hover:text-ink")}>{x.mti}</button>)}</div>
+      </div>
+      <div dir="ltr" className="px-3 py-2 font-mono text-[11.5px]">
+        <p className="text-ink-soft">MTI <span className="text-white">{m.mti}</span> · {t(m.label)}</p>
+        <p className="mt-0.5 text-ink-soft">BITMAP <span className="text-mint">{m.bitmap}</span></p>
+        <table className="mt-2 w-full">
+          <tbody>
+            {m.fields.map((f) => <tr key={f.de} className="border-t border-white/[0.06]">
+              <td className="w-12 py-1 pe-2 text-[#b4abff]">DE{String(f.de).padStart(2, "0")}</td>
+              <td className="py-1 pe-2 text-ink-soft">{t(f.name)}</td>
+              <td className={cn("py-1 text-end text-white", f.de === 39 && (f.value === "00" ? "text-mint" : "text-stamp-deep"))}>{f.value}</td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }

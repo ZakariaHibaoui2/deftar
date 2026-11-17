@@ -3,13 +3,14 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { applyAction, seedState, type Action, type LiveState } from "./model";
 import { summarize, type LiveEvent, type Snapshot } from "./events";
+import { scoreTransfer } from "./fraud-model";
 import { commitLedger, loadLedger } from "./database";
 
 type Listener = (snap: Snapshot) => void;
 type Store = { state: LiveState; events: LiveEvent[]; seq: number; listeners: Set<Listener>; saveTimer?: NodeJS.Timeout; loaded: Promise<void> };
 
 const FILE = path.join(process.env.DAFTER_DATA_DIR || path.join(process.cwd(), ".data"), "live.json");
-const TYPES = new Set<Action["type"]>(["createCheckout", "payCheckout", "addCredit", "topUp", "sign", "reject", "pay", "sync", "addCustomer", "setLimit", "simulateFraud", "resolveFraud", "acceptOffer", "reset"]);
+const TYPES = new Set<Action["type"]>(["createCheckout", "payCheckout", "addCredit", "topUp", "sign", "reject", "pay", "sync", "addCustomer", "setLimit", "simulateFraud", "resolveFraud", "acceptOffer", "reset", "grantConsent", "revokeConsent"]);
 
 const g = globalThis as unknown as { __dafterLive?: Store };
 
@@ -77,6 +78,13 @@ export function validate(a: unknown): a is Action {
 export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string; state: LiveState }> {
   const s = store();
   await s.loaded;
+  // fraud attempts are scored here, on the server, by the trained model (never trusted from a client)
+  if (a.type === "simulateFraud") {
+    const target = a.customerId;
+    const paid = s.state.entries.filter((x) => x.customerId === target && x.kind !== "credit").map((x) => x.amount).sort((p, q) => p - q);
+    const median = paid.length ? paid[Math.floor(paid.length / 2)] : 100;
+    a = { ...a, verdict: scoreTransfer({ simSwapHours: 3, newDevice: 1, distanceKm: 300, amountRatio: Math.round((a.amount / Math.max(median, 1)) * 10) / 10, beneficiaryDays: 2, nightHour: 0 }) };
+  }
   const res = applyAction(s.state, a, Date.now());
   const ok = !res.error;
   const ev: LiveEvent = { seq: s.seq + 1, at: Date.now(), type: a.type, ok, error: res.error, ...summarize(a, res.state, ok, res.error) };

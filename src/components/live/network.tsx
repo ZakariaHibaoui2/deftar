@@ -161,11 +161,12 @@ function RiskView({ s }: { s: LiveState }) {
                 <span className={cn("rounded-full px-3 py-1 text-[12px] font-semibold", a.status === "blocked" ? "bg-stamp text-white" : a.status === "confirmed" ? "bg-ink-700 text-ink-100" : "bg-mint/20 text-[oklch(0.82_0.1_165)]")}>{a.status === "blocked" ? tr("Blocked") : a.status === "confirmed" ? tr("Confirmed fraud") : tr("Cleared")}</span>
               </div>
               <p className="mt-3 text-[13px] text-ink-300">{tr("Attempted")} <b className="text-ink-100">{dhs(a.amount)}</b>  {tr("· risk")} <b className="text-ink-100">{a.score.toFixed(2)}</b>  {tr("· money moved:")} <b className="text-[oklch(0.8_0.11_165)]">{tr("0 DH")}</b></p>
+              {a.model && <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-[#7a6aff]/10 px-3 py-2 text-[12px] text-[#c9c3ff]"><span className="font-semibold">{tr("Why the AI blocked it")}</span><span className="text-ink-500">·</span><span>{tr("Gradient-boosted model · {trees} trees · AUC {auc} on held-out data", { trees: a.model.trees, auc: a.model.auc.toFixed(3) })}</span></p>}
               <ul className="mt-4 space-y-2.5">
                 {a.factors.map((f) => (
                   <li key={tr(f.label)}>
-                    <div className="flex justify-between gap-3 text-[12px]"><span className="text-ink-300">{tr(f.label)}</span><span className="tnum font-mono text-ink-500">+{f.weight.toFixed(2)}</span></div>
-                    <div className="mt-1 h-1.5 rounded-full bg-ink-800"><motion.div initial={{ width: 0 }} animate={{ width: `${(f.weight / 0.31) * 100}%` }} transition={{ duration: 0.7, ease }} className="h-full rounded-full bg-stamp" /></div>
+                    <div className="flex justify-between gap-3 text-[12px]"><span className="text-ink-300">{tr(f.label)}</span><span className="tnum font-mono text-ink-500">{Math.round(f.weight * 100)}%</span></div>
+                    <div className="mt-1 h-1.5 rounded-full bg-ink-800"><motion.div initial={{ width: 0 }} animate={{ width: `${(f.weight / Math.max(...a.factors.map((x) => x.weight))) * 100}%` }} transition={{ duration: 0.7, ease }} className="h-full rounded-full bg-stamp" /></div>
                   </li>
                 ))}
               </ul>

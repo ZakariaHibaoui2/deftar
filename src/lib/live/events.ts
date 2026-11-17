@@ -39,6 +39,7 @@ export function summarize(a: Action, s: LiveState, ok: boolean, error?: string):
       return { summary: `${name(e?.customerId)} refused a ${dh(e?.amount ?? 0)} line`, customerId: e?.customerId, amount: e?.amount };
     }
     case "pay":
+      if (a.payer && a.payer !== a.customerId) return { summary: `Family payment ${dh(a.amount)} from ${name(a.payer)} for ${name(a.customerId)}'s tab`, customerId: a.customerId, amount: a.amount };
       return { summary: `Payment ${dh(a.amount)} by ${a.method.toUpperCase()} from ${name(a.customerId)}${a.offline ? " (offline, queued)" : ""}`, customerId: a.customerId, amount: a.amount };
     case "sync":
       return { summary: "Offline payments synced and settled" };
@@ -56,5 +57,9 @@ export function summarize(a: Action, s: LiveState, ok: boolean, error?: string):
       return { summary: `Stock financing accepted, ${dh(s.offer?.amount ?? 0)} paid to ${s.offer?.partner ?? "supplier"}`, amount: s.offer?.amount };
     case "reset":
       return { summary: "Demo data reset" };
+    case "grantConsent":
+      return { summary: `${name(a.customerId)} shared their Pass with ${a.lender} for ${a.hours} h`, customerId: a.customerId };
+    case "revokeConsent":
+      return { summary: `${name(a.customerId)} revoked a Pass share`, customerId: a.customerId };
   }
 }
