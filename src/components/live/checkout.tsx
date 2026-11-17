@@ -63,7 +63,7 @@ export function CheckoutQR({ initial, onNew }: { initial: Checkout; onNew: () =>
         : expired ? <div className="relative grid size-[250px] place-items-center rounded-[28px] border border-white/10 bg-white/5 text-ink-soft"><Clock className="size-14" /></div>
         : <motion.div initial={{ scale: 0.92, rotateX: 8 }} animate={{ scale: 1, rotateX: 0 }} className="relative rounded-[28px] bg-white p-5 shadow-[0_22px_60px_-15px_#000]">{url ? <RealQR value={url} size={220} /> : <LoaderCircle className="m-20 size-8 animate-spin text-black" />}</motion.div>}
     </div>
-    <p className="mx-auto max-w-xs text-[14px] text-ink-soft">{t(paid ? "The receipt is saved. Your customer can leave with their shopping." : "Ask the customer to scan with their phone camera, check the basket and confirm payment.")}</p>
+    {paid && <p className="mx-auto max-w-xs text-[14px] text-ink-soft">{t("The receipt is saved. Your customer can leave with their shopping.")}</p>}
     {!paid && !expired && <p className="text-[12px] text-saffron" dir="ltr">{t("Expires in")} {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</p>}
     <BasketLines checkout={checkout} />
     {error && <p role="alert" className="text-[13px] text-stamp-deep">{t(error)}</p>}

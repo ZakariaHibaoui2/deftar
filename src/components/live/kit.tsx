@@ -102,7 +102,8 @@ export function tItems(t: TFn, lang: Lang, items: string): string {
 
 /* ------------------------------ Shell ------------------------------ */
 
-export type Tab<T extends string> = { id: T; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; badge?: number };
+/** `short`: label for the phone tab bar when the full one is too long */
+export type Tab<T extends string> = { id: T; label: string; short?: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; badge?: number };
 
 /**
  * The Dafter app frame.
@@ -183,12 +184,12 @@ export function AppShell<T extends string>({
           const on = t.id === tab;
           return (
             <button key={t.id} onClick={() => go(t.id)} aria-current={on ? "page" : undefined}
-              className={cn("press relative flex h-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold transition-colors duration-200", on ? "text-white" : "text-ink-soft")}>
+              className={cn("press relative flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] font-semibold transition-colors duration-200", tabs.length > 5 ? "text-[10.5px]" : "text-[11px]", on ? "text-white" : "text-ink-soft")}>
               {on && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-[20px] bg-gradient-to-br from-[#7a6aff] to-[#4433f0] shadow-[0_10px_24px_-10px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.25)]" transition={{ type: "spring", duration: 0.42, bounce: 0.2 }} />}
               <motion.span key={on ? "on" : "off"} initial={on ? { scale: 0.8, rotate: -12 } : false} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", duration: 0.45, bounce: 0.45 }} className="relative">
                 <t.icon className="size-[21px]" strokeWidth={on ? 2.3 : 1.8} />
               </motion.span>
-              <span className="relative max-w-full truncate px-1">{tr(t.label)}</span>
+              <span className="relative max-w-full truncate px-0.5">{t.short ?? tr(t.label)}</span>
               {!!t.badge && <span className="absolute end-[16%] top-1 grid min-w-[18px] place-items-center rounded-full bg-saffron px-1 text-[10px] font-bold text-[#2a1a00] ring-2 ring-[#11133a]">{t.badge}</span>}
             </button>
           );

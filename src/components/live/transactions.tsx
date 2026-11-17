@@ -7,13 +7,13 @@
  */
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Banknote, Check, CircleDashed, Clock3, Database, Fingerprint, HardDrive, QrCode, ReceiptText, RefreshCw, Search, Send, ShieldAlert, ShieldCheck, Smartphone, Wallet, Wrench, X } from "lucide-react";
+import { ArrowLeft, Banknote, Check, CircleDashed, Clock3, Fingerprint, HardDrive, QrCode, ReceiptText, RefreshCw, Search, Send, ShieldAlert, ShieldCheck, Smartphone, Wallet, Wrench, X } from "lucide-react";
 import { LangSwitch, useLang } from "@/lib/i18n";
 import { useLive } from "@/lib/live/client";
 import type { Entry } from "@/lib/live/model";
 import { fmtNum, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { DotMoney, localeOf, Sheet, tServer } from "./kit";
+import { DotMoney, localeOf, Sheet, tServer, useNow } from "./kit";
 import { BasketLines } from "./checkout";
 import { useMe } from "./auth-client";
 import { fx } from "./fx2";
@@ -38,6 +38,10 @@ export function TransactionDatabase({ embedded = false }: { embedded?: boolean }
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [status, setStatus] = useState<"all" | "waiting" | "done" | "refused">("all");
+  const [period, setPeriod] = useState<"all" | "today" | "7d" | "30d">("all");
+  const [who, setWho] = useState("all");
+  const clock = useNow(60_000);
   const [selected, setSelected] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
@@ -65,11 +69,41 @@ export function TransactionDatabase({ embedded = false }: { embedded?: boolean }
   }, [live.state?.version, refresh]);
 
   const nameOf = (id: string) => live.state?.customers.find((c) => c.id === id)?.name ?? data?.transactions.find((r) => r.customer_id === id)?.entry.customerName ?? "Customer";
-  const rows = useMemo(() => (data?.transactions ?? []).filter((r) => {
-    const name = nameOf(r.customer_id);
-    const kind = r.entry.checkoutId ? "instant" : r.kind;
-    return (filter === "all" || kind === filter || (filter === "payment" && kind === "instant")) && `${name} ${t(name)} ${r.id} ${r.amount} ${r.status} ${t(r.status)}`.toLowerCase().includes(query.toLowerCase());
-  }), [data, filter, query, live.state, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => {
+    const now = clock;
+    const since = period === "today" ? new Date(new Date(now).setHours(0, 0, 0, 0)).getTime() : period === "7d" ? now - 7 * 864e5 : period === "30d" ? now - 30 * 864e5 : 0;
+    return (data?.transactions ?? []).filter((r) => {
+      const name = nameOf(r.customer_id);
+      const kind = r.entry.checkoutId ? "instant" : r.kind;
+      const st = r.status === "rejected" ? "refused" : done(r.status) ? "done" : "waiting";
+      const items = (r.entry.lines ?? []).map((l) => `${l.name} ${t(l.name)}`).join(" ") + (r.entry.items ?? "");
+      return (filter === "all" || kind === filter)
+        && (status === "all" || st === status)
+        && (who === "all" || r.customer_id === who)
+        && r.created_at >= since
+        && `${name} ${t(name)} ${r.id} ${r.amount} ${t(r.status)} ${items}`.toLowerCase().includes(query.trim().toLowerCase());
+    });
+  }, [data, filter, status, period, who, query, live.state, t, clock]); // eslint-disable-line react-hooks/exhaustive-deps
+  // one history, grouped by day (newest first)
+  const days = useMemo(() => {
+    const out: { key: string; label: string; rows: Row[]; total: number }[] = [];
+    const today = new Date(clock).toDateString();
+    const yesterday = new Date(clock - 864e5).toDateString();
+    for (const r of rows) {
+      const d = new Date(r.created_at);
+      const key = d.toDateString();
+      let g = out.find((x) => x.key === key);
+      if (!g) {
+        g = { key, label: key === today ? t("Today") : key === yesterday ? t("Yesterday") : d.toLocaleDateString(localeOf(lang), { weekday: "long", day: "numeric", month: "long" }), rows: [], total: 0 };
+        out.push(g);
+      }
+      g.rows.push(r);
+      g.total += r.kind === "credit" && !r.entry.checkoutId ? r.amount : 0;
+    }
+    return out;
+  }, [rows, lang, t, clock]);
+  const people = useMemo(() => [...new Set((data?.transactions ?? []).map((r) => r.customer_id))].map((id) => ({ id, name: nameOf(id) })).sort((a, b) => a.name.localeCompare(b.name)), [data, live.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filtered = filter !== "all" || status !== "all" || period !== "all" || who !== "all" || !!query;
 
   const stats = useMemo(() => {
     const all = data?.transactions ?? [];
@@ -84,7 +118,9 @@ export function TransactionDatabase({ embedded = false }: { embedded?: boolean }
 
   const chosen = data?.transactions.find((r) => r.id === selected);
   const date = (n: number) => new Date(n).toLocaleString(localeOf(lang), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  const filters: [string, string][] = [["all", "All"], ["credit", "Credit"], ["payment", "Payment"], ["instant", "Instant purchase"], ["topup", "Wallet top-up"]];
+  const time = (n: number) => new Date(n).toLocaleTimeString(localeOf(lang), { hour: "2-digit", minute: "2-digit" });
+  const filters: [string, string][] = [["all", "All"], ["credit", "On credit"], ["instant", "Instant purchase"], ["payment", "Payment"], ["topup", "Wallet top-up"]];
+  const sel = "rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-[13px] text-ink outline-none focus:border-majorelle-bright/70";
 
   return <div className={embedded ? "" : "mx-auto max-w-6xl"}>
     {/* header over the network render (Freefield) */}
@@ -115,69 +151,74 @@ export function TransactionDatabase({ embedded = false }: { embedded?: boolean }
       </dl>
     </section>
 
-    <AuditPanel refreshKey={live.state?.version ?? 0} />
-    <MessagesLog />
-
-    <div className="glass-strong overflow-hidden rounded-[26px]">
-      <div className="flex flex-wrap items-center gap-3 p-4">
-        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-white/5 px-3 py-2.5"><Search className="size-4 text-ink-soft" /><input value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("Search transactions")} placeholder={t("Search customer, reference or amount")} className="w-full min-w-0 bg-transparent text-[14px] outline-none" />{query && <button onClick={() => setQuery("")} aria-label={t("Clear search")}><X className="size-4 text-ink-soft" /></button>}</label>
-        <span className="text-[12px] text-ink-soft">{t("{n} records", { n: rows.length })}</span>
+    {/* one purchase history: filters, then one list grouped by day (rows on laptops, stacked cards on phones) */}
+    <section className="glass-strong overflow-hidden rounded-[26px]" aria-labelledby="history-h">
+      <div className="space-y-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="history-h" className="text-[18px] font-semibold tracking-[-0.02em]">{t("Purchase history")}</h2>
+          <span className="text-[12px] text-ink-soft">{t("{n} records", { n: rows.length })}</span>
+        </div>
+        <label className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2.5"><Search className="size-4 shrink-0 text-ink-soft" /><input value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("Search transactions")} placeholder={t("Search customer, item, reference or amount")} className="w-full min-w-0 bg-transparent text-[16px] outline-none sm:text-[14px]" />{query && <button onClick={() => setQuery("")} aria-label={t("Clear search")}><X className="size-4 text-ink-soft" /></button>}</label>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={t("Type")}>
+          {filters.map(([key, text]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)} className={cn("shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors", filter === key ? "border-majorelle-bright bg-majorelle-soft text-white" : "border-white/10 text-ink-soft hover:text-ink")}>{t(text)}</button>)}
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label={t("Status")} className={sel}>
+            <option value="all">{t("Any status")}</option><option value="waiting">{t("Waiting")}</option><option value="done">{t("Done")}</option><option value="refused">{t("Refused")}</option>
+          </select>
+          <select value={period} onChange={(e) => setPeriod(e.target.value as typeof period)} aria-label={t("Period")} className={sel}>
+            <option value="all">{t("All time")}</option><option value="today">{t("Today")}</option><option value="7d">{t("Last 7 days")}</option><option value="30d">{t("Last 30 days")}</option>
+          </select>
+          <select value={who} onChange={(e) => setWho(e.target.value)} aria-label={t("Customer")} className={cn(sel, "col-span-2 sm:col-span-1")}>
+            <option value="all">{t("All customers")}</option>{people.map((p) => <option key={p.id} value={p.id}>{t(p.name)}</option>)}
+          </select>
+        </div>
+        {filtered && <button onClick={() => { setFilter("all"); setStatus("all"); setPeriod("all"); setWho("all"); setQuery(""); }} className="text-[12.5px] font-semibold text-majorelle-bright">{t("Clear filters")}</button>}
       </div>
-      <div className="flex flex-wrap gap-2 px-4 pb-4">{filters.map(([key, text]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)} className={cn("rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors", filter === key ? "border-majorelle-bright bg-majorelle-soft text-white" : "border-white/10 text-ink-soft hover:text-ink")}>{t(text)}</button>)}</div>
       {error && <p role="alert" className="m-4 flex items-center justify-between gap-3 rounded-xl bg-stamp-soft p-3 text-[13px] text-stamp-deep">{t(error)}<button onClick={() => { setError(""); setRefresh((v) => v + 1); }} className="press shrink-0 rounded-full bg-white/10 px-3 py-1.5 font-semibold text-ink">{t("Try again")}</button></p>}
-      {!data && !error && <div role="status" aria-label={t("Loading…")} className="space-y-2 p-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-white/[0.04]" />)}</div>}
+      {!data && !error && <div role="status" aria-label={t("Loading…")} className="space-y-2 p-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-white/[0.04]" />)}</div>}
 
-      {/* laptops: a database grid */}
-      {data && rows.length > 0 && <div className="hidden overflow-x-auto md:block">
-        <table className="w-full text-[13px]">
-          <thead><tr className="border-y border-white/[0.06] text-[11px] uppercase tracking-[0.06em] text-ink-soft">
-            {["Reference", "Customer", "Type", "Method", "Time", "Status", "Amount"].map((h, i) => <th key={h} scope="col" className={cn("px-4 py-2.5 font-medium", i === 6 ? "text-end" : "text-start")}>{t(h)}</th>)}
-          </tr></thead>
-          <tbody>
+      {days.map((g) => (
+        <div key={g.key}>
+          <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-3 border-y border-white/[0.06] bg-[#0d0f35]/90 px-4 py-2 backdrop-blur sm:px-5">
+            <h3 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-soft">{g.label}</h3>
+            {g.total > 0 && <span className="text-[11.5px] text-ink-soft">{t("On credit")} <b className="tnum text-saffron-deep">{money(g.total)}</b></span>}
+          </div>
+          <ul className="divide-y divide-white/[0.05]">
             <AnimatePresence initial={false}>
-              {rows.map((r) => {
+              {g.rows.map((r) => {
                 const Icon = r.entry.checkoutId ? QrCode : KIND_ICON[r.kind as keyof typeof KIND_ICON] ?? ReceiptText;
-                return <motion.tr key={r.id} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease }}
-                  onClick={() => setSelected(r.id)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(r.id); }} tabIndex={0}
-                  className={cn("cursor-pointer border-b border-white/[0.05] outline-none transition-colors hover:bg-white/[0.04] focus-visible:bg-white/[0.06]", fresh.has(r.id) && "row-fresh")}>
-                  <td className="px-4 py-3 font-mono text-[11px] text-ink-soft" dir="ltr">{r.id}</td>
-                  <td className="px-4 py-3 font-semibold">{t(nameOf(r.customer_id))}</td>
-                  <td className="px-4 py-3"><span className="flex items-center gap-2"><Icon className={cn("size-4", r.kind === "credit" && !r.entry.checkoutId ? "text-majorelle-bright" : "text-mint")} />{t(typeOf(r))}</span></td>
-                  <td className="px-4 py-3 text-ink-soft">{t(r.entry.source)}</td>
-                  <td className="px-4 py-3 tabular-nums text-ink-soft">{date(r.created_at)}</td>
-                  <td className="px-4 py-3"><span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-semibold", tone(r.status))}>{t(r.status)}</span></td>
-                  <td className="tnum px-4 py-3 text-end text-[15px] font-semibold">{money(r.amount)}</td>
-                </motion.tr>;
+                const credit = r.kind === "credit" && !r.entry.checkoutId;
+                const what = r.entry.lines?.length ? r.entry.lines.map((l) => `${t(l.name)} ×${l.qty}`).join(", ") : r.entry.items ? t(r.entry.items) : "";
+                // only a repayment lowers what the customer owes; top-ups and instant purchases are money in, not a debt
+                const repay = r.kind === "payment" && !r.entry.checkoutId;
+                return <motion.li key={r.id} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease }}>
+                  <button onClick={() => setSelected(r.id)} className={cn("grid w-full grid-cols-[40px_1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 text-start transition-colors hover:bg-white/[0.04] focus-visible:bg-white/[0.06] focus-visible:outline-none sm:px-5 md:grid-cols-[40px_minmax(0,1.3fr)_minmax(0,1.6fr)_120px_auto]", fresh.has(r.id) && "row-fresh")}>
+                    <span className={cn("row-span-2 grid size-10 place-items-center rounded-xl md:row-span-1", credit ? "bg-majorelle-soft text-majorelle-bright" : r.kind === "topup" ? "bg-saffron-soft text-saffron" : "bg-mint-soft text-mint-deep")}><Icon className="size-5" /></span>
+                    <span className="min-w-0">
+                      <b className="block truncate text-[14.5px] font-semibold">{t(nameOf(r.customer_id))}</b>
+                      <span className="block text-[11.5px] text-ink-soft">{t(typeOf(r))} · <span className="tabular-nums">{time(r.created_at)}</span></span>
+                    </span>
+                    <span className="row-span-2 shrink-0 text-end md:order-last md:row-span-1">
+                      <span className={cn("tnum block text-[15.5px] font-semibold", credit ? "text-ink" : r.kind === "topup" ? "text-saffron" : "text-mint")}>{repay ? "−" : ""}{money(r.amount)}</span>
+                      <span className={cn("mt-1 inline-block rounded-full border px-2 py-0.5 text-[10.5px] font-semibold md:hidden", tone(r.status))}>{t(r.status)}</span>
+                    </span>
+                    <span className={cn("col-start-2 line-clamp-1 text-[12px] text-ink-soft md:col-start-auto md:line-clamp-2 md:text-[12.5px]", !what && "hidden md:block")}>{what}</span>
+                    <span className="hidden md:block"><span className={cn("inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold", tone(r.status))}>{t(r.status)}</span></span>
+                  </button>
+                </motion.li>;
               })}
             </AnimatePresence>
-          </tbody>
-        </table>
-      </div>}
+          </ul>
+        </div>
+      ))}
+      {data && !rows.length && <div className="p-10 text-center"><p className="text-[15px] font-semibold">{filtered ? t("No transactions found") : t("No purchases yet")}</p><p className="mt-1 text-[13px] text-ink-soft">{filtered ? t("Try another filter or search.") : t("Lines and payments appear here as soon as they happen.")}</p></div>}
+    </section>
 
-      {/* phones: cards */}
-      <div className="divide-y divide-white/[0.06] md:hidden">
-        {rows.map((r) => {
-          const Icon = r.entry.checkoutId ? QrCode : KIND_ICON[r.kind as keyof typeof KIND_ICON] ?? ReceiptText;
-          return <button key={r.id} onClick={() => setSelected(r.id)} className={cn("group flex w-full items-center gap-3 px-4 py-4 text-start transition-colors hover:bg-white/[0.05]", fresh.has(r.id) && "row-fresh")}>
-            <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", r.kind === "credit" && !r.entry.checkoutId ? "bg-majorelle-soft text-majorelle-bright" : "bg-mint-soft text-mint-deep")}><Icon className="size-5" /></span>
-            <span className="min-w-0 flex-1"><b className="block truncate text-[14px] font-semibold">{t(nameOf(r.customer_id))}</b><span className="mt-1 block text-[11px] text-ink-soft">{t(typeOf(r))} · {date(r.created_at)}</span></span>
-            <span className="shrink-0 text-end"><span className="tnum block text-[15px] font-semibold">{money(r.amount)}</span><span className={cn("mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold", tone(r.status))}>{t(r.status)}</span></span>
-          </button>;
-        })}
-      </div>
-      {data && !rows.length && <p className="p-8 text-center text-[14px] text-ink-soft">{t("No transactions found")}</p>}
+    <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <AuditPanel refreshKey={live.state?.version ?? 0} />
+      <MessagesLog />
     </div>
-
-    {!!data?.events.length && <section className="glass mt-5 rounded-[26px] p-4 sm:p-5">
-      <h2 className="mb-3 flex items-center gap-2 text-[16px] font-semibold"><Database className="size-4 text-mint" />{t("Recorded activity")}</h2>
-      <ol className="relative space-y-3 border-s border-white/10 ps-4">
-        {data?.events.slice(0, 15).map((e) => <li key={e.id} className="relative flex gap-3 text-[12px]">
-          <span className={cn("absolute -start-[21px] top-1.5 size-2.5 rounded-full ring-4 ring-[#0d0f35]", e.ok ? "bg-mint" : "bg-stamp")} />
-          <span className="min-w-0 flex-1"><span className="block">{tServer(t, e.summary)}</span><span className="text-[10px] tabular-nums text-ink-soft">{date(e.at)}</span></span>
-          {e.amount != null && <span className="tnum shrink-0 font-semibold">{money(e.amount)}</span>}
-        </li>)}
-      </ol>
-    </section>}
 
     <Sheet open={!!chosen} onClose={() => setSelected(null)} title={t("Transaction details")} wide>
       {chosen && <TxDetails r={chosen} name={t(nameOf(chosen.customer_id))} date={date} events={(data?.events ?? []).filter((e) => e.customer_id === chosen.customer_id && Math.abs(e.at - chosen.created_at) < 6 * 3600_000)} />}

@@ -70,17 +70,18 @@ function Merchant() {
   const tabs = [
     { id: "today" as const, label: tr("Today"), icon: House },
     { id: "book" as const, label: tr("Karné"), icon: BookOpen, badge: pendingCount },
-    { id: "items" as const, label: tr("My items"), icon: ShoppingBasket },
+    { id: "items" as const, label: tr("My items"), short: tr("Items"), icon: ShoppingBasket },
     { id: "collect" as const, label: tr("Collect"), icon: QrCode },
-    { id: "grow" as const, label: tr("Grow"), icon: Sprout },
-    { id: "transactions" as const, label: tr("Transactions"), icon: ReceiptText },
+    { id: "grow" as const, label: tr("Grow"), short: tr("Growth"), icon: Sprout },
+    { id: "transactions" as const, label: tr("Transactions"), short: tr("History"), icon: ReceiptText },
   ];
 
   return (
     <AppShell
       tabs={tabs} tab={tab} onTab={setTab} title={`${tr("Shop app")}${s?.merchant.name ? ` · ${s.merchant.name}` : ""}`} onLogout={() => logout("staff")}
       status={<ConnectionPill connected={live.connected} offline={live.offline} queued={live.queued} onToggle={() => live.setForcedOffline(!live.forcedOffline)} />}
-      aside={s && tab !== "book" ? <ActivityPanel s={s} onOpen={setOpenCustomer} /> : undefined}
+      // the transactions tab is the full history: no second list beside it
+      aside={s && tab !== "book" && tab !== "transactions" && tab !== "items" ? <ActivityPanel s={s} onOpen={setOpenCustomer} /> : undefined}
     >
       {!s ? (
         <Loading />
@@ -712,7 +713,7 @@ function InstantQrCard({ onClick, big }: { onClick: () => void; big?: boolean })
 
 function Collect({ s, offline, onCheckout }: { s: LiveState; offline: boolean; onCheckout: () => void }) {
   const tr = useT();
-  const { base, isLocal } = useBaseUrl();
+  const { base } = useBaseUrl();
   const live = useLive();
   const toast = useToast();
   const [tapFor, setTapFor] = useState<string>("");
@@ -744,9 +745,6 @@ function Collect({ s, offline, onCheckout }: { s: LiveState; offline: boolean; o
               {["start-2 top-2 border-s-4 border-t-4 rounded-ss-xl", "end-2 top-2 border-e-4 border-t-4 rounded-se-xl", "start-2 bottom-2 border-s-4 border-b-4 rounded-es-xl", "end-2 bottom-2 border-e-4 border-b-4 rounded-ee-xl"].map((k) => <span key={k} aria-hidden className={cn("absolute size-7 border-[#5b4bff]", k)} />)}
             </div>
             <p className="relative mt-4 text-[24px] font-semibold leading-none tracking-[-0.03em]">{tr(s.merchant.name)}</p>
-            <p className="relative mt-1.5 text-[13px] text-white/80">{tr("Point any phone camera here · all Moroccan bank cards")}</p>
-            {url && <p dir="ltr" className="relative mt-4 max-w-full break-all rounded-xl bg-white/10 px-3 py-2 font-mono text-[11px] text-white/75">{url}</p>}
-            {isLocal && !url.includes("localhost") && url && <p className="relative mt-2 text-[11px] text-white/65">{tr("Phones must be on the same Wi-Fi as this computer.")}</p>}
           </section>
         </Rise>
         <Rise i={1}>
