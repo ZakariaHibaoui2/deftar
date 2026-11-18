@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import { CATALOG, type Entry, type LiveState } from "@/lib/live/model";
 import { RealQR } from "./kit";
+import { ReceiptDownload } from "./receipt-download";
 
 const rawDhs = (n: number) => `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DH`;
 const icon = (name: string) => CATALOG.find((c) => c.name === name)?.emoji ?? "🛒";
@@ -128,6 +129,7 @@ export function Receipt({ s, e, compact }: { s: LiveState; e: Entry; compact?: b
           </div>
         )}
       </div>
+      {!compact && <ReceiptDownload s={s} e={e} code={code} />}
     </motion.div>
   );
 }

@@ -1,24 +1,30 @@
 """Customer turns on WhatsApp in the app (DRY_RUN): code on screen, consent, toggles; shop sees the messages log.
-python -X utf8 tests/notify-ui.py   (BASE env, default http://localhost:3211)"""
+python -X utf8 tests/notify-ui.py   (disposable server and simulated delivery)"""
 import os, re
 from playwright.sync_api import sync_playwright
 
-BASE = os.environ.get("BASE", "http://localhost:3211")
 n = 0
 def ok(c, what):
     global n
     assert c, what
     n += 1; print("  ✔", what)
 
-with sync_playwright() as pw:
+import sys
+sys.path.insert(0, os.path.dirname(__file__))
+from harness import Server, sign_up
+
+with Server() as srv, sync_playwright() as pw:
+    BASE = srv.base
     b = pw.chromium.launch(headless=True)
-    admin = b.new_context(); admin.request.post(BASE + "/api/auth/demo-wall", data={})
+    admin = b.new_context(); op = admin.new_page()
+    sign_up(op, BASE, "shop", "6 61 00 00 61", "Hassan Owner")
+    op.get_by_placeholder(re.compile("Hanout Al Baraka")).fill("Hanout Al Baraka"); op.get_by_role("button", name="Open my shop").click(); op.wait_for_timeout(3000)
     act = lambda a: admin.request.post(BASE + "/api/live/action", data={"action": a}).json()
-    act({"type": "reset"})
 
     ctx = b.new_context(viewport={"width": 390, "height": 844})
-    ctx.request.post(BASE + "/api/auth/demo", data={"role": "customer", "customerId": "c-khadija", "pin": "1234"})
     p = ctx.new_page(); errs = []; p.on("pageerror", lambda e: errs.append(str(e)))
+    sign_up(p, BASE, "customer", "6 61 23 45 59", "Khadija Real")
+    CID = ctx.request.get(BASE + "/api/auth/me").json()["customerId"]
     p.goto(BASE + "/c?lang=ar"); p.wait_for_timeout(2500)
     p.get_by_text("البطاقة", exact=True).last.click(); p.wait_for_timeout(1500)
     sec = p.locator("section", has_text="رسائل من الحانوت")
@@ -46,13 +52,13 @@ with sync_playwright() as pw:
     sec.scroll_into_view_if_needed(); p.screenshot(path="tests/shots/look/notify-3-on.png")
 
     # shop adds a line → credit_added is queued for Khadija
-    act({"type": "addCredit", "id": "e-ui1", "customerId": "c-khadija", "amount": 18, "source": "manual"})
+    act({"type": "addCredit", "id": "e-ui1", "customerId": CID, "amount": 18, "source": "manual"})
     p.wait_for_timeout(2500)
 
     sp = admin.new_page(); sp.set_viewport_size({"width": 1280, "height": 900})
     sp.on("pageerror", lambda e: errs.append(str(e)))
     sp.goto(BASE + "/transactions?lang=ar"); sp.wait_for_timeout(4500)
-    log = sp.locator("section", has_text="رسائل الواتساب و SMS")
+    log = sp.locator("section", has_text="واتساب، SMS والإيميل")
     log.scroll_into_view_if_needed(); sp.wait_for_timeout(600)
     txt = log.inner_text()
     ok("credit_added" in txt and "payment_reminder" in txt and "otp" in txt, "messages log lists otp, the test reminder and credit_added")
@@ -61,5 +67,4 @@ with sync_playwright() as pw:
     ok("زاد سطر جديد فالكارني ديالك: 18 درهم" in log.inner_text(), "WhatsApp body in Darija with the amount")
     log.screenshot(path="tests/shots/look/notify-4-log.png")
     print(f"\nRESULT: {n} UI checks passed | page errors: {errs[:2]}")
-    act({"type": "reset"})
     b.close()

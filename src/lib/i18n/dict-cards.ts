@@ -14,7 +14,7 @@ export const DICT_CARDS: Dict = {
   },
   "Expires": { ar: "كتسالي", fr: "Expire" },
   "Expiry": { ar: "تاريخ الصلاحية", fr: "Expiration" },
-  "MM/YY": { ar: "MM/YY", fr: "MM/AA" },
+  "MM/YY": { ar: "شهر/سنة", fr: "MM/AA" },
   "Security code (CVC)": { ar: "رمز الأمان (CVC)", fr: "Code de sécurité (CVC)" },
   "As printed on the card": { ar: "بحال اللي مكتوب على الكارط", fr: "Tel qu'imprimé sur la carte" },
   "Back to profile": { ar: "رجع للبروفيل", fr: "Retour au profil" },

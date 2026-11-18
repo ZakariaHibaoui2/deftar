@@ -1,9 +1,10 @@
 """Generate Dafter's photos locally with ComfyUI (SDXL / Juggernaut XL) and save web-ready WebP files.
 
-Usage:  python -X utf8 scripts/gen-photos.py [name ...]     (ComfyUI must be running on :8000)
+Usage:  python -X utf8 scripts/gen-photos.py [name ...] [--force]   (ComfyUI must be running on :8000)
+        SEED_OFFSET=7 … --force   re-rolls a photo with another seed
 Output: public/img/<name>.webp
 """
-import json, sys, time, urllib.request, urllib.parse, subprocess
+import json, os, sys, time, urllib.request, urllib.parse, subprocess
 from pathlib import Path
 
 API = "http://127.0.0.1:8000"
@@ -28,6 +29,27 @@ JOBS = {
     "p-gas": ("a small round blue metal butane gas canister for a camping stove, short and wide steel cylinder with a brass valve on top, industrial, plain with no markings" + PRODUCT, 1024, 1024, None),
     "p-soap": ("a bar of natural olive green Moroccan soap with soft foam bubbles" + PRODUCT, 1024, 1024, None),
     "p-water": ("a clear plastic 1.5 litre bottle of mineral water with no label, condensation droplets" + PRODUCT, 1024, 1024, None),
+    "p-coffee": ("an unbranded kraft pouch of ground coffee, roasted coffee beans beside it" + PRODUCT, 1024, 1024, None),
+    "p-yogurt": ("four small plain white yogurt pots, one open showing creamy white yogurt" + PRODUCT, 1024, 1024, None),
+    "p-butter": ("a rectangular block of pale golden butter partly wrapped in plain parchment" + PRODUCT, 1024, 1024, None),
+    "p-cheese": ("triangular portions of soft cheese in an open plain round cardboard box" + PRODUCT, 1024, 1024, None),
+    "p-sardines": ("an open rectangular tin of sardines in olive oil, a plain metal lid beside it" + PRODUCT, 1024, 1024, None),
+    "p-tomato-paste": ("an unbranded open small tin of rich red tomato paste with a fresh tomato beside it" + PRODUCT, 1024, 1024, None),
+    "p-pasta": ("a clear unbranded bag of dry penne pasta with a few pasta pieces beside it" + PRODUCT, 1024, 1024, None),
+    "p-couscous": ("a plain kraft bag of fine golden dry couscous with a small wooden scoop" + PRODUCT, 1024, 1024, None),
+    "p-lentils": ("a small burlap bag filled with dry brown lentils, a handful beside it" + PRODUCT, 1024, 1024, None),
+    "p-chickpeas": ("a small burlap bag filled with dry golden chickpeas, a handful beside it" + PRODUCT, 1024, 1024, None),
+    "p-mint": ("a fresh bunch of Moroccan green mint tied with natural twine" + PRODUCT, 1024, 1024, None),
+    "p-olives": ("a small ceramic bowl filled with green Moroccan olives" + PRODUCT, 1024, 1024, None),
+    "p-dates": ("a small ceramic bowl filled with glossy brown Medjool dates" + PRODUCT, 1024, 1024, None),
+    "p-biscuits": ("a small stack of golden plain tea biscuits beside an unbranded paper wrapper" + PRODUCT, 1024, 1024, None),
+    "p-soda": ("an unbranded clear one litre bottle of amber fizzy soda, condensation on the bottle" + PRODUCT, 1024, 1024, None),
+    "p-detergent": ("an unbranded plain white bag of laundry powder beside a small blue measuring scoop" + PRODUCT, 1024, 1024, None),
+    "p-bleach": ("a closed plain white household bleach bottle with a blue childproof cap" + PRODUCT, 1024, 1024, None),
+    "p-toilet-paper": ("four white toilet paper rolls in a neat square arrangement" + PRODUCT, 1024, 1024, None),
+    "p-candles": ("a neat bundle of plain unlit white household taper candles" + PRODUCT, 1024, 1024, None),
+    "p-topup": ("a single blank violet prepaid mobile recharge card, no text, no numbers" + PRODUCT, 1024, 1024, None),
+    "p-placeholder": ("a plain kraft grocery bag with folded top, no print or logo" + PRODUCT, 1024, 1024, None),
 }
 
 
@@ -58,7 +80,7 @@ def main():
             print(f"{name}: already generated", flush=True)
             continue
         prompt, w, h, neg = JOBS[name]
-        pid = post("/prompt", {"prompt": workflow(prompt, w, h, neg or NEG, 20261116 + list(JOBS).index(name))})["prompt_id"]
+        pid = post("/prompt", {"prompt": workflow(prompt, w, h, neg or NEG, 20261116 + list(JOBS).index(name) + int(os.environ.get("SEED_OFFSET", "0")))})["prompt_id"]
         t0 = time.time()
         while True:
             hist = json.load(urllib.request.urlopen(f"{API}/history/{pid}", timeout=60))

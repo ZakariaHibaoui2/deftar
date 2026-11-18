@@ -72,7 +72,7 @@ with Server() as srv, sync_playwright() as pw:
     print("Edit, unpublish, delete (phone width)")
     m = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, storage_state=own.storage_state()); mp = m.new_page(); mp.on("pageerror", lambda e: errs.append(str(e)))
     mp.goto(B + "/m?lang=en"); mp.wait_for_timeout(2500)
-    mp.get_by_role("button", name=re.compile("^My items")).first.click(); mp.wait_for_timeout(1000)
+    mp.get_by_role("navigation", name="Sections").last.get_by_role("button", name=re.compile("^Items")).click(); mp.wait_for_timeout(1000)
     mp.get_by_role("button", name="Edit Argan oil 250ml").click(); mp.wait_for_timeout(800)
     d = mp.get_by_role("dialog"); d.get_by_placeholder("0.00").fill("89")
     d.get_by_role("button", name=re.compile("^Save$")).click(); mp.wait_for_timeout(1500)

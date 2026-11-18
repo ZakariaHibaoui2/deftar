@@ -7,7 +7,7 @@ Arabic (Darija) is the default; French and English are available in every app.
 ## Run
 
 ```powershell
-npm install
+npm ci
 npm run build
 npm start -- -p 3210 -H 0.0.0.0
 ```
@@ -15,19 +15,56 @@ npm start -- -p 3210 -H 0.0.0.0
 Open http://localhost:3210. The root opens the app sign-in screen.
 For development: `npm run dev -- -p 3210`.
 
-| Screen | Route | Demo access |
+| Screen | Route | Access |
 | --- | --- | --- |
-| Customer | `/c` | Sign in with phone/email, or choose Fatima and PIN `1234` |
-| Shop | `/m` | Shop PIN `0000` |
-| Admin + transactions | `/admin` | Admin code `2026` |
-| Presentation stage | `/stage` | Optional presenter view |
+| Customer | `/c` | Verified customer account |
+| Shop | `/m` | Verified store owner |
+| Admin | `/admin` or `/ops` | `DAFTER_ADMIN_CODE` (6+ characters) |
+| Transactions | `/transactions` | Authorised account; role permissions apply |
 
-`/admin?demo=1`, `/m?demo=1` and `/c?as=c-fatima` are presentation shortcuts.
-They create a demo session with all roles. Use the normal login to test role isolation.
-`/ops` is an alias for the admin console; `/live` opens the app.
-To demonstrate a saved card, create a phone account, open Profile, then Add card.
-Use test number `4242 4242 4242 4242`, a future expiry and any three-digit CVC.
-Enter the simulated SMS code displayed by the app; the saved card flies into the wallet.
+There are no seeded customers or demo sign-in shortcuts. Choose customer or shop
+at `/login`, verify your own phone/email, then create your name and PIN. An account
+is not created from an on-screen preview code on a normally configured server.
+The first eligible verified shop account claims the store; another account cannot
+take it over. `DAFTER_SHOP_OWNERS` can restrict eligible accounts.
+
+Store owners can add photos, descriptions, prices, stock and drafts, and publish,
+edit, unpublish or delete their items. Uploaded photos are optimised to WebP.
+Published items appear on the customer shelf and in the store's item picker.
+
+Expanded receipts provide a PDF download and a Save/open link. PDFs preserve
+Arabic shaping by rasterising pages; the original HTML receipt remains accessible
+and selectable. The purchase history has search, filters and stacked phone rows.
+
+## Notifications and configuration
+
+Copy `.env.example` to `.env.local` and configure the providers before real signup.
+Keep credentials in the environment file. See [notification setup](docs/NOTIFICATIONS.md).
+
+| Purpose | Variables |
+| --- | --- |
+| Email (Resend) | `RESEND_API_KEY`, `DAFTER_EMAIL_FROM`, optional `DAFTER_EMAIL_REPLY_TO` |
+| Email simulation | `EMAIL_DRY_RUN=1` logs queued account emails instead of sending |
+| SMS | `SMS_PROVIDER`, selected Twilio or Infobip credentials from `.env.example` |
+| WhatsApp | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` |
+| SMS/WhatsApp simulation | `NOTIFY_DRY_RUN=1` (default); set `0` with configured providers for real delivery |
+| Public links/callbacks | `PUBLIC_BASE_URL` |
+| Admin | `DAFTER_ADMIN_CODE` (at least 6 characters) |
+| Optional owner allowlist | `DAFTER_SHOP_OWNERS` (verified emails/E.164 phones, comma-separated) |
+
+Without configured providers, real phone/email ownership verification cannot
+complete. Leave `DAFTER_ALLOW_SCREEN_CODES` unset on the real app; disposable test
+servers explicitly enable it. `EMAIL_DRY_RUN` controls queued account emails;
+login email codes still use Resend when its key is configured. Provider acceptance
+and simulated delivery checks do not prove arrival on a real phone or in an inbox.
+
+## Working together
+
+Each collaborator uses their own clone and feature branch. Push your branch and
+open a pull request against the team's agreed integration branch. Assign separate
+tasks before editing the same files. Git shares committed code; local databases,
+environment files and uncommitted changes are not shared. Each developer needs
+their own local configuration. Do not commit `.data` or environment secrets.
 
 ## Prototype boundaries
 
@@ -35,14 +72,14 @@ The shared ledger, sessions, permissions and card metadata persist locally. Bank
 processing and bank SMS are simulated; derived switch references and risk scores are
 stable demo values. The CMI card presentation uses a demo prefix convention (6/9),
 not an issuer lookup. Full card numbers and CVC values are not persisted.
-Email delivery depends on configuration; otherwise the app shows a preview.
+Email delivery depends on configured providers. Displayed preview codes do not prove ownership.
 
-`DAFTER_SHOP_PIN`, `DAFTER_ADMIN_CODE` and `DAFTER_SECRET` override demo defaults.
+`DAFTER_ADMIN_CODE` enables the operations console; `DAFTER_SECRET` overrides the locally generated signing secret.
 Requires Node.js 24 or newer. Data defaults to `.data`; `DAFTER_DATA_DIR` selects an independent store.
 The ledger, checkout sessions, transaction records and activity log are committed to
 `.data/dafter.sqlite`. Existing `live.json` data is migrated automatically on first start;
 the original file is retained. Authentication metadata remains in `auth.json`.
-Keep presentation/demo shortcuts on a trusted demo environment.
+Bank/HPS card processing and bank-card SMS verification remain simulated prototype flows.
 
 ## Checks
 
@@ -52,20 +89,25 @@ npx tsc --noEmit
 npm run build
 ```
 
-Browser acceptance checks use Python Playwright and Chrome. Start a separate server
-with a disposable data directory, because the test resets its ledger:
+Browser checks use Python Playwright and a production build. Run them sequentially
+because their harnesses share test ports. Each starts a server with disposable data
+and simulated delivery, then removes its data; the real ledger is not reset.
 
 ```powershell
-$env:DAFTER_DATA_DIR = Join-Path $env:TEMP 'dafter-browser-test'
-npm start -- -p 3405 -H 127.0.0.1
-# In another terminal:
-python tests/app-integration.py
+python -X utf8 tests/real-users.py
+python -X utf8 tests/emails-e2e.py
+python -X utf8 tests/no-listen.py
+python -X utf8 tests/store-items.py
+python -X utf8 tests/qr-screen.py
+python -X utf8 tests/history.py
+python -X utf8 tests/receipt-pdf-journey.py
+python -X utf8 tests/notify-ui.py
+node tests/notify-live.mjs
 ```
 
-The browser check covers phone signup, bank-code verification, saved-card persistence,
-merchant credit, customer PIN signature/payment, admin permissions/fraud/drawer, and
-Arabic/English phone/desktop layouts. Screenshots are in `tests/shots/` (git-ignored).
-`npm run lint` currently reports violations across the existing codebase.
+`notify-live.mjs` uses local provider simulators for HTTP calls and signed webhooks.
+Screenshots are in `tests/shots/` (git-ignored). Existing lint violations elsewhere
+in the codebase are separate from these acceptance checks.
 
 ## Instant basket checkout and transaction records
 
@@ -77,7 +119,6 @@ payments debit the persisted Dafter wallet.
 
 The shop's **Transactions** tab and the admin's **Transaction database** link show stored
 records, itemised receipts and the activity log. Direct route: `/transactions`.
-Run `python tests/checkout-browser.py` on the disposable server to check the customer
-picker, QR checkout, wallet debit, duplicate protection, database access and helpers.
+Run the checkout unit tests and the browser checks above for QR, history and receipt flows.
 Run `node scripts/audit-i18n.cjs` to list missing Arabic translations in active app
 labels and server errors. Brand names and currency/network abbreviations stay intact.

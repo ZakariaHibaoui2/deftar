@@ -89,4 +89,6 @@ export const DICT_V6: Dict = {
   "The admin console is switched off on this server (set DAFTER_ADMIN_CODE)": { ar: "لوحة الإدارة مطفية فهاد السيرفور (خاص DAFTER_ADMIN_CODE)", fr: "La console admin est désactivée sur ce serveur (définir DAFTER_ADMIN_CODE)" },
   "We couldn't deliver a real code to this address yet, so the account can't be created. Try email, or ask the shop to switch SMS on.": { ar: "ما قدرناش نوصّلو كود حقيقي لهاد العنوان، دابا ما يمكنش يتصاوب الحساب. جرّب بالإيميل، ولا قول للحانوت يشعّل SMS.", fr: "Impossible d'envoyer un vrai code à cette adresse pour l'instant, le compte ne peut pas être créé. Essayez par e-mail ou demandez au magasin d'activer les SMS." },
   "We couldn't deliver a real code to this address yet, so it can't be added.": { ar: "ما قدرناش نوصّلو كود حقيقي لهاد العنوان، دابا ما يمكنش يتزاد.", fr: "Impossible d'envoyer un vrai code à cette adresse pour l'instant, elle ne peut pas être ajoutée." },
+  "Couldn't create the PDF. Please try again.": { ar: "ما قدرناش نوجدو PDF. عاود جرّب.", fr: "Impossible de créer le PDF. Réessayez." },
+  "Invalid item": { ar: "هاد السلعة ما صالحةش", fr: "Article invalide" },
 };
