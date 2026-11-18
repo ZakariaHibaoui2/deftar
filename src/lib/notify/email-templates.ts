@@ -204,10 +204,21 @@ const CHARACTER: Record<EmailKind, Character> = {
   security: "aman", fraud_blocked: "aman",
 };
 const CHAR_NAME: Record<Character, string> = { dafti: "Dafti", flous: "Flous", aman: "Aman" };
-const SAYS: Record<Character, L3> = {
-  dafti: t3("Salam! I'm Dafti, your karné. I keep every line straight, signed by both sides.", "Salam ! Moi c'est Dafti, ton carnet. Chaque ligne est tenue, signée des deux côtés.", "السلام! أنا دفتي، الكارني ديالك. كنحضي كل سطر، موقّع من جوج الجهات."),
-  flous: t3("Flous here! Every dirham is counted on both sides, no surprises.", "Ici Flous ! Chaque dirham est compté des deux côtés, sans surprise.", "أنا فلوس! كل درهم محسوب عند جوج الجهات، بلا مفاجآت."),
-  aman: t3("Aman here. I watch over your account day and night.", "Ici Aman. Je veille sur ton compte jour et nuit.", "أنا أمان. كنحرس الحساب ديالك ليل ونهار."),
+/** What the character says in each email: short, warm, about this moment. */
+const SAYS: Record<EmailKind, L3> = {
+  welcome: t3("Marhba! I'm Dafti, your karné. Nothing counts until you sign it.", "Marhba ! Moi c'est Dafti, ton carnet. Rien ne compte sans ta signature.", "مرحبا! أنا دفتي، الكارني ديالك. حتى حاجة ما كتحسب بلا التوقيع ديالك."),
+  shop_opened: t3("Your shop is open! I'll keep every line straight for you.", "Ta boutique est ouverte ! Je tiens chaque ligne pour toi.", "الحانوت ديالك تحلّ! غادي نحضي ليك كل سطر."),
+  credit_added: t3("A new line for you. Check the items before you sign.", "Une nouvelle ligne pour toi. Vérifie les articles avant de signer.", "سطر جديد ليك. شوف السلعة قبل ما توقّع."),
+  line_signed: t3("Signed! You and the shop now hold the same copy.", "Signé ! Toi et le magasin avez la même copie.", "توقّع! دابا عندك نفس النسخة اللي عند الحانوت."),
+  line_rejected: t3("Refused: it doesn't count on your karné.", "Refusé : ça ne compte pas sur ton carnet.", "ترفض: ما كيتحسبش فالكارني ديالك."),
+  item_published: t3("Something new on the shelf. Have a look!", "Du nouveau en rayon. Jette un œil !", "حاجة جديدة فالرف. شوف!"),
+  purchase: t3("Your receipt, counted on both sides.", "Ton reçu, compté des deux côtés.", "الوصل ديالك، محسوب عند جوج الجهات."),
+  payment_received: t3("Payment received, your karné is up to date.", "Paiement reçu, ton carnet est à jour.", "توصّلنا بالخلاص، الكارني ديالك محيّن."),
+  refund: t3("Your money is back, nothing lost.", "Ton argent est revenu, rien de perdu.", "الفلوس ديالك رجعات، والو ما ضاع."),
+  topup: t3("Your wallet is full and ready to pay.", "Ton portefeuille est rechargé et prêt.", "البزطام ديالك عامر وواجد."),
+  payment_request: t3("Your basket is ready. Pay it from wherever you are.", "Ton panier est prêt. Paie-le où que tu sois.", "القفة ديالك واجدة. خلّصها من فين ما كنتي."),
+  security: t3("Just checking it was you. I keep an eye on your account.", "Je vérifie que c'était bien toi. Je veille sur ton compte.", "غير كنتأكّد بلي نتوما. كنحرس الحساب ديالك."),
+  fraud_blocked: t3("I stopped it. Not a single dirham moved.", "Je l'ai bloqué. Pas un dirham n'a bougé.", "وقّفتو. حتى درهم ما تحرّك."),
 };
 const CREW = t3("Your karné crew", "Ton équipe du carnet", "الفريق ديال الكارني ديالك");
 
@@ -251,12 +262,15 @@ export function renderEmail(kind: EmailKind, lang: EmailLang, d: EmailData, base
     rows.push([LBL.language[lang], LANG_NAME[d.account.lang]]);
     rows.push([LBL.since[lang], dateText(d.account.since, lang)]);
   }
-  if (d.shop && kind !== "shop_opened") rows.push([LBL.shop[lang], d.shop]);
+  const showAmount = d.amount !== undefined && ["credit_added", "purchase", "payment_received", "refund", "topup", "fraud_blocked", "payment_request"].includes(kind);
+  // the receipt already names the shop; repeat it in the details only when there is no receipt
+  if (d.shop && kind !== "shop_opened" && !showAmount) rows.push([LBL.shop[lang], d.shop]);
   if (d.method) rows.push([LBL.method[lang], METHOD[d.method]?.[lang] ?? d.method]);
   if (d.balance !== undefined) rows.push([LBL.balance[lang], moneyText(d.balance, lang)]);
   if (d.wallet !== undefined) rows.push([LBL.wallet[lang], moneyText(d.wallet, lang)]);
   if (d.detail) rows.push([LBL.detail[lang], d.detail]);
-  if (d.at) rows.push([kind === "payment_request" ? LBL.expires[lang] : LBL.date[lang], dateText(d.at, lang)]);
+  // the receipt head carries the date; a payment request keeps its deadline as its own row
+  if (d.at && (!showAmount || kind === "payment_request")) rows.push([kind === "payment_request" ? LBL.expires[lang] : LBL.date[lang], dateText(d.at, lang)]);
   if (d.ref) rows.push([LBL.ref[lang], d.ref]);
 
   const cell = `font-family:${font};`;
@@ -264,38 +278,36 @@ export function renderEmail(kind: EmailKind, lang: EmailLang, d: EmailData, base
 <td class="soft line" style="${cell}padding:11px 0;${i ? `border-top:1px solid ${C.line};` : ""}font-size:14px;line-height:20px;color:${C.soft};text-align:${align};">${esc(k)}</td>
 <td class="ink line" style="${cell}padding:11px 0;${i ? `border-top:1px solid ${C.line};` : ""}font-size:14px;line-height:20px;color:${C.ink};font-weight:600;text-align:${opp};" dir="auto">${esc(v)}</td></tr>`).join("");
 
-  // amount ticket: the app's dark navy card
-  const showAmount = d.amount !== undefined && ["credit_added", "purchase", "payment_received", "refund", "topup", "fraud_blocked", "payment_request"].includes(kind);
-  const ticket = showAmount ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px;">
-<tr><td bgcolor="#14164a" style="background:#14164a;background-image:linear-gradient(135deg,#1d1a6b 0%,#0d0f35 100%);border-radius:22px;padding:20px 22px;text-align:${align};">
-<p style="${cell}margin:0;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${danger ? "#ff9b93" : "#5cf0c8"};">${esc(copy.chip)}</p>
-<p class="amount" style="${cell}margin:6px 0 0;font-size:40px;line-height:46px;font-weight:700;letter-spacing:-0.02em;color:${danger ? "#ff9b93" : "#ffffff"};" dir="ltr">${esc(moneyText(d.amount!, lang))}</p>
-${d.shop ? `<p style="${cell}margin:4px 0 0;font-size:13px;line-height:18px;color:#b9b6ff;">${esc(d.shop)}</p>` : ""}
-</td></tr></table>` : "";
-
-  // basket as a paper receipt
-  const lines = d.lines?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="paper" style="margin:0 0 18px;background:#fbf9f4;border:1px dashed #d9d2c2;border-radius:18px;">
-<tr><td style="padding:14px 18px 6px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-<tr><td colspan="2" class="soft" style="${cell}padding:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:${C.soft};text-align:${align};">🧾 ${esc(LBL.items[lang])}</td></tr>
-${d.lines.map((l) => `<tr><td class="ink" style="${cell}padding:7px 0;font-size:15px;line-height:21px;color:${C.ink};text-align:${align};" dir="auto">${esc(l.name)} <span class="soft" style="color:${C.soft};">×${l.qty}</span></td>
-<td class="ink" style="${cell}padding:7px 0;font-size:15px;line-height:21px;color:${C.ink};text-align:${opp};white-space:nowrap;">${esc(moneyText(l.qty * l.price, lang))}</td></tr>`).join("")}
-<tr><td class="ink line" style="${cell}padding:10px 0 12px;border-top:1px dashed #d9d2c2;font-size:16px;font-weight:700;color:${C.ink};text-align:${align};">${esc(LBL.total[lang])}</td>
-<td class="ink line" style="${cell}padding:10px 0 12px;border-top:1px dashed #d9d2c2;font-size:16px;font-weight:700;color:${C.majorelle};text-align:${opp};white-space:nowrap;">${esc(moneyText(d.lines.reduce((t, l) => t + l.qty * l.price, 0), lang))}</td></tr>
-</table></td></tr></table>` : "";
+  // one paper receipt: who and when, what was taken, then the amount that matters
+  const amountColor = danger ? C.stamp : kind === "credit_added" || kind === "payment_request" ? C.ink : C.mint;
+  const amountLabel = d.lines?.length ? LBL.total[lang] : LBL.amount[lang];
+  const receipt = showAmount ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="line" style="margin:0 0 20px;border-top:2px dashed #d9d2c2;border-bottom:2px dashed #d9d2c2;">
+<tr><td style="padding:14px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td class="ink" style="${cell}font-size:14px;line-height:20px;font-weight:700;color:${C.ink};text-align:${align};" dir="auto">${esc(d.shop ?? "Dafter")}</td>
+<td class="soft" style="${cell}font-size:12px;line-height:20px;color:${C.soft};text-align:${opp};white-space:nowrap;">${d.at && kind !== "payment_request" ? esc(dateText(d.at, lang)) : ""}</td>
+</tr></table></td></tr>
+${d.lines?.length ? `<tr><td style="padding:8px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+${d.lines.map((l) => `<tr><td class="ink" style="${cell}padding:6px 0;font-size:15px;line-height:21px;color:${C.ink};text-align:${align};" dir="auto">${esc(l.name)} <span class="soft" style="color:${C.soft};">×${l.qty}</span></td>
+<td class="ink" style="${cell}padding:6px 0;font-size:15px;line-height:21px;color:${C.ink};text-align:${opp};white-space:nowrap;" dir="ltr">${esc(moneyText(l.qty * l.price, lang))}</td></tr>`).join("")}
+</table></td></tr>` : ""}
+<tr><td style="padding:10px 0 14px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px dashed #d9d2c2;" class="line"><tr>
+<td class="soft" style="${cell}padding:12px 0 0;font-size:13px;line-height:18px;font-weight:600;color:${C.soft};text-align:${align};vertical-align:bottom;">${esc(amountLabel)}</td>
+<td class="amount${amountColor === C.ink ? " ink" : ""}" style="${cell}padding:10px 0 0;font-size:34px;line-height:38px;font-weight:700;letter-spacing:-0.02em;color:${amountColor};text-align:${opp};white-space:nowrap;" dir="ltr">${esc(moneyText(d.lines?.length ? d.lines.reduce((t, l) => t + l.qty * l.price, 0) : d.amount!, lang))}</td>
+</tr></table></td></tr></table>` : "";
 
   const item = kind === "item_published" ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="line" style="margin:0 0 18px;border:1px solid ${C.line};border-radius:20px;overflow:hidden;">
 ${d.image ? `<tr><td style="padding:0;"><img src="${esc(d.image)}" width="488" alt="${esc(d.item ?? "")}" style="display:block;width:100%;max-width:488px;height:auto;border:0;"></td></tr>` : ""}
-<tr><td style="${cell}padding:16px 18px;text-align:${align};"><p class="ink" style="margin:0;font-size:18px;line-height:24px;font-weight:700;color:${C.ink};" dir="auto">🛍️ ${esc(d.item ?? "")}</p>
+<tr><td style="${cell}padding:16px 18px;text-align:${align};"><p class="ink" style="margin:0;font-size:18px;line-height:24px;font-weight:700;color:${C.ink};" dir="auto">${esc(d.item ?? "")}</p>
 ${d.price !== undefined ? `<p style="margin:6px 0 0;"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#fff1d6;color:${C.saffronDeep};font-size:15px;font-weight:700;">${esc(moneyText(d.price, lang))}</span></p>` : ""}
 ${d.description ? `<p class="soft" style="margin:8px 0 0;font-size:14px;line-height:21px;color:${C.soft};" dir="auto">${esc(d.description)}</p>` : ""}</td></tr></table>` : "";
 
   const arrow = rtl ? "←" : "→";
   const button = ctaUrl && copy.cta ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 4px;"><tr><td align="center">
 <table role="presentation" cellpadding="0" cellspacing="0" class="btn"><tr>
-<td align="center" bgcolor="${C.majorelle}" class="cta" style="border-radius:999px;background:${C.majorelle};background-image:linear-gradient(135deg,#8a7bff 0%,#4433f0 100%);box-shadow:0 12px 26px -12px rgba(68,51,240,.9);">
-<a href="${esc(ctaUrl)}" target="_blank" style="display:block;padding:16px 34px;font-family:${font};font-size:17px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(copy.cta)} &nbsp;${arrow}</a></td></tr></table>
+<td align="center" bgcolor="${C.majorelle}" class="cta" style="border-radius:999px;background:${C.majorelle};background-image:linear-gradient(135deg,#8a7bff 0%,#4433f0 100%);box-shadow:0 8px 18px -8px rgba(0,0,0,.28);">
+<a href="${esc(ctaUrl)}" target="_blank" class="cta-a" style="display:block;padding:17px 36px;font-family:${font};font-size:17px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(copy.cta)} &nbsp;${arrow}</a></td></tr></table>
 </td></tr></table>
-<p class="soft" style="${cell}margin:12px 0 0;font-size:12px;line-height:18px;color:${C.soft};text-align:center;">${esc(LBL.button_hint[lang])} <a href="${esc(ctaUrl)}" style="color:${C.majorelle};word-break:break-all;">${esc(ctaUrl)}</a></p>` : "";
+<p class="soft" style="${cell}margin:14px 0 0;font-size:12px;line-height:18px;color:${C.soft};text-align:center;">${esc(LBL.button_hint[lang])}<br><a href="${esc(ctaUrl)}" class="quiet soft" style="color:${C.soft};text-decoration:underline;text-underline-offset:2px;word-break:break-all;">${esc(ctaUrl.replace(/^https?:\/\//, ""))}</a></p>` : "";
 
   const stageBg = "#f1efff";
   const bubbleInk = danger ? C.stamp : C.majorelleDeep;
@@ -312,9 +324,13 @@ ${d.description ? `<p class="soft" style="margin:8px 0 0;font-size:14px;line-hei
 <style>
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 body{margin:0;padding:0;width:100%;-webkit-text-size-adjust:100%;}
-a{color:${C.majorelle}}
+a{color:${C.majorelle};text-underline-offset:3px}
+.cta:hover{background-image:linear-gradient(135deg,#9d90ff 0%,#5b4bff 100%)!important;box-shadow:0 10px 22px -8px rgba(0,0,0,.34)!important}
+.cta-a:active{transform:translateY(1px)}
+.cta-a:focus-visible{outline:3px solid #5cf0c8;outline-offset:3px;border-radius:999px}
+.quiet:hover{color:${C.majorelle}!important}
 /* clients that run CSS animation (Apple Mail, iOS Mail): a gentle glow on the button and a floating bubble */
-@keyframes glow{0%,100%{box-shadow:0 12px 26px -12px rgba(68,51,240,.9)}50%{box-shadow:0 14px 34px -8px rgba(122,106,255,1)}}
+@keyframes glow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.08)}}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @media (prefers-reduced-motion:no-preference){.cta{animation:glow 2.6s ease-in-out infinite}.bubble{animation:float 3.2s ease-in-out infinite}}
 @media (max-width:620px){
@@ -345,10 +361,10 @@ a{color:${C.majorelle}}
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${esc(preheader)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bg" style="background:${C.paper};">
 <tr><td align="center" class="wrap" style="padding:28px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:560px;background:${C.card};border-radius:28px;overflow:hidden;box-shadow:0 24px 60px -30px rgba(31,27,94,.45);">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:560px;background:${C.card};border-radius:28px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(0,0,0,.28);">
 
 <!-- header -->
-<tr><td bgcolor="${C.majorelleDeep}" class="px" style="background:${C.majorelleDeep};background-image:radial-gradient(circle at 15% 0%,#8a7bff 0%,rgba(138,123,255,0) 55%),linear-gradient(135deg,#6a5bff 0%,#3a2fc2 100%);padding:18px 26px;">
+<tr><td bgcolor="${C.majorelleDeep}" class="px" style="background:${C.majorelleDeep};background-image:linear-gradient(135deg,#6a5bff 0%,#3a2fc2 100%);padding:18px 26px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="ltr"><tr>
 <td style="padding:0;vertical-align:middle;width:44px;"><img src="${esc(src.logo)}" width="40" height="40" alt="" style="display:block;border:0;border-radius:11px;"></td>
 <td style="padding:0 0 0 10px;vertical-align:middle;font-family:${SERIF};font-size:28px;line-height:30px;color:#ffffff;">dafter <span style="font-family:${FONT_AR};font-size:13px;color:#d9d4ff;">دفتر</span></td>
@@ -360,9 +376,9 @@ a{color:${C.majorelle}}
 <table role="presentation" cellpadding="0" cellspacing="0" dir="${rtl ? "rtl" : "ltr"}"><tr>
 <td class="stage-c" style="vertical-align:bottom;padding:0;"><img src="${esc(src.mascot)}" width="140" height="121" alt="${CHAR_NAME[character]}" style="display:block;border:0;margin:0 auto;"></td>
 <td class="stage-c" style="vertical-align:middle;padding:0 0 10px;">
-<div class="bubble" style="max-width:300px;margin:0 0 0 ${rtl ? "0" : "4px"};background:#ffffff;border:1px solid #e3defc;border-radius:20px;border-${rtl ? "bottom-right" : "bottom-left"}-radius:6px;padding:12px 16px;text-align:${align};box-shadow:0 10px 24px -16px rgba(58,47,194,.6);">
+<div class="bubble" style="max-width:300px;margin:0 0 0 ${rtl ? "0" : "4px"};background:#ffffff;border:1px solid #e3defc;border-radius:20px;border-${rtl ? "bottom-right" : "bottom-left"}-radius:6px;padding:12px 16px;text-align:${align};box-shadow:0 8px 18px -12px rgba(0,0,0,.25);">
 <p style="${cell}margin:0 0 3px;font-size:12px;line-height:16px;font-weight:700;color:${bubbleInk};">${CHAR_NAME[character]}</p>
-<p style="${cell}margin:0;font-size:14px;line-height:21px;color:#1b1d3a;">${esc(SAYS[character][lang])}</p>
+<p style="${cell}margin:0;font-size:15px;line-height:22px;color:#1b1d3a;">${esc(SAYS[kind][lang])}</p>
 </div></td>
 </tr></table></td></tr>
 
@@ -370,7 +386,7 @@ a{color:${C.majorelle}}
 <tr><td class="px" style="padding:26px 34px 26px;text-align:${align};font-family:${font};">
 <h1 class="h1 ink" style="margin:0 0 8px;font-family:${font};font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em;color:${C.ink};text-align:${align};" dir="auto">${esc(title)}</h1>
 <p class="soft" style="margin:0 0 18px;font-family:${font};font-size:16px;line-height:25px;color:${C.soft};text-align:${align};">${esc(intro)}</p>
-${ticket}${item}${lines}
+${receipt}${item}
 ${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0;">${rowHtml}</table>` : ""}
 ${button}
 </td></tr>
@@ -382,7 +398,7 @@ ${(["flous", "dafti", "aman"] as Character[]).map((c) => `<td style="padding:0 4
 </tr></table>
 <p class="ink" style="margin:8px 0 2px;font-size:13px;line-height:18px;font-weight:700;color:${C.ink};">${esc(CREW[lang])} · Dafti, Flous &amp; Aman</p>
 <p class="soft" style="margin:0 0 8px;font-size:12px;line-height:18px;color:${C.soft};">${esc(LBL.tagline[lang])}</p>
-<p class="soft" style="margin:0;font-size:11px;line-height:17px;color:${C.soft};">${esc(LBL.footer[lang])}</p>
+<p class="soft" style="margin:0;font-size:12px;line-height:18px;color:${C.soft};">${esc(LBL.footer[lang])}</p>
 </td></tr>
 </table>
 </td></tr></table>
@@ -394,7 +410,7 @@ ${(["flous", "dafti", "aman"] as Character[]).map((c) => `<td style="padding:0 4
     ...(d.lines ?? []).map((l) => `- ${l.name} ×${l.qty}: ${moneyText(l.qty * l.price, lang)}`),
     ...rows.map(([k, v]) => `${k}: ${v}`),
     ...(ctaUrl && copy.cta ? ["", `${copy.cta}: ${ctaUrl}`] : []),
-    "", `${CHAR_NAME[character]}: ${SAYS[character][lang]}`,
+    "", `${CHAR_NAME[character]}: ${SAYS[kind][lang]}`,
     "", `Dafter · ${LBL.tagline[lang]}`, LBL.footer[lang],
   ].join("\n");
 
