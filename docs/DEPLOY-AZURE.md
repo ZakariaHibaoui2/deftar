@@ -26,3 +26,25 @@ The setup adds 4 GB swap, installs Node 24, builds, runs Dafter under systemd an
 
 ## Update after new commits
 Re-run step 2 (the script pulls the new bundle, rebuilds and restarts).
+
+## CI/CD (GitHub Actions) — automatic deploys
+`.github/workflows/ci-cd.yml`:
+- **CI** on every pull request and push: `npm ci`, `npx tsc --noEmit`, `node --test tests/*.test.mjs`, `npm run build`
+  (lint reports new problems on changed files only, never blocks).
+- **CD** on every push to `main`, after CI passes: the CI build (`output: "standalone"`, ~40 MB) is copied to the VM
+  as `/srv/dafter/releases/<commit>`, the data is backed up, `/srv/dafter/current` switches to it and Dafter restarts.
+  Health check (`/` and `/api/live/state` must answer 200); if it fails, the previous release comes back automatically.
+- Deploys never overlap (a second push waits). Manual rollback: Actions → CI/CD → Run workflow → tick "rollback".
+
+On the VM:
+| What | Where | Touched by a deploy? |
+| --- | --- | --- |
+| Data (accounts, ledger DB, uploads, secret) | `/var/lib/dafter` (`DAFTER_DATA_DIR`) | Never |
+| Production settings (SMTP, textbee, admin code…) | `/etc/dafter/dafter.env` (root:dafter 640) | Never |
+| Backups (before each deploy + daily 03:30 UTC, last 10) | `/var/backups/dafter` | Only adds |
+| Releases (last 5) | `/srv/dafter/releases`, live = `/srv/dafter/current` | Yes |
+
+GitHub secrets: `DEPLOY_SSH_KEY` (deploy-only key), `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` (pinned host key).
+The `deploy` user can only upload releases, restart Dafter and run the backup helper; the app runs as `dafter`.
+One-time server setup: `scripts/deploy/server-setup.sh prepare '<deploy public key>'`, then `cutover`.
+Never set `DAFTER_ALLOW_SCREEN_CODES` in `/etc/dafter/dafter.env`.

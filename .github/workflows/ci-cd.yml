@@ -1,0 +1,101 @@
+# Dafter CI/CD
+# - CI on every pull request and every push: install, type-check, unit tests, build (lint reports only)
+# - CD only on pushes to main, only after CI passed: the build made by CI is deployed to the Azure VM
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+    inputs:
+      rollback:
+        description: "Roll back production to the previous release instead of deploying"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Test and build
+    runs-on: ubuntu-24.04          # same OS and CPU as the VM (Ubuntu 24.04, x86_64): native modules (sharp) match
+    if: ${{ !inputs.rollback }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: node --test tests/*.test.mjs
+      - name: Build (standalone output)
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - name: Lint new problems only (does not block; the baseline has 129)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          files=$(git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" -- '*.ts' '*.tsx' '*.mjs' | tr '\n' ' ')
+          [ -n "$files" ] && npx eslint $files || echo "No changed source files"
+      - name: Package the release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p release
+          cp -r .next/standalone/. release/
+          mkdir -p release/.next && cp -r .next/static release/.next/static
+          cp -r public release/public
+          cp scripts/deploy/activate.sh release/activate.sh
+          echo "${{ github.sha }}" > release/REVISION
+          tar -czf dafter-release.tgz -C release .
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with: { name: dafter-release, path: dafter-release.tgz, retention-days: 14 }
+
+  deploy:
+    name: Deploy to Azure
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: { name: production, url: "https://deftar-aui.duckdns.org" }
+    concurrency: { group: production-deploy, cancel-in-progress: false }   # a second push waits for the first
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: dafter-release }
+      - name: SSH setup (pinned host key, key from secrets)
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Upload and activate the release
+        env: { HOST: "${{ secrets.DEPLOY_HOST }}", REV: "${{ github.sha }}" }
+        run: |
+          scp -i ~/.ssh/deploy dafter-release.tgz "deploy@$HOST:/srv/dafter/incoming/$REV.tgz"
+          ssh -i ~/.ssh/deploy "deploy@$HOST" "mkdir -p /srv/dafter/releases/$REV && tar -xzf /srv/dafter/incoming/$REV.tgz -C /srv/dafter/releases/$REV && rm /srv/dafter/incoming/$REV.tgz && bash /srv/dafter/releases/$REV/activate.sh $REV"
+      - name: Health check (rolls back automatically if it fails)
+        env: { HOST: "${{ secrets.DEPLOY_HOST }}" }
+        run: |
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://deftar-aui.duckdns.org/ || true)
+            api=$(curl -s -o /dev/null -w '%{http_code}' https://deftar-aui.duckdns.org/api/live/state || true)
+            [ "$code" = 200 ] && [ "$api" = 200 ] && { echo "Healthy ($code/$api)"; exit 0; }
+            sleep 6
+          done
+          echo "Health check failed: rolling back"
+          ssh -i ~/.ssh/deploy "deploy@$HOST" "bash /srv/dafter/rollback.sh"
+          exit 1
+
+  rollback:
+    name: Manual rollback
+    if: ${{ inputs.rollback }}
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency: { group: production-deploy, cancel-in-progress: false }
+    steps:
+      - run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy "deploy@${{ secrets.DEPLOY_HOST }}" "bash /srv/dafter/rollback.sh"
