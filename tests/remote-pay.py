@@ -3,7 +3,7 @@ Also: no fingerprint on the login page; payment-request + welcome emails. Isolat
 import json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
-from harness import Server, sign_up
+from harness import Server, sign_up, add_customer
 
 n = 0
 def ok(c, what):
@@ -25,6 +25,7 @@ with Server() as srv, sync_playwright() as pw:
     cu = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True); q = cu.new_page(); q.on("pageerror", lambda e: errs.append(str(e)))
     sign_up(q, B, "customer", "", "Salma Real", email="salma@example.test")
     other = b.new_context(); op = other.new_page(); sign_up(op, B, "customer", "6 61 00 00 72", "Other Person")
+    add_customer(p, B, "salma@example.test"); add_customer(p, B, "0661000072")
     cid = json.loads(cu.request.get(B + "/api/auth/me").text())["customerId"]
     assert json.loads(cu.request.post(B + "/api/live/action", data={"action": {"type": "topUp", "id": "t-1", "customerId": cid, "amount": 50}}).text())["ok"]
     q.goto(B + "/c?lang=en"); q.wait_for_timeout(2500)

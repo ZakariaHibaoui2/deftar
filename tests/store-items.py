@@ -4,7 +4,7 @@ import json, os, re, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(__file__))
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
-from harness import Server, sign_up
+from harness import Server, sign_up, add_customer, first_credit
 
 n = 0
 def ok(c, what):
@@ -25,6 +25,7 @@ with Server() as srv, sync_playwright() as pw:
     p.get_by_placeholder(re.compile("Hanout Al Baraka")).fill("Hanout Al Baraka"); p.get_by_role("button", name="Open my shop").click(); p.wait_for_timeout(3000)
     cu = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True); q = cu.new_page(); q.on("pageerror", lambda e: errs.append(str(e)))
     sign_up(q, B, "customer", "", "Salma Real", email="salma@example.test")
+    add_customer(p, B, "salma@example.test"); first_credit(p, q, B)  # the shop shows in her app after a first purchase
 
     print("Owner adds and publishes (desktop)")
     p.get_by_role("button", name=re.compile("^My items")).first.click(); p.wait_for_timeout(1200)

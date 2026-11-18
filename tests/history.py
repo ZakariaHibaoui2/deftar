@@ -3,7 +3,7 @@ python -X utf8 tests/history.py"""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
-from harness import Server, sign_up
+from harness import Server, sign_up, add_customer
 
 n = 0
 def settle(loc, want, ms=4000):
@@ -30,6 +30,7 @@ with Server() as srv, sync_playwright() as pw:
     ids = {}
     for name, ph in [("Salma Real", "6 61 00 00 52"), ("Youssef Real", "6 61 00 00 53")]:
         c = b.new_context(); q = c.new_page(); sign_up(q, B, "customer", ph, name)
+        add_customer(p, B, "0" + ph.replace(" ", ""))
         ids[name] = (c, json.loads(c.request.get(B + "/api/auth/me").text())["customerId"])
     act = lambda ctx, a: json.loads(ctx.request.post(B + "/api/live/action", data={"action": a}).text())
     sc, s_id = ids["Salma Real"]; yc, y_id = ids["Youssef Real"]

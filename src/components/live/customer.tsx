@@ -112,8 +112,8 @@ function Customer() {
     if (typeof window !== "undefined") window.location.replace(`/login?role=customer&next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     return <Booting />;
   }
-  // several shops are open and I haven't joined one yet: choose
-  if (!shops.mine.length) return <NoShopYet all={shops.all} onJoined={(id) => { live.setStore(id); void shops.refresh(); }} onLogout={() => logout("customer")} />;
+  // no purchase or credit with any shop yet: how to get started
+  if (!shops.mine.length) return <NoShopYet contact={meFull?.user?.phone || meFull?.user?.email} onLogout={() => logout("customer")} />;
   if (!s || !inMine) return <Booting />;
   const customer = s.customers.find((c) => c.id === me);
   if (!customer) return <Booting />;
@@ -152,8 +152,8 @@ function Customer() {
       <TopUpSheet s={s} id={customer.id} cards={cards} open={topUp} onClose={() => setTopUp(false)} />
       <ReceiptSheet s={s} entryId={receipt} onClose={() => setReceipt(null)} canEmail={!!meFull?.user?.emailVerified} onAddEmail={() => { setReceipt(null); setProfile(true); }} />
       <ProfileSheet open={profile} onClose={() => setProfile(false)} me={meFull} refresh={refreshMe} />
-      <MyShopsSheet open={shopsOpen} onClose={() => setShopsOpen(false)} mine={shops.mine} all={shops.all} currentId={live.storeId}
-        onPick={(id) => { known.current = new Set(); live.setStore(id); }} onJoined={(id) => { known.current = new Set(); live.setStore(id); void shops.refresh(); }} />
+      <MyShopsSheet open={shopsOpen} onClose={() => setShopsOpen(false)} mine={shops.mine} currentId={live.storeId}
+        onPick={(id) => { known.current = new Set(); live.setStore(id); }} />
     </AppShell>
   );
 }

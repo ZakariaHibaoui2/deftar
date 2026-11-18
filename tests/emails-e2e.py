@@ -3,7 +3,7 @@ python -X utf8 tests/emails-e2e.py"""
 import json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
-from harness import Server, sign_up
+from harness import Server, sign_up, add_customer
 
 n = 0
 def ok(c, what):
@@ -19,6 +19,7 @@ with Server() as srv, sync_playwright() as pw:
     p.get_by_placeholder(re.compile("Hanout Al Baraka")).fill("Hanout Al Baraka"); p.get_by_role("button", name="Open my shop").click(); p.wait_for_timeout(3000)
     cu = b.new_context(); q = cu.new_page()
     sign_up(q, B, "customer", "", "Salma Real", email="salma@example.test")
+    add_customer(p, B, "salma@example.test")  # the shop adds its registered customer
     me = json.loads(cu.request.get(B + "/api/auth/me").text()); cid = me["customerId"]
     act = lambda ctx, a: json.loads(ctx.request.post(B + "/api/live/action", data={"action": a}).text())
     ok(act(own, {"type": "addCredit", "id": "e-1", "customerId": cid, "amount": 0, "source": "manual", "lines": [{"name": "Milk 1L", "qty": 2, "price": 7}]})["ok"], "owner adds a line")

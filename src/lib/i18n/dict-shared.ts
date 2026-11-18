@@ -153,9 +153,9 @@ export const DICT_SHARED: Dict = {
     "ar": "سطور خاصك توقّعهم فحوانت أخرين",
     "fr": "Lignes à signer dans tes autres boutiques"
   },
-  "Switch": {
-    "ar": "بدّل",
-    "fr": "Changer"
+  "Change shop": {
+    "ar": "بدّل الحانوت",
+    "fr": "Changer de boutique"
   },
   "{n} to sign": {
     "ar": "{n} للتوقيع",
@@ -240,6 +240,58 @@ export const DICT_SHARED: Dict = {
   "Sign out": {
     "ar": "خروج",
     "fr": "Se déconnecter"
+  },
+  "Add a customer who has a Dafter account. Your shop appears in their app after the first purchase or credit.": {
+    "ar": "زيد زبون عندو حساب فدفتر. الحانوت ديالك غادي يبان عندو فالتطبيق من بعد أول شرية ولا كريدي.",
+    "fr": "Ajoute un client qui a un compte Dafter. Ta boutique apparaît dans son app après le premier achat ou crédit."
+  },
+  "Their phone or email on Dafter": {
+    "ar": "النمرة ولا الإيميل ديالو فدفتر",
+    "fr": "Son téléphone ou e-mail sur Dafter"
+  },
+  "06… or name@email.com": {
+    "ar": "06… ولا name@email.com",
+    "fr": "06… ou nom@email.com"
+  },
+  "No Dafter customer with this phone or email. Ask them to sign up on Dafter first.": {
+    "ar": "ما كاينش زبون فدفتر بهاد النمرة ولا الإيميل. قول ليه يتسجل فدفتر الأول.",
+    "fr": "Aucun client Dafter avec ce téléphone ou cet e-mail. Demande-lui de s'inscrire sur Dafter d'abord."
+  },
+  "You can't add yourself as a customer": {
+    "ar": "ما يمكنش تزيد راسك كزبون",
+    "fr": "Tu ne peux pas t'ajouter comme client"
+  },
+  "Open your shop first": {
+    "ar": "حل الحانوت ديالك الأول",
+    "fr": "Ouvre ta boutique d'abord"
+  },
+  "Enter the customer's phone number or email": {
+    "ar": "دخل النمرة ولا الإيميل ديال الزبون",
+    "fr": "Entre le téléphone ou l'e-mail du client"
+  },
+  "A new shop appears here after your first purchase or credit with it.": {
+    "ar": "الحانوت الجديد كيبان هنا من بعد أول شرية ولا كريدي معاه.",
+    "fr": "Une nouvelle boutique apparaît ici après ton premier achat ou crédit chez elle."
+  },
+  "No shop yet": {
+    "ar": "حتى حانوت باقي",
+    "fr": "Pas encore de boutique"
+  },
+  "Your shops appear here after your first purchase or credit with them.": {
+    "ar": "الحوانت ديالك كيبانو هنا من بعد أول شرية ولا كريدي معاهم.",
+    "fr": "Tes boutiques apparaissent ici après ton premier achat ou crédit chez elles."
+  },
+  "Give your shopkeeper the phone or email of your Dafter account:": {
+    "ar": "عطي مول الحانوت النمرة ولا الإيميل ديال الحساب ديالك فدفتر:",
+    "fr": "Donne à ton commerçant le téléphone ou l'e-mail de ton compte Dafter :"
+  },
+  "They add you and record your first purchase or credit. You confirm it here.": {
+    "ar": "كيزيدك ويسجل أول شرية ولا كريدي، ومن بعد كتأكدها هنا.",
+    "fr": "Il t'ajoute et enregistre ton premier achat ou crédit. Tu le confirmes ici."
+  },
+  "Or scan the shop's payment QR to pay for a purchase.": {
+    "ar": "ولا سكاني QR ديال الخلاص ديال الحانوت باش تخلص شرية.",
+    "fr": "Ou scanne le QR de paiement de la boutique pour payer un achat."
   },
   "Forgot your PIN?": {
     "ar": "نسيتي الكود السري؟",

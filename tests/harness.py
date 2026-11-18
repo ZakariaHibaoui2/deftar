@@ -57,3 +57,22 @@ def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None):
     for d in pin: page.get_by_role("button", name=d, exact=True).first.click()
     page.get_by_role("button", name=re.compile("Create my account")).click(); page.wait_for_timeout(2500)
     return code
+
+
+def add_customer(owner_page, base, contact, limit=500):
+    """The shop owner adds a registered Dafter customer by the phone or email of their account (how customers reach a shop)."""
+    r = owner_page.request.post(f"{base}/api/stores/customers", data={"contact": contact, "limit": limit}, headers={"Origin": base})
+    assert r.ok, r.text()
+    return r.json()["customerId"]
+
+
+def first_credit(owner_page, customer_page, base, pin="2580", amount=7):
+    """A first small credit line, signed by the customer: after it, the shop appears in the customer's app."""
+    import json as _json
+    cid = _json.loads(customer_page.request.get(f"{base}/api/auth/me").text())["customerId"]
+    eid = f"e-first-{cid[-6:]}"
+    r = owner_page.request.post(f"{base}/api/live/action", data={"action": {"type": "addCredit", "id": eid, "customerId": cid, "amount": 0, "source": "manual", "lines": [{"name": "Bread", "qty": 1, "price": amount}]}}, headers={"Origin": base})
+    assert r.json().get("ok"), r.text()
+    r = customer_page.request.post(f"{base}/api/live/action", data={"action": {"type": "sign", "entryId": eid, "method": "pin", "pin": pin}}, headers={"Origin": base})
+    assert r.json().get("ok"), r.text()
+    return cid

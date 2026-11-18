@@ -19,7 +19,10 @@ class Client:
         for c in r.headers.get_all("Set-Cookie") or []:
             kv = c.split(";")[0]; k = kv.split("=")[0]
             self.cookie = "; ".join([x for x in self.cookie.split("; ") if x and not x.startswith(k + "=")] + [kv])
-        out = json.loads(r.read() or b"{}"); out["_status"] = st; return out
+        raw = r.read() or b"{}"
+        try: out = json.loads(raw)
+        except ValueError: out = {"ok": False}
+        out["_status"] = st; return out
     def post(self, p, b=None): return self.call("POST", p, b or {})
     def get(self, p): return self.call("GET", p)
     def act(self, a, store=None): return self.post("/api/live/action" + (f"?store={store}" if store else ""), {"action": a})
@@ -42,7 +45,12 @@ with Server(port=3222) as srv:
     cust = signup(B, "0661000102", "Salma Customer", "2468", "customer")
     me = cust.get("/api/auth/me")
     cid = me["customerId"]
-    check("customer auto-joins the only open shop", [s["id"] for s in me.get("stores", [])] == [storeA], me.get("stores"))
+    check("a new customer starts with no shop", me.get("stores") == [], me.get("stores"))
+    r = a.post("/api/stores/customers", {"contact": "0699999999", "limit": 500})
+    check("a shop can't add someone who isn't on Dafter", r["_status"] == 404, r)
+    r = a.post("/api/stores/customers", {"contact": "0661000102", "limit": 800})
+    check("shop A adds the registered customer by phone", r.get("ok") and r.get("customerId") == cid, r)
+    check("the shop isn't in the customer's list before any purchase or credit", cust.get("/api/auth/me").get("stores") == [])
 
     b = signup(B, "0661000103", "Owner B", "3333", "shop")
     r = b.act({"type": "openShop", "name": "Hanout B", "city": "Rabat", "owner": "Owner B", "ownerUid": ""})
@@ -53,17 +61,17 @@ with Server(port=3222) as srv:
     check("shop A still belongs to owner A", a.get("/api/live/state")["state"]["merchant"]["name"] == "Hanout A")
     check("shop B's own screen shows shop B", b.get("/api/live/state")["state"]["merchant"]["name"] == "Hanout B")
 
-    lst = cust.get("/api/stores")
-    check("join list shows shop B, not joined", any(x["id"] == storeB and not x["joined"] for x in lst["all"]), lst)
-    r = cust.post("/api/stores/join", {"storeId": storeB, "pin": "0000"})
-    check("joining needs the right PIN", not r.get("ok") and r["_status"] == 401, r)
     r = cust.post("/api/stores/join", {"storeId": storeB, "pin": "2468"})
-    check("customer joins shop B with their PIN", r.get("ok") and {s["id"] for s in r["stores"]} == {storeA, storeB}, r)
+    check("a customer can't add a shop to their list themselves", not r.get("ok"), r)
+    r = b.post("/api/stores/customers", {"contact": "0661000102"})
+    check("shop B adds the same customer", r.get("ok") and r.get("customerId") == cid, r)
 
     # each owner lends on credit in their own shop
     r1 = a.act({"type": "addCredit", "id": "e-a1", "customerId": cid, "amount": 50, "source": "manual", "lines": [{"name": "Milk", "qty": 2, "price": 25}]})
     r2 = b.act({"type": "addCredit", "id": "e-b1", "customerId": cid, "amount": 120, "source": "manual", "lines": [{"name": "Oil", "qty": 1, "price": 120}]})
     check("both shops add a credit line", r1.get("ok") and r2.get("ok"), (r1, r2))
+    check("after the first credit, both shops are in the customer's list", {s["id"] for s in cust.get("/api/stores")["mine"]} == {storeA, storeB})
+    check("shop A's limit for this customer is the one it set", {s["id"]: s for s in cust.get("/api/stores")["mine"]}[storeA]["limit"] == 800)
     # owner B can't write into shop A by asking for it
     r = b.act({"type": "addCredit", "id": "e-b-sneak", "customerId": cid, "amount": 999, "source": "manual", "lines": [{"name": "X", "qty": 1, "price": 999}]}, store=storeA)
     sneak_in_a = any(e["id"] == "e-b-sneak" for e in a.get("/api/live/state")["state"]["entries"])
@@ -86,8 +94,9 @@ with Server(port=3222) as srv:
     st = cust.get(f"/api/live/state?store={storeB}")
     check("customer's view of shop B is shop B", st["state"]["merchant"]["name"] == "Hanout B" and st["storeId"] == storeB)
 
+    # a shop whose owner account is gone doesn't count
     fresh = signup(B, "0661000104", "New Person", "5555", "customer")
-    check("with several shops, a new customer chooses (no auto-join)", fresh.get("/api/auth/me").get("stores") == [])
+    check("a customer can't open a shop", not fresh.act({"type": "openShop", "name": "Mine", "city": "X", "owner": "x", "ownerUid": ""}).get("ok"))
     tx = b.get("/api/transactions")
     check("shop B's transaction list only has shop B's lines", tx.get("ok") and {t["id"] for t in tx["transactions"]} >= {"e-b1"} and "e-a1" not in {t["id"] for t in tx["transactions"]}, [t["id"] for t in tx.get("transactions", [])])
 

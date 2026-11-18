@@ -3,7 +3,7 @@ python -X utf8 tests/real-users.py"""
 import json, re, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
-from harness import Server, sign_up, ADMIN_CODE
+from harness import Server, sign_up, ADMIN_CODE, add_customer
 
 n = 0
 def ok(c, what):
@@ -35,6 +35,7 @@ with Server() as srv, sync_playwright() as pw:
     print("Customer (phone width)")
     cu = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True); q = cu.new_page(); q.on("pageerror", lambda e: errs.append(str(e)))
     sign_up(q, B, "customer", "6 61 00 00 02", "Salma Real")
+    add_customer(p, B, "0661000002")  # shops add registered customers by phone or email
     ok("/c" in q.url, "customer lands in the customer app")
     q.screenshot(path="tests/shots/real/customer-mobile.png")
     st = json.loads(cu.request.get(B + "/api/live/state").text())["state"]

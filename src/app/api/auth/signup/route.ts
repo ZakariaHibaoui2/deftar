@@ -4,7 +4,6 @@ import { staffFlags } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
 import { getSession, secret, sessionCookie } from "@/lib/auth/session";
 import { findByTarget, mutate, toPublic, type User } from "@/lib/auth/store";
-import { joinStore, storeExists, listStores } from "@/lib/live/server-store";
 
 type SignupToken = { purpose: "signup"; channel: Channel; target: string; exp: number };
 
@@ -49,16 +48,8 @@ export async function POST(req: Request) {
   });
   if (!reserved) return fail("An account already uses this email or phone. Sign in instead.", 409);
 
-  // a new customer gets a karné in the shop they came from (?store / join QR), or in the only open shop;
-  // with several shops and no choice yet, they pick their shops in the app
-  const wanted = typeof b.data.store === "string" && (await storeExists(b.data.store)) ? b.data.store : undefined;
-  const open = await listStores();
-  const first = wanted ?? (open.length === 1 ? open[0].id : undefined);
-  const live = customerId && first ? await joinStore(first, { customerId, name, phone: tok.channel === "phone" ? tok.target : undefined }, pin) : { ok: true as const, error: undefined };
-  if (!live.ok) {
-    await mutate((d) => { d.users = d.users.filter((u) => u.id !== reserved.id); });
-    return fail(live.error ?? "Could not create your account", 422);
-  }
+  // a new customer starts with no shop: a shop appears in their list after their first purchase or credit with it
+  // (the shop adds them by phone or email, or they pay the shop's QR)
   // welcome email confirming the details saved on the account (sent when the account has a verified email)
   mail({ uid: reserved.id }, "welcome", { name, account: { contact: tok.target, contactKind: tok.channel === "phone" ? "phone" : "email", role: asOwner ? "shop" : "customer", lang, since: reserved.createdAt } }, `welcome:${reserved.id}`, lang);
   const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: reserved.id, customerId });

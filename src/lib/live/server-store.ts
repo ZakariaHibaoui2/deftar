@@ -7,6 +7,7 @@ import { summarize, type LiveEvent, type Snapshot } from "./events";
 import { scoreTransfer } from "./fraud-model";
 import { commitStore, loadStores } from "./database";
 import { onLedgerAction } from "@/lib/notify/hooks";
+import { read as readAuth } from "@/lib/auth/store";
 
 /**
  * Several shops, one ledger each. A shop's ledger is exactly the single-shop state the app always had
@@ -91,24 +92,30 @@ export async function storeOfOwner(uid: string | undefined): Promise<string | un
   return undefined;
 }
 
-/** Shops where this customer has a karné, with the balance in each (what the customer's "My shops" shows). */
+/** Accounts that exist and verified their phone or email (a shop only counts if a registered owner runs it). */
+async function registeredOwners(): Promise<Set<string>> {
+  return new Set((await readAuth()).users.filter((u) => u.emailVerified || u.phoneVerified).map((u) => u.id));
+}
+
+/**
+ * Shops in this customer's list, with the balance in each (what the customer's "My shops" shows).
+ * A shop is listed only once the customer has bought from it or owes it something (at least one ledger line
+ * between them), and only if a registered Dafter account owns it. Customers can't add shops themselves.
+ */
 export async function storesOfCustomer(customerId: string | undefined) {
   if (!customerId) return [];
   const h = hub();
   await h.loaded;
+  const owners = await registeredOwners();
   const out: { id: string; name: string; city: string; balance: number; limit: number; wallet: number; pending: number }[] = [];
   for (const s of h.stores.values()) {
     const c = s.state.customers.find((x) => x.id === customerId);
     if (!c) continue;
+    if (!s.state.merchant.ownerUid || !owners.has(s.state.merchant.ownerUid)) continue;
+    if (!s.state.entries.some((e) => e.customerId === customerId)) continue;
     out.push({ id: s.id, name: s.state.merchant.name || "Dafter", city: s.state.merchant.city, balance: balanceOf(s.state, customerId), limit: c.limit, wallet: c.wallet, pending: pendingOf(s.state, customerId).length });
   }
   return out;
-}
-
-/** The only open shop when there is exactly one (then a new customer joins it automatically, as before). */
-async function soleOpenStore(): Promise<string | undefined> {
-  const open = await listStores();
-  return open.length === 1 ? open[0].id : undefined;
 }
 
 /** Fallback shop for screens that didn't say which one: the first open shop, else the first shop. */
@@ -214,19 +221,18 @@ export async function joinStore(storeId: string, u: { customerId: string; name: 
 }
 
 /**
- * A signed-in customer with no karné anywhere (new account, or after a data cleanup) gets one in the only open shop.
- * With several shops they choose which shops to join in the app.
+ * Kept for the sign-in routes: customers are no longer added to shops automatically.
+ * A shop adds a registered customer (addCustomerByContact) or the customer pays the shop's QR.
  */
-export async function ensureCustomer(u: { customerId?: string; name: string; phone?: string }, pin?: string) {
-  if (!u.customerId) return;
-  if ((await storesOfCustomer(u.customerId)).length) return;
-  const only = await soleOpenStore();
-  if (only) await joinStore(only, { customerId: u.customerId, name: u.name, phone: u.phone }, pin ?? "");
+export async function ensureCustomer(_u: { customerId?: string; name: string; phone?: string }, _pin?: string) { // eslint-disable-line @typescript-eslint/no-unused-vars
+  return;
 }
 
-/** Server-side PIN reset: the new PIN signs lines in every shop the customer belongs to. */
+/** Server-side PIN reset: the new PIN signs lines in every shop the customer has a karné in. */
 export async function setCustomerPinServer(customerId: string, pin: string) {
-  for (const s of await storesOfCustomer(customerId)) await dispatch(s.id, { type: "setCustomerPin", customerId, pin });
+  const h = hub();
+  await h.loaded;
+  for (const s of h.stores.values()) if (s.state.customers.some((c) => c.id === customerId)) await dispatch(s.id, { type: "setCustomerPin", customerId, pin });
 }
 
 /** Open, unexpired payment requests addressed to one customer, from every shop (never broadcast). */

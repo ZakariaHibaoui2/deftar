@@ -11,7 +11,7 @@ def ok(c, what):
 
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
-from harness import Server, sign_up
+from harness import Server, sign_up, add_customer, first_credit
 
 with Server() as srv, sync_playwright() as pw:
     BASE = srv.base
@@ -24,6 +24,7 @@ with Server() as srv, sync_playwright() as pw:
     ctx = b.new_context(viewport={"width": 390, "height": 844})
     p = ctx.new_page(); errs = []; p.on("pageerror", lambda e: errs.append(str(e)))
     sign_up(p, BASE, "customer", "6 61 23 45 59", "Khadija Real")
+    add_customer(op, BASE, "0661234559"); first_credit(op, p, BASE)
     CID = ctx.request.get(BASE + "/api/auth/me").json()["customerId"]
     p.goto(BASE + "/c?lang=ar"); p.wait_for_timeout(2500)
     p.get_by_text("البطاقة", exact=True).last.click(); p.wait_for_timeout(1500)

@@ -3,7 +3,7 @@ python -X utf8 tests/no-listen.py"""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
-from harness import Server, sign_up
+from harness import Server, sign_up, add_customer
 
 n = 0
 def ok(c, what):
@@ -22,6 +22,7 @@ with Server() as srv, sync_playwright() as pw:
         sign_up(p, B, "shop", "6 61 00 00 22", "Hassan Owner") if tag == "desktop" else None
         if tag == "desktop":
             p.get_by_placeholder(re.compile("Hanout Al Baraka")).fill("Hanout Al Baraka"); p.get_by_role("button", name="Open my shop").click(); p.wait_for_timeout(3000)
+            add_customer(p, B, "0661000021"); p.reload(); p.wait_for_timeout(2500)
             owner_state = own.storage_state()
         else:
             own.close(); own = b.new_context(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True, storage_state=owner_state)

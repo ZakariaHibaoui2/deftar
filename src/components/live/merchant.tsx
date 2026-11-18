@@ -517,23 +517,24 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
 
 function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const tr = useT();
-  const live = useLive();
   const toast = useToast();
-  const [f, setF] = useState({ name: "", phone: "", limit: "500", pin: "" });
+  const [f, setF] = useState({ contact: "", limit: "500" });
+  const [busy, setBusy] = useState(false);
+  // only registered Dafter customers: found by the phone or email of their account
   const submit = async () => {
-    const r = await live.send({ type: "addCustomer", id: newId("c"), name: f.name, phone: latinDigits(f.phone), limit: parseAmount(f.limit), pin: digitsOnly(f.pin) });
-    if (r.ok) { toast(tr("{v0} added to the karné", { v0: f.name }), "ok"); fx.burst("success"); fx.react("happy"); setF({ name: "", phone: "", limit: "500", pin: "" }); onClose(); } else { fx.react("sad"); toast(r.error ?? "Couldn't add", "err"); }
+    setBusy(true);
+    const r = await api<{ name?: string }>("/api/stores/customers", { contact: latinDigits(f.contact.trim()), limit: parseAmount(f.limit) });
+    setBusy(false);
+    if (r.ok) { toast(tr("{v0} added to the karné", { v0: r.name ?? "" }), "ok"); fx.burst("success"); fx.react("happy"); setF({ contact: "", limit: "500" }); onClose(); }
+    else { fx.react("sad"); toast(tr(r.error ?? "Couldn't add"), "err"); }
   };
   return (
     <Sheet open={open} onClose={onClose} title={tr("New customer")}>
       <div className="space-y-3">
-        <Field label={tr("Full name")}><input className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={tr("e.g. Salma Bennani")} /></Field>
-        <Field label={tr("Phone")}><input className={inputCls} dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder={tr("+212 6…")} /></Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={tr("Credit limit (DH)")}><input className={inputCls} inputMode="decimal" value={f.limit} onChange={(e) => setF({ ...f, limit: e.target.value })} /></Field>
-          <Field label={tr("Their 4-digit PIN")} hint={tr("Used to co-sign")}><input className={inputCls} inputMode="numeric" maxLength={4} value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, "") })} /></Field>
-        </div>
-        <PrimaryButton onClick={submit} disabled={!f.name || f.pin.length !== 4}><UserPlus className="size-4" />{tr("Add customer")}</PrimaryButton>
+        <p className="text-[13px] text-ink-soft">{tr("Add a customer who has a Dafter account. Your shop appears in their app after the first purchase or credit.")}</p>
+        <Field label={tr("Their phone or email on Dafter")}><input className={inputCls} dir="ltr" autoComplete="off" value={f.contact} onChange={(e) => setF({ ...f, contact: e.target.value })} placeholder={tr("06… or name@email.com")} /></Field>
+        <Field label={tr("Credit limit (DH)")}><input className={inputCls} inputMode="decimal" value={f.limit} onChange={(e) => setF({ ...f, limit: e.target.value })} /></Field>
+        <PrimaryButton onClick={submit} disabled={busy || f.contact.trim().length < 6}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <UserPlus className="size-4" />}{tr("Add customer")}</PrimaryButton>
       </div>
     </Sheet>
   );

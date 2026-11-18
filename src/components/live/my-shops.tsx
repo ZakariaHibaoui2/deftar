@@ -1,16 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, LoaderCircle, LogOut, MapPin, Plus, Store } from "lucide-react";
+import { Check, ChevronDown, LogOut, Plus, Store } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/money";
 import type { LiveState } from "@/lib/live/model";
-import { api, type MyStore } from "./auth-client";
-import { ease, Sheet, useToast } from "./kit";
-import { PinPad } from "./customer";
-import { fx } from "./fx2";
+import type { MyStore } from "./auth-client";
+import { Sheet } from "./kit";
 
 export type OpenShop = { id: string; name: string; city: string; owner: string; customers: number; joined: boolean };
 
@@ -53,7 +50,7 @@ export function ShopSwitcher({ mine, currentId, onOpen }: { mine: MyStore[]; cur
         </span>
       </span>
       {otherPending > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-saffron px-1.5 text-[12px] font-bold text-[#2a1200]" title={tr("Lines to sign in your other shops")}>{otherPending}</span>}
-      <span className="flex items-center gap-1 rounded-full bg-ink/5 px-3 py-1.5 text-[13px] font-semibold text-ink-soft">{tr("Switch")}<ChevronDown className="size-4" /></span>
+      <span className="flex items-center gap-1 rounded-full bg-ink/5 px-3 py-1.5 text-[13px] font-semibold text-ink-soft">{tr("Change shop")}<ChevronDown className="size-4" /></span>
     </button>
   );
 }
@@ -82,65 +79,9 @@ function ShopRow({ m, current, onPick }: { m: MyStore; current: boolean; onPick:
   );
 }
 
-/** Join another shop: pick it, then confirm with my PIN (the same PIN signs my lines there). */
-function JoinList({ all, onJoined }: { all: OpenShop[]; onJoined: (id: string) => void }) {
-  const tr = useT();
-  const toast = useToast();
-  const [pick, setPick] = useState<OpenShop | null>(null);
-  const [pin, setPin] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(false);
-  const open = all.filter((x) => !x.joined);
-
-  useEffect(() => {
-    if (!pick || pin.length !== 4 || busy) return;
-    (async () => {
-      setBusy(true);
-      const r = await api("/api/stores/join", { storeId: pick.id, pin });
-      setBusy(false);
-      if (!r.ok) { setErr(true); setPin(""); toast(tr(r.error ?? "Could not join this shop"), "err"); fx.react("sad"); return; }
-      fx.burst("coins");
-      fx.react("happy", tr("You now have a karné at {v}", { v: pick.name }));
-      onJoined(pick.id);
-      setPick(null);
-      setPin("");
-    })();
-  }, [pin]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (!open.length) return <p className="rounded-2xl bg-ink/[0.03] p-4 text-center text-[14px] text-ink-soft">{tr("You've joined every open shop.")}</p>;
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      {pick ? (
-        <motion.div key="pin" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease }} className="text-center">
-          <p className="text-[15px] font-semibold text-ink">{tr("Join {v}", { v: pick.name })}</p>
-          <p className="mt-1 text-[13px] text-ink-soft">{tr("Enter your PIN to open your karné there.")}</p>
-          <div className="mt-4"><PinPad value={pin} onChange={(v) => { setPin(v); setErr(false); }} disabled={busy} error={err} /></div>
-          {busy && <LoaderCircle className="mx-auto mt-3 size-5 animate-spin text-majorelle" />}
-          <button type="button" onClick={() => { setPick(null); setPin(""); }} className="press mt-3 rounded-xl px-3 py-2 text-[14px] font-semibold text-ink-soft hover:text-ink">{tr("Back")}</button>
-        </motion.div>
-      ) : (
-        <motion.ul key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-2">
-          {open.map((x) => (
-            <li key={x.id}>
-              <button type="button" onClick={() => setPick(x)} className="press flex w-full items-center gap-3 rounded-2xl border border-white/10 p-3 text-start transition-colors hover:bg-ink/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-majorelle">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-saffron/15 text-[#9a5b00]"><Store className="size-[18px]" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold text-ink">{x.name}</span>
-                  <span className="flex items-center gap-1 text-[12px] text-ink-soft">{x.city && <><MapPin className="size-3" />{x.city} · </>}{x.owner}</span>
-                </span>
-                <span className="flex items-center gap-1 rounded-full bg-majorelle px-3 py-1.5 text-[13px] font-semibold text-white"><Plus className="size-4" />{tr("Join")}</span>
-              </button>
-            </li>
-          ))}
-        </motion.ul>
-      )}
-    </AnimatePresence>
-  );
-}
-
-/** My shops: each karné with what I owe there; tap to open it, or join another shop. */
-export function MyShopsSheet({ open, onClose, mine, all, currentId, onPick, onJoined }: {
-  open: boolean; onClose: () => void; mine: MyStore[]; all: OpenShop[]; currentId: string | null; onPick: (id: string) => void; onJoined: (id: string) => void;
+/** My shops: each karné with what I owe there; tap to open it. */
+export function MyShopsSheet({ open, onClose, mine, currentId, onPick }: {
+  open: boolean; onClose: () => void; mine: MyStore[]; currentId: string | null; onPick: (id: string) => void;
 }) {
   const tr = useT();
   const total = mine.reduce((n, m) => n + m.balance, 0);
@@ -150,24 +91,27 @@ export function MyShopsSheet({ open, onClose, mine, all, currentId, onPick, onJo
       <div className="space-y-2">
         {mine.map((m) => <ShopRow key={m.id} m={m} current={m.id === currentId} onPick={() => { onPick(m.id); onClose(); }} />)}
       </div>
-      <h3 className="mb-2 mt-6 text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-soft">{tr("Join another shop")}</h3>
-      <JoinList all={all} onJoined={(id) => { onJoined(id); onClose(); }} />
+      <p className="mt-5 flex items-start gap-2 rounded-2xl bg-ink/[0.04] p-3 text-[13px] text-ink-soft"><Plus className="mt-0.5 size-4 shrink-0" />{tr("A new shop appears here after your first purchase or credit with it.")}</p>
     </Sheet>
   );
 }
 
-/** A customer without any shop yet (several shops are open, none chosen): pick the first one. */
-export function NoShopYet({ all, onJoined, onLogout }: { all: OpenShop[]; onJoined: (id: string) => void; onLogout: () => void }) {
+/** A customer with no shop yet: shops are added by the shopkeeper (or by paying the shop's QR), never by the customer. */
+export function NoShopYet({ contact, onLogout }: { contact?: string; onLogout: () => void }) {
   const tr = useT();
   return (
     <div className="app-modern min-h-dvh px-4 pb-10 pt-[max(env(safe-area-inset-top),24px)]">
       <div className="mx-auto max-w-md">
         <div className="flex items-center justify-between">
-          <h1 className="text-[28px] font-semibold tracking-[-0.04em]">{tr("Choose your shop")}</h1>
+          <h1 className="text-[28px] font-semibold tracking-[-0.04em]">{tr("No shop yet")}</h1>
           <button type="button" onClick={onLogout} aria-label={tr("Sign out")} className="press grid size-10 place-items-center rounded-full bg-ink/5"><LogOut className="size-4" /></button>
         </div>
-        <p className="mb-5 mt-1 text-[15px] text-ink-soft">{tr("Each shop keeps its own karné for you. Join the shops where you buy on credit.")}</p>
-        {all.length ? <JoinList all={all} onJoined={onJoined} /> : <p className="rounded-2xl bg-ink/[0.03] p-4 text-center text-[14px] text-ink-soft">{tr("No shop is open on Dafter yet.")}</p>}
+        <p className="mt-1 text-[15px] text-ink-soft">{tr("Your shops appear here after your first purchase or credit with them.")}</p>
+        <ol className="mt-6 space-y-3 text-[15px]">
+          <li className="flex items-start gap-3 rounded-2xl glass p-4"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-majorelle text-[14px] font-bold text-white">1</span><span>{tr("Give your shopkeeper the phone or email of your Dafter account:")} {contact && <span className="mt-1 block font-semibold text-ink" dir="ltr">{contact}</span>}</span></li>
+          <li className="flex items-start gap-3 rounded-2xl glass p-4"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-majorelle text-[14px] font-bold text-white">2</span><span>{tr("They add you and record your first purchase or credit. You confirm it here.")}</span></li>
+          <li className="flex items-start gap-3 rounded-2xl glass p-4"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-majorelle text-[14px] font-bold text-white">3</span><span>{tr("Or scan the shop's payment QR to pay for a purchase.")}</span></li>
+        </ol>
       </div>
     </div>
   );
