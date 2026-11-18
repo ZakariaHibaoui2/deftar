@@ -5,7 +5,7 @@ import { read as readAuth, mutate as mutateAuth } from "@/lib/auth/store";
 import { database } from "@/lib/live/database";
 import { EVENTS, MESSAGES, OTP, renderOtpSms, renderSms, renderWhatsApp, templateParams, WA_LANG, type NotifyChannel, type NotifyEvent, type NotifyLang } from "./messages";
 import { isMobile, maskE164, toE164 } from "./phone";
-import { emailDryRun, notifyConfig, sendEmailMessage, sendSms, sendWhatsAppTemplate, type SendResult } from "./providers";
+import { emailDryRun, notifyConfig, sendEmailMessage, sendSms, sendWhatsAppTemplate, type InlineImage, type SendResult } from "./providers";
 import { renderEmail, type EmailData, type EmailKind, type EmailLang } from "./email-templates";
 
 /* ------------------------------------------------------------------ */
@@ -432,10 +432,23 @@ export async function notifyEmailAllCustomers(customerIds: string[], kind: Email
   return n;
 }
 
+/** The notebook logo travels inside each email (public/email/mark.png), so it shows even without a public site. */
+let logoCache: InlineImage | null | undefined;
+async function logoInline(): Promise<InlineImage | null> {
+  if (logoCache !== undefined) return logoCache;
+  try {
+    const { readFile } = await import("node:fs/promises");
+    const buf = await readFile(`${process.cwd()}/public/email/mark.png`);
+    logoCache = { filename: "dafter.png", content: buf.toString("base64"), contentId: "dafter-mark" };
+  } catch { logoCache = null; }
+  return logoCache;
+}
+
 async function deliverEmail(job: Job) {
   const v = JSON.parse(job.vars) as { kind: EmailKind; data: EmailData; base: string };
-  const m = renderEmail(v.kind, job.lang as EmailLang, v.data, v.base);
-  const r = await sendEmailMessage(job.to_phone, m.subject, m.html, m.text);
+  const logo = await logoInline();
+  const m = renderEmail(v.kind, job.lang as EmailLang, v.data, v.base, logo ? "cid:dafter-mark" : undefined);
+  const r = await sendEmailMessage(job.to_phone, m.subject, m.html, m.text, logo ? [logo] : []);
   settle(job, r);
 }
 

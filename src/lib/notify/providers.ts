@@ -163,13 +163,17 @@ export const safeEqual = (a: string, b: string) => {
 /** Email is sent when RESEND_API_KEY is set, unless EMAIL_DRY_RUN=1 (then it is only logged). */
 export const emailDryRun = () => process.env.EMAIL_DRY_RUN === "1" || !process.env.RESEND_API_KEY;
 
-export async function sendEmailMessage(to: string, subject: string, html: string, text: string): Promise<SendResult> {
+export type InlineImage = { filename: string; content: string /* base64 */; contentId: string };
+
+export async function sendEmailMessage(to: string, subject: string, html: string, text: string, inline: InlineImage[] = []): Promise<SendResult> {
   if (emailDryRun()) return dry("resend");
   const from = process.env.DAFTER_EMAIL_FROM || "Dafter <onboarding@resend.dev>";
   const r = await post("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, html, text, ...(process.env.DAFTER_EMAIL_REPLY_TO ? { reply_to: process.env.DAFTER_EMAIL_REPLY_TO } : {}) }),
+    body: JSON.stringify({ from, to: [to], subject, html, text, ...(process.env.DAFTER_EMAIL_REPLY_TO ? { reply_to: process.env.DAFTER_EMAIL_REPLY_TO } : {}),
+      // inline images (referenced as cid:<contentId>) load in Gmail even when the app has no public address
+      ...(inline.length ? { attachments: inline.map((a) => ({ filename: a.filename, content: a.content, content_id: a.contentId })) } : {}) }),
   });
   if (r.status === 0) return { ok: false, provider: "resend", error: `Network: ${r.error}`, retryable: true };
   if (r.status < 300 && typeof r.body.id === "string") return { ok: true, provider: "resend", providerId: r.body.id, dryRun: false };

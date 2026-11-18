@@ -197,7 +197,8 @@ const SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif";
 /* ------------------------------------------------------------------ */
 /* Render                                                              */
 /* ------------------------------------------------------------------ */
-export function renderEmail(kind: EmailKind, lang: EmailLang, d: EmailData, baseUrl: string): RenderedEmail {
+/** `logoSrc`: where the logo comes from; "cid:dafter-mark" when it travels inside the email as an inline image. */
+export function renderEmail(kind: EmailKind, lang: EmailLang, d: EmailData, baseUrl: string, logoSrc?: string): RenderedEmail {
   const rtl = lang === "ar";
   const font = rtl ? FONT_AR : FONT_LATIN;
   const align = rtl ? "right" : "left";
@@ -300,7 +301,7 @@ a{color:${C.majorelle}}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:560px;background:${C.card};border-radius:24px;overflow:hidden;box-shadow:0 1px 0 #e6e0d4;">
 <tr><td bgcolor="${C.majorelleDeep}" style="background:${C.majorelleDeep};background-image:linear-gradient(135deg,#6a5bff 0%,#3a2fc2 100%);padding:20px 28px;" class="px">
 <table role="presentation" cellpadding="0" cellspacing="0" dir="ltr"><tr>
-<td style="padding:0;vertical-align:middle;"><img src="${esc(base)}/email/mark.png" width="38" height="38" alt="" style="display:block;border:0;border-radius:10px;"></td>
+<td style="padding:0;vertical-align:middle;"><img src="${esc(logoSrc ?? `${base}/email/mark.png`)}" width="38" height="38" alt="" style="display:block;border:0;border-radius:10px;"></td>
 <td style="padding:0 0 0 10px;vertical-align:middle;font-family:${SERIF};font-size:28px;line-height:30px;color:#ffffff;">dafter</td>
 <td style="padding:0 0 0 8px;vertical-align:middle;font-family:${FONT_AR};font-size:13px;line-height:16px;color:#d9d4ff;">دفتر</td>
 </tr></table></td></tr>
