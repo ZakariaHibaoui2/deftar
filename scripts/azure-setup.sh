@@ -11,5 +11,6 @@ if [ ! -d /opt/dafter/.git ]; then git clone -q -b hackathon-final ~/dafter.bund
 cp ~/server.env /opt/dafter/.env.local && chmod 600 /opt/dafter/.env.local
 echo "PUBLIC_BASE_URL=https://$DOMAIN" >> /opt/dafter/.env.local
 cd /opt/dafter
-sudo APP_DIR=/opt/dafter APP_USER=azureuser bash scripts/oracle-cloud-init.sh
+# 1 GB RAM + swap: let next build's type check use the swap
+sudo NODE_OPTIONS=--max-old-space-size=3072 APP_DIR=/opt/dafter APP_USER=azureuser bash scripts/oracle-cloud-init.sh
 sudo APP_DIR=/opt/dafter DOMAIN="$DOMAIN" bash scripts/oracle-https.sh
