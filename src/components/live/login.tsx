@@ -49,11 +49,12 @@ export function AppEntry() {
     const t0 = Date.now();
     fetchMe().then((m) => {
       if (!alive) return;
-      // one user-app session on this device: open that app directly
-      if (m.customerId && !m.shop) { window.location.replace("/c"); return; }
-      if (m.shop && !m.customerId) { window.location.replace("/m"); return; }
+      // the splash always plays (about 1.5 s), then: one user-app session on this device opens that app directly
+      const wait = Math.max(0, 1500 - (Date.now() - t0));
+      if (m.customerId && !m.shop) { window.setTimeout(() => alive && window.location.replace("/c"), wait); return; }
+      if (m.shop && !m.customerId) { window.setTimeout(() => alive && window.location.replace("/m"), wait); return; }
       setMe(m);
-      window.setTimeout(() => alive && setSplash(false), Math.max(0, 1500 - (Date.now() - t0)));
+      window.setTimeout(() => alive && setSplash(false), wait);
     });
     return () => { alive = false; };
   }, []);

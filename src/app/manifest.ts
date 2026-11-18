@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Dafter",
     description: "Co-signed shop credit, QR and tap payments, offline acceptance and fraud protection for neighbourhood shops.",
     id: "/",
-    start_url: "/login",
+    start_url: "/",
     scope: "/",
     lang: "ar",
     dir: "rtl",

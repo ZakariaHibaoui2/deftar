@@ -12,7 +12,7 @@ export function DownloadPage() {
   const tr = useT();
   const { mode } = useInstall();
   const [url, setUrl] = useState("");
-  useEffect(() => setUrl(`${window.location.origin}/login`), []);
+  useEffect(() => setUrl(`${window.location.origin}/`), []);
 
   return (
     <div className="min-h-dvh bg-[#070820] px-4 pb-16 pt-[max(env(safe-area-inset-top),20px)] text-white">
