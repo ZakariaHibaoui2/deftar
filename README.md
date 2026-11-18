@@ -58,6 +58,47 @@ servers explicitly enable it. `EMAIL_DRY_RUN` controls queued account emails;
 login email codes still use Resend when its key is configured. Provider acceptance
 and simulated delivery checks do not prove arrival on a real phone or in an inbox.
 
+## Run it on your computer (teammates)
+
+Requires Node.js 24 or newer and Git.
+
+```bash
+git clone https://github.com/ZakariaHibaoui2/dafter.git   # first time only
+cd dafter
+git checkout main && git pull           # always start from the latest main
+git checkout -b your-feature            # your own branch for your changes
+npm install                             # run again after every pull that changes package.json
+cp .env.example .env.local              # Windows PowerShell: Copy-Item .env.example .env.local
+```
+
+For local development, edit `.env.local` and set:
+
+```bash
+DAFTER_ADMIN_CODE=choose-6-or-more-characters
+DAFTER_ALLOW_SCREEN_CODES=1   # your computer only: sign up with the code shown on screen
+```
+
+Then start the app and open http://localhost:3000:
+
+```bash
+npm run dev
+```
+
+**Your screen will not look like a teammate's at first, and that is expected:**
+
+- **No shared data.** The shop, accounts, customers, items and transactions live in `.data/`
+  on each computer and are never in Git. A fresh clone starts empty. Sign in as
+  **"I run a shop"**, open the shop, then sign up a customer in another browser
+  (or a private window) to see the full app.
+- **No shared settings.** `.env.local` is personal. Without the two lines above you
+  cannot sign up locally, because no SMS/email provider is configured.
+- **Old code or packages.** If the screens still differ, run `git pull` on `main`,
+  `npm install`, delete the `.next` folder, restart `npm run dev`, and hard-refresh
+  the browser (Ctrl+Shift+R). Make sure your branch started from the latest `main`
+  (`git rebase origin/main` updates an older branch).
+
+Never commit `.data/` or `.env.local`; both are ignored by Git on purpose.
+
 ## Working together
 
 Each collaborator uses their own clone and feature branch. Push your branch and

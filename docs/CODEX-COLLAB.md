@@ -49,3 +49,24 @@ The user decided: **keep Codex's photos, Claude generates the rest.**
 - Higgsfield: the connector is currently disconnected, so nothing is generated or spent there.
 - When the batch ends, Claude reviews each photo, re-rolls bad ones (not p-coffee), checks them in the app
   at phone and desktop width, updates item 5 in CONTINUATION.md and commits locally (no push).
+
+## Item 5 photos: handed over to Codex (18 Nov, at the user's request)
+
+The user asked **Codex to finish the product photos**; Claude moves on to other work.
+
+State when handed over:
+- ComfyUI is running locally (`C:\AI\ComfyUI`, port 8000, started with `venv\Scripts\python.exe main.py --port 8000`).
+- 25 of 33 product photos exist in `public/img/` (24 are already committed and pushed in `7680ef9`; `p-olives.webp` is new).
+- Two generator runs started by Claude are still queued on ComfyUI and will keep writing into `public/img/`:
+  1. missing photos: p-dates, p-biscuits, p-soda, p-detergent, p-bleach, p-toilet-paper, p-candles, p-topup
+  2. re-rolls with new label-free prompts (`--force`): p-tomato-paste, p-pasta, p-couscous
+     (the first versions had garbled fake text on the packaging)
+  Don't start a third run for the same names; check `curl http://127.0.0.1:8000/queue` until it's empty.
+- Keep `p-coffee.webp` as is (user's decision), even though its label has fake text.
+
+What's left for Codex:
+1. When the queue is empty, review every new photo (fake text/labels, wrong product, style mismatch with the
+   existing dark-slate studio photos). Re-roll bad ones: `SEED_OFFSET=<n> python -X utf8 scripts/gen-photos.py p-name --force`.
+2. Check them in the app (customer shelf "At <shop>" + sale picker) at phone and desktop width.
+3. Mark item 5 done in `docs/CONTINUATION.md`, commit, and push `hackathon-final` + fast-forward `main`
+   (`git push origin hackathon-final hackathon-final:main`, no force) so the teammate can `git pull`.
