@@ -3,6 +3,7 @@ import { Caveat, Geist, Geist_Mono, Instrument_Serif, Noto_Kufi_Arabic, IBM_Plex
 import "./globals.css";
 import { LangProvider } from "@/lib/i18n";
 import { MotionProvider } from "@/components/live/motion-provider";
+import { RegisterSW } from "@/components/install-app";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="ar" dir="rtl" translate="no" suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} ${kufi.variable} ${plexAr.variable} h-full antialiased`}
     >
-      <body className="grain notranslate h-full min-h-dvh" translate="no"><LangProvider><MotionProvider>{children}</MotionProvider></LangProvider></body>
+      <body className="grain notranslate h-full min-h-dvh" translate="no"><LangProvider><MotionProvider>{children}<RegisterSW /></MotionProvider></LangProvider></body>
     </html>
   );
 }

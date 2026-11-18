@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { InstallApp } from "@/components/install-app";
 import { Wordmark } from "@/components/dafter/ui";
 import { useLive } from "@/lib/live/client";
 import { inputCls, PrimaryButton, useNow } from "./kit";
@@ -259,7 +260,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                 <li key={x} className="flex items-center gap-2">{[<MessageSquareText key="a" className="size-4 text-[#5cf0c8]" />, <Smartphone key="b" className="size-4 text-[#ffcc6b]" />, <ShieldCheck key="c" className="size-4 text-[#b0a6ff]" />][i]}{tr(x)}</li>
               ))}
             </ul>
-            <Clock />
+            <div className="flex flex-col items-end gap-3"><InstallApp compact /><Clock /></div>
           </div>
         </aside>
 
@@ -388,6 +389,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
               </motion.div>
             </AnimatePresence>
           </div>
+          {step === "roles" && <div className="mt-8 flex justify-center"><InstallApp /></div>}
         </main>
       </div>
     </div>

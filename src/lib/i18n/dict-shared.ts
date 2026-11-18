@@ -93,6 +93,54 @@ export const DICT_SHARED: Dict = {
     "ar": "عندي كود سري من قبل",
     "fr": "J'ai déjà un PIN"
   },
+  "Install the Dafter app": {
+    "ar": "ثبّت تطبيق دفتر",
+    "fr": "Installer l'app Dafter"
+  },
+  "Get the app on your phone": {
+    "ar": "دير التطبيق فالتيليفون ديالك",
+    "fr": "L'app sur ton téléphone"
+  },
+  "Tap Share in Safari's toolbar": {
+    "ar": "ورك على زر المشاركة لتحت ف Safari",
+    "fr": "Touche Partager dans la barre de Safari"
+  },
+  "Choose “Add to Home Screen”, then Add": {
+    "ar": "ختار «إضافة إلى الشاشة الرئيسية»، ومن بعد إضافة",
+    "fr": "Choisis « Sur l'écran d'accueil », puis Ajouter"
+  },
+  "On your home screen, like any app": {
+    "ar": "فالشاشة الرئيسية، بحال أي تطبيق",
+    "fr": "Sur ton écran d'accueil, comme une app"
+  },
+  "Dafter on your phone": {
+    "ar": "دفتر فالتيليفون ديالك",
+    "fr": "Dafter sur ton téléphone"
+  },
+  "No store needed. Install it from the website in two taps, and it opens full screen like any app.": {
+    "ar": "ما محتاجش لستور. ثبّتو من السيت فجوج دقات، ويتحل فالشاشة كاملة بحال أي تطبيق.",
+    "fr": "Pas besoin de store. Installe-la depuis le site en deux gestes, elle s'ouvre en plein écran comme une app."
+  },
+  "Dafter is installed on this device": {
+    "ar": "دفتر مثبّت فهاد الجهاز",
+    "fr": "Dafter est installée sur cet appareil"
+  },
+  "Open in the browser": {
+    "ar": "حلّو فالمتصفح",
+    "fr": "Ouvrir dans le navigateur"
+  },
+  "Open this page in Chrome": {
+    "ar": "حلّ هاد الصفحة ف Chrome",
+    "fr": "Ouvre cette page dans Chrome"
+  },
+  "Tap “Install the Dafter app”, then Install": {
+    "ar": "ورك على «ثبّت تطبيق دفتر»، ومن بعد تثبيت",
+    "fr": "Touche « Installer l'app Dafter », puis Installer"
+  },
+  "Scan with your phone's camera": {
+    "ar": "سكاني بالكاميرا ديال التيليفون",
+    "fr": "Scanne avec l'appareil photo"
+  },
   "Forgot your PIN?": {
     "ar": "نسيتي الكود السري؟",
     "fr": "PIN oublié ?"
