@@ -44,6 +44,12 @@ Check `sudo systemctl status dafter` and `sudo journalctl -u dafter -f`.
 
 ## 4. DNS and HTTPS
 
+**Free, no domain needed:** run `sudo APP_DIR=/opt/dafter bash scripts/oracle-https.sh`. It serves Dafter at
+`https://<public-ip-with-dashes>.sslip.io` with an automatic Let's Encrypt certificate (Caddy), opens ports 80/443
+in the Ubuntu image's iptables, sets `PUBLIC_BASE_URL` and restarts the app. Use `DOMAIN=your.domain` instead
+once you own a domain. The manual Nginx + Certbot route below also works.
+
+
 Point a domain you control at the VM public IP. The app needs a stable public
 HTTPS URL for secure cookies and provider webhooks. Issue a Let's Encrypt
 certificate using Certbot after DNS resolves, configure Nginx for TLS, then set
