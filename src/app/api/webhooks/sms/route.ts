@@ -1,6 +1,6 @@
 import { applyStatus, inboundKeyword } from "@/lib/notify/service";
 import { isStart, isStop } from "@/lib/notify/messages";
-import { notifyConfig, safeEqual, verifyTwilioSignature } from "@/lib/notify/providers";
+import { notifyConfig, safeEqual, verifyGatewaySignature, verifyTwilioSignature } from "@/lib/notify/providers";
 
 const TWIML = () => new Response("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>", { headers: { "Content-Type": "text/xml" } });
 
@@ -35,6 +35,26 @@ export async function POST(req: Request) {
       else if (isStart(params.Body)) inboundKeyword(params.From, "sms", "start");
     }
     return TWIML();
+  }
+
+  // ---------- Android SMS gateway (SMS Gateway for Android): signed JSON events ----------
+  if (req.headers.get("x-signature") || /"event"\s*:\s*"sms:/.test(raw)) {
+    const key = c.sms.gatewaySigningKey;
+    if (key) { if (!verifyGatewaySignature(raw, req.headers.get("x-signature"), req.headers.get("x-timestamp"), key)) return new Response("Bad signature", { status: 401 }); }
+    else if (!c.dryRun) return new Response("SMSGATE_SIGNING_KEY is not set", { status: 401 });
+    let ev: { event?: string; payload?: { messageId?: string; message?: string; sender?: string; reason?: string } };
+    try { ev = JSON.parse(raw); } catch { return new Response("Invalid JSON", { status: 400 }); }
+    const pl = ev.payload ?? {};
+    if (ev.event === "sms:received" && pl.sender) {
+      const text = pl.message ?? "";
+      if (isStop(text)) inboundKeyword(pl.sender, "sms", "stop");
+      else if (isStart(text)) inboundKeyword(pl.sender, "sms", "start");
+    } else if (pl.messageId && (ev.event === "sms:sent" || ev.event === "sms:delivered")) {
+      applyStatus(pl.messageId, ev.event === "sms:sent" ? "sent" : "delivered");
+    } else if (pl.messageId && (ev.event === "sms:failed" || ev.event === "sms:cancelled")) {
+      applyStatus(pl.messageId, "failed", pl.reason ?? ev.event);
+    }
+    return Response.json({ ok: true });
   }
 
   // ---------- Infobip ----------

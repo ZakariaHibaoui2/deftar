@@ -1,32 +1,15 @@
 import "server-only";
 import { escapeHtml, maskTarget, type Channel } from "./core";
-import { sendSms } from "@/lib/notify/providers";
+import { sendEmailMessage, sendSms } from "@/lib/notify/providers";
 
 /** Returned to clients only when a message was not actually delivered. */
 export type ClientPreview = { channel: "sms" | "email"; to: string; message: string; code: string };
 
-const FROM = () => process.env.DAFTER_EMAIL_FROM || "Dafter <onboarding@resend.dev>";
-
-/** Sends through Resend when RESEND_API_KEY is set. Returns true only if Resend accepted it. */
+/** Sends through the configured email provider (Gmail SMTP or Resend). True only if it was really sent (not a dry run). */
 export async function sendEmail(to: string, subject: string, html: string, text: string): Promise<boolean> {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return false;
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: FROM(), to: [to], subject, html, text }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) {
-      console.error(`[dafter-auth] Resend refused the email (${res.status}):`, (await res.text().catch(() => "")).slice(0, 300));
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.error("[dafter-auth] Resend request failed:", e instanceof Error ? e.message : e);
-    return false;
-  }
+  const r = await sendEmailMessage(to, subject, html, text);
+  if (!r.ok) console.error("[dafter-auth] email not sent:", r.error);
+  return r.ok && !r.dryRun;
 }
 
 /** Shared branded shell for every Dafter email (table layout, inline styles for mail clients). */

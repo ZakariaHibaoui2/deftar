@@ -365,7 +365,9 @@ export function optOut(customerId: string, channel: NotifyChannel, why: string) 
 
 /** A STOP / START reply from `from` (any format) on `channel`. Returns the customers it applied to. */
 export function inboundKeyword(fromRaw: string, channel: NotifyChannel, kind: "stop" | "start"): string[] {
-  const phone = toE164(fromRaw.startsWith("+") ? fromRaw : `+${fromRaw.replace(/^whatsapp:/, "").replace(/^\+/, "")}`);
+  // providers send "+2126…", "2126…" (WhatsApp), "whatsapp:+2126…" (Twilio) or "06…" (an Android phone)
+  const clean = fromRaw.replace(/^whatsapp:/, "").trim();
+  const phone = clean.startsWith("+") || clean.startsWith("0") ? toE164(clean) : toE164(`+${clean}`);
   if (!phone) return [];
   const ids = findByPhone(phone);
   for (const id of ids) {

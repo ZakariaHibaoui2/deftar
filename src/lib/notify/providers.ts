@@ -17,7 +17,7 @@ export function notifyConfig() {
       base: (e.WHATSAPP_API_BASE || "https://graph.facebook.com").replace(/\/$/, ""),
     },
     sms: {
-      provider: (e.SMS_PROVIDER || "twilio") as "twilio" | "infobip",
+      provider: (e.SMS_PROVIDER || "twilio") as "twilio" | "infobip" | "android",
       twilioSid: e.TWILIO_ACCOUNT_SID || "",
       twilioToken: e.TWILIO_AUTH_TOKEN || "",
       twilioFrom: e.TWILIO_FROM || "",
@@ -27,6 +27,11 @@ export function notifyConfig() {
       infobipKey: e.INFOBIP_API_KEY || "",
       infobipFrom: e.INFOBIP_FROM || "Dafter",
       webhookToken: e.SMS_WEBHOOK_TOKEN || "",
+      // Android phone as SMS gateway (SMS Gateway for Android, sms-gate.app): cloud relay or the phone's local server
+      gatewayUrl: (e.SMSGATE_URL || "https://api.sms-gate.app/3rdparty/v1").replace(/\/$/, ""),
+      gatewayUser: e.SMSGATE_USERNAME || "",
+      gatewayPass: e.SMSGATE_PASSWORD || "",
+      gatewaySigningKey: e.SMSGATE_SIGNING_KEY || "",
     },
   };
 }
@@ -96,7 +101,7 @@ export async function sendSms(toE164: string, text: string): Promise<SendResult>
   const c = notifyConfig();
   const provider = c.sms.provider;
   if (c.dryRun) return dry(provider);
-  return provider === "infobip" ? sendInfobip(toE164, text) : sendTwilio(toE164, text);
+  return provider === "infobip" ? sendInfobip(toE164, text) : provider === "android" ? sendAndroid(toE164, text) : sendTwilio(toE164, text);
 }
 
 async function sendTwilio(to: string, text: string): Promise<SendResult> {
@@ -122,6 +127,40 @@ async function sendTwilio(to: string, text: string): Promise<SendResult> {
     retryable: r.status >= 500 || r.status === 429 || code === 20429,
     optedOut: code === 21610, // the number replied STOP to this sender
   };
+}
+
+/**
+ * Android phone as the SMS gateway: the "SMS Gateway for Android" app sends the text from the phone's own SIM.
+ * POST {SMSGATE_URL}/message, Basic auth (username/password shown in the app), body { textMessage: { text }, phoneNumbers }.
+ * Cloud mode: https://api.sms-gate.app/3rdparty/v1 (phone online anywhere). Local mode: http://<phone-ip>:8080.
+ */
+async function sendAndroid(to: string, text: string): Promise<SendResult> {
+  const c = notifyConfig().sms;
+  if (!c.gatewayUser || !c.gatewayPass) return { ok: false, provider: "android", error: "SMS gateway is not configured (SMSGATE_USERNAME, SMSGATE_PASSWORD)", retryable: false };
+  const r = await post(`${c.gatewayUrl}/message`, {
+    method: "POST",
+    headers: { Authorization: "Basic " + Buffer.from(`${c.gatewayUser}:${c.gatewayPass}`).toString("base64"), "Content-Type": "application/json" },
+    body: JSON.stringify({ textMessage: { text }, phoneNumbers: [to], withDeliveryReport: true }),
+  });
+  if (r.status === 0) return { ok: false, provider: "android", error: `Network: ${r.error}`, retryable: true };
+  const id = typeof r.body.id === "string" ? r.body.id : undefined;
+  if (r.status < 300 && id) return { ok: true, provider: "android", providerId: id, dryRun: false };
+  return {
+    ok: false,
+    provider: "android",
+    error: `SMS gateway ${r.status}: ${String(r.body.message ?? r.body.error ?? "refused")}`.slice(0, 300),
+    // the phone may be offline or busy: the cloud relay answers 5xx/429, try again later
+    retryable: r.status >= 500 || r.status === 429,
+  };
+}
+
+/** SMS Gateway webhooks: X-Signature = hex HMAC-SHA256(signingKey, rawBody + X-Timestamp); timestamp within ±5 min. */
+export function verifyGatewaySignature(raw: string, signature: string | null, timestamp: string | null, key: string, now = Date.now()): boolean {
+  if (!signature || !timestamp || !/^\d+$/.test(timestamp)) return false;
+  if (Math.abs(now / 1000 - Number(timestamp)) > 300) return false;
+  const want = createHmac("sha256", key).update(raw + timestamp, "utf8").digest();
+  const got = Buffer.from(signature, "hex");
+  return got.length === want.length && timingSafeEqual(got, want);
 }
 
 async function sendInfobip(to: string, text: string): Promise<SendResult> {
@@ -161,12 +200,47 @@ export const safeEqual = (a: string, b: string) => {
 /* Email: Resend                                                       */
 /* ------------------------------------------------------------------ */
 /** Email is sent when RESEND_API_KEY is set, unless EMAIL_DRY_RUN=1 (then it is only logged). */
-export const emailDryRun = () => process.env.EMAIL_DRY_RUN === "1" || !process.env.RESEND_API_KEY;
-
 export type InlineImage = { filename: string; content: string /* base64 */; contentId: string };
 
+/** Gmail (or any) SMTP: SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS. Takes priority over Resend when set. */
+const smtpReady = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
+/** Email is sent through SMTP (e.g. Gmail) or Resend when configured, unless EMAIL_DRY_RUN=1 (then it is only logged). */
+export const emailDryRun = () => process.env.EMAIL_DRY_RUN === "1" || (!smtpReady() && !process.env.RESEND_API_KEY);
+export const emailProvider = () => (smtpReady() ? "smtp" : "resend");
+
+type Mailer = { sendMail(o: Record<string, unknown>): Promise<{ messageId?: string }> };
+const gm = globalThis as unknown as { __dafterSmtp?: Mailer };
+async function smtp(): Promise<Mailer> {
+  if (!gm.__dafterSmtp) {
+    const nodemailer = (await import("nodemailer")).default;
+    const port = Number(process.env.SMTP_PORT || 465);
+    gm.__dafterSmtp = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || "smtp.gmail.com", port, secure: port === 465, pool: true, maxConnections: 2,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    }) as unknown as Mailer;
+  }
+  return gm.__dafterSmtp;
+}
+
+async function sendSmtp(to: string, subject: string, html: string, text: string, inline: InlineImage[]): Promise<SendResult> {
+  try {
+    const from = process.env.DAFTER_EMAIL_FROM || `Dafter <${process.env.SMTP_USER}>`;
+    const info = await (await smtp()).sendMail({
+      from, to, subject, html, text, ...(process.env.DAFTER_EMAIL_REPLY_TO ? { replyTo: process.env.DAFTER_EMAIL_REPLY_TO } : {}),
+      attachments: inline.map((a) => ({ filename: a.filename, content: Buffer.from(a.content, "base64"), cid: a.contentId })),
+    });
+    return { ok: true, provider: "smtp", providerId: String(info.messageId ?? `smtp_${Date.now()}`), dryRun: false };
+  } catch (e) {
+    const err = e as { responseCode?: number; code?: string; message?: string };
+    // 4xx SMTP replies and network errors are temporary (Gmail rate limit 421/454); 5xx (bad login, refused address) are not
+    const temporary = !err.responseCode || (err.responseCode >= 400 && err.responseCode < 500) || ["ETIMEDOUT", "ECONNECTION", "ESOCKET"].includes(err.code ?? "");
+    return { ok: false, provider: "smtp", error: `SMTP ${err.responseCode ?? err.code ?? ""}: ${err.message ?? "refused"}`.slice(0, 300), retryable: temporary };
+  }
+}
+
 export async function sendEmailMessage(to: string, subject: string, html: string, text: string, inline: InlineImage[] = []): Promise<SendResult> {
-  if (emailDryRun()) return dry("resend");
+  if (emailDryRun()) return dry(emailProvider());
+  if (smtpReady()) return sendSmtp(to, subject, html, text, inline);
   const from = process.env.DAFTER_EMAIL_FROM || "Dafter <onboarding@resend.dev>";
   const r = await post("https://api.resend.com/emails", {
     method: "POST",
