@@ -5,7 +5,7 @@ import { read as readAuth, mutate as mutateAuth } from "@/lib/auth/store";
 import { database } from "@/lib/live/database";
 import { EVENTS, MESSAGES, OTP, renderOtpSms, renderSms, renderWhatsApp, templateParams, WA_LANG, type NotifyChannel, type NotifyEvent, type NotifyLang } from "./messages";
 import { isMobile, maskE164, toE164 } from "./phone";
-import { emailDryRun, notifyConfig, sendEmailMessage, sendSms, sendWhatsAppTemplate, type InlineImage, type SendResult } from "./providers";
+import { emailDryRun, emailProvider, notifyConfig, sendEmailMessage, sendSms, sendWhatsAppTemplate, type InlineImage, type SendResult } from "./providers";
 import { renderEmail, type EmailData, type EmailKind, type EmailLang } from "./email-templates";
 
 /* ------------------------------------------------------------------ */
@@ -434,24 +434,35 @@ export async function notifyEmailAllCustomers(customerIds: string[], kind: Email
   return n;
 }
 
-/** The notebook logo travels inside each email (public/email/mark.png), so it shows even without a public site. */
-let logoCache: InlineImage | null | undefined;
-async function logoInline(): Promise<InlineImage | null> {
-  if (logoCache !== undefined) return logoCache;
+/** Pictures travel inside each email as inline attachments (cid:), so they show in Gmail without a public site:
+ * the logo, the animated character of this email (GIF) and the three small characters of the footer. */
+const assetCache = new Map<string, InlineImage | null>();
+async function inlineAsset(file: string, contentId: string): Promise<InlineImage | null> {
+  if (assetCache.has(file)) return assetCache.get(file)!;
+  let out: InlineImage | null = null;
   try {
     const { readFile } = await import("node:fs/promises");
-    const buf = await readFile(`${process.cwd()}/public/email/mark.png`);
-    logoCache = { filename: "dafter.png", content: buf.toString("base64"), contentId: "dafter-mark" };
-  } catch { logoCache = null; }
-  return logoCache;
+    out = { filename: file, content: (await readFile(`${process.cwd()}/public/email/${file}`)).toString("base64"), contentId };
+  } catch { /* falls back to the public URL */ }
+  assetCache.set(file, out);
+  return out;
 }
 
 async function deliverEmail(job: Job) {
   const v = JSON.parse(job.vars) as { kind: EmailKind; data: EmailData; base: string };
-  const logo = await logoInline();
-  const m = renderEmail(v.kind, job.lang as EmailLang, v.data, v.base, logo ? "cid:dafter-mark" : undefined);
-  const r = await sendEmailMessage(job.to_phone, m.subject, m.html, m.text, logo ? [logo] : []);
+  const lang = job.lang as EmailLang;
+  const character = renderEmail(v.kind, lang, v.data, v.base).character;
+  const logo = await inlineAsset("mark.png", "dafter-mark");
+  const mascot = await inlineAsset(`${character}.gif`, `dafter-${character}`);
+  const minis = await Promise.all((["dafti", "flous", "aman"] as const).map(async (c) => [c, await inlineAsset(`${c}-mini.png`, `dafter-mini-${c}`)] as const));
+  const m = renderEmail(v.kind, lang, v.data, v.base, {
+    logo: logo ? "cid:dafter-mark" : undefined,
+    mascot: mascot ? `cid:${mascot.contentId}` : undefined,
+    mini: Object.fromEntries(minis.filter(([, a]) => a).map(([c, a]) => [c, `cid:${a!.contentId}`])),
+  });
+  const inline = [logo, mascot, ...minis.map(([, a]) => a)].filter((x): x is InlineImage => !!x);
+  const r = await sendEmailMessage(job.to_phone, m.subject, m.html, m.text, inline);
   settle(job, r);
 }
 
-export const emailMode = () => (emailDryRun() ? "dry-run" : "resend");
+export const emailMode = () => (emailDryRun() ? "dry-run" : emailProvider());
