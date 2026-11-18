@@ -9,10 +9,12 @@ APP_DIR="${APP_DIR:-/opt/dafter}"
 APP_PORT="${APP_PORT:-3000}"
 IP="$(curl -fsS https://api.ipify.org)"
 DOMAIN="${DOMAIN:-${IP//./-}.sslip.io}"
+# optional extra names served by the same certificate setup, e.g. EXTRA_DOMAINS="dafter.example.cloudapp.azure.com"
+SITES="$DOMAIN${EXTRA_DOMAINS:+, $EXTRA_DOMAINS}"
 
-# Oracle's Ubuntu images reject everything except SSH in iptables: open 80/443 and keep it after reboots
-sudo iptables -C INPUT -p tcp --dport 80 -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-sudo iptables -C INPUT -p tcp --dport 443 -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+# Oracle's Ubuntu images reject everything except SSH in iptables: open 80/443 and keep it after reboots (harmless elsewhere)
+sudo iptables -C INPUT -p tcp --dport 80 -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+sudo iptables -C INPUT -p tcp --dport 443 -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -m state --state NEW -p tcp --dport 443 -j ACCEPT
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y iptables-persistent >/dev/null
 sudo netfilter-persistent save >/dev/null
 
@@ -24,7 +26,7 @@ curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo 
 sudo apt-get update >/dev/null && sudo apt-get install -y caddy >/dev/null
 
 sudo tee /etc/caddy/Caddyfile >/dev/null <<CADDY
-$DOMAIN {
+$SITES {
 	encode zstd gzip
 	request_body {
 		max_size 9MB
