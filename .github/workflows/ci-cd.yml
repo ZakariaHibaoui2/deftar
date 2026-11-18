@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       rollback:
-        description: "Roll back production to the previous release instead of deploying"
+        description: "Roll back production to the previous release (unticked = test, build and deploy main)"
         type: boolean
         default: false
 
@@ -41,7 +41,7 @@ jobs:
           files=$(git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" -- '*.ts' '*.tsx' '*.mjs' | tr '\n' ' ')
           [ -n "$files" ] && npx eslint $files || echo "No changed source files"
       - name: Package the release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: |
           mkdir -p release
           cp -r .next/standalone/. release/
@@ -51,13 +51,13 @@ jobs:
           echo "${{ github.sha }}" > release/REVISION
           tar -czf dafter-release.tgz -C release .
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         with: { name: dafter-release, path: dafter-release.tgz, retention-days: 14 }
 
   deploy:
     name: Deploy to Azure
     needs: ci
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: { name: production, url: "https://deftar-aui.duckdns.org" }
     concurrency: { group: production-deploy, cancel-in-progress: false }   # a second push waits for the first
