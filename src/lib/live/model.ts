@@ -156,6 +156,7 @@ export type Action =
   | { type: "sync" } // settles queued offline payments
   | { type: "addCustomer"; id: string; name: string; phone: string; limit: number; pin: string }
   | { type: "setLimit"; customerId: string; limit: number }
+  | { type: "setCustomerPin"; customerId: string; pin: string } // server only (PIN reset)
   | { type: "simulateFraud"; id: string; customerId: string; amount: number; verdict?: { score: number; factors: { label: string; weight: number }[]; model?: FraudAlert["model"] } }
   | { type: "resolveFraud"; alertId: string; status: "confirmed" | "cleared" }
   | { type: "acceptOffer" }
@@ -428,6 +429,11 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
       return ok({ ...s, entries: s.entries.map((x) => (x.status === "queued" ? { ...x, status: "settled" } : x)) });
     }
 
+    case "setCustomerPin": {
+      if (!/^\d{4}$/.test(a.pin)) return fail(s, "PIN must be 4 digits");
+      if (!s.customers.some((x) => x.id === a.customerId)) return ok(s);
+      return ok({ ...s, customers: s.customers.map((x) => (x.id === a.customerId ? { ...x, pin: a.pin } : x)) });
+    }
     case "addCustomer": {
       const name = a.name.trim();
       if (name.length < 2) return fail(s, "Enter the customer's name");

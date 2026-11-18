@@ -93,6 +93,26 @@ export const DICT_SHARED: Dict = {
     "ar": "عندي كود سري من قبل",
     "fr": "J'ai déjà un PIN"
   },
+  "Forgot your PIN?": {
+    "ar": "نسيتي الكود السري؟",
+    "fr": "PIN oublié ?"
+  },
+  "Choose a new PIN": {
+    "ar": "ختار كود سري جديد",
+    "fr": "Choisis un nouveau PIN"
+  },
+  "4 digits. You'll use it to sign in and to sign your lines.": {
+    "ar": "4 أرقام. غادي تستعملو باش تدخل وباش توقّع السطور ديالك.",
+    "fr": "4 chiffres. Il sert à te connecter et à signer tes lignes."
+  },
+  "This reset link expired. Ask for a new code.": {
+    "ar": "انتهى الوقت. طلب كود جديد.",
+    "fr": "Ce lien a expiré. Demande un nouveau code."
+  },
+  "Could not change your PIN": {
+    "ar": "ما قدرناش نبدلو الكود السري",
+    "fr": "Impossible de changer ton PIN"
+  },
   "For the jury: demo accounts": {
     "ar": "للجنة: حسابات التجربة",
     "fr": "Pour le jury : comptes de démonstration"

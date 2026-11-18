@@ -129,6 +129,11 @@ export async function ensureCustomer(u: { customerId?: string; name: string; pho
   await dispatch({ type: "addCustomer", id: u.customerId, name: u.name, phone: masked, limit: 500, pin: pin && /^\d{4}$/.test(pin) ? pin : String(Math.floor(1000 + Math.random() * 9000)) });
 }
 
+/** Server-side PIN reset for a customer's karné (used by /api/auth/pin/reset only). */
+export function setCustomerPinServer(customerId: string, pin: string) {
+  return dispatch({ type: "setCustomerPin", customerId, pin });
+}
+
 /** Server-side customer creation (used by /api/auth/signup; bypasses the HTTP authorization layer). */
 export function addCustomerServer(c: { id: string; name: string; phone: string; limit: number; pin: string }) {
   return dispatch({ type: "addCustomer", ...c });

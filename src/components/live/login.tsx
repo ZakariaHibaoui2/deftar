@@ -16,7 +16,7 @@ import { ClickFxLayer, Companion, DotMatrix, fx, Mascot, Symbiote, type MascotMo
 import { LoopVideo, MEDIA } from "./media";
 
 type Role = "customer" | "shop" | "admin";
-type Step = "roles" | "enter" | "code" | "profile" | "pin" | "open-shop" | "admin";
+type Step = "roles" | "enter" | "code" | "profile" | "pin" | "newpin" | "open-shop" | "admin";
 const ease = [0.16, 1, 0.3, 1] as const;
 
 /** kept for older imports; sessions now live in a secure server cookie */
@@ -105,6 +105,8 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   const [pin, setPin] = useState("");
   const [name, setName] = useState("");
   const [signupToken, setSignupToken] = useState("");
+  const [resetting, setResetting] = useState(false);
+  const [resetToken, setResetToken] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [sentTo, setSentTo] = useState("");
   const [sentAt, setSentAt] = useState(0);
@@ -159,11 +161,21 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   };
   const verify = async (c: string) => {
     setBusy(true); setErr("");
-    const r = await api<{ isNew: boolean; signupToken?: string; needPin?: boolean }>("/api/auth/verify", { channel, target, code: c });
+    const r = await api<{ isNew: boolean; signupToken?: string; needPin?: boolean; resetToken?: string }>("/api/auth/verify", { channel, target, code: c });
     if (!r.ok) { setCode(""); return fail(r.error ?? "Wrong code"); }
     if (r.isNew) { setSignupToken(r.signupToken ?? ""); setStep("profile"); setBusy(false); return; }
     // existing account + code not really delivered: also prove it's you with your PIN
     if (r.needPin) { setPin(""); setStep("pin"); setBusy(false); return; }
+    if (resetting && r.resetToken) { setResetToken(r.resetToken); setPin(""); setStep("newpin"); setBusy(false); return; }
+    signedIn();
+  };
+  // forgot PIN: the same 6-digit code proves the email/phone is yours, then you pick a new PIN
+  const forgotPin = () => { setResetting(true); setPin(""); setErr(""); sendCode(); };
+  const resetPin = async (p: string) => {
+    setBusy(true); setErr("");
+    const r = await api("/api/auth/pin/reset", { resetToken, pin: p, lang });
+    if (!r.ok) { setPin(""); return fail(r.error ?? "Could not change your PIN"); }
+    setResetting(false); setResetToken("");
     signedIn();
   };
   const signup = async () => {
@@ -183,11 +195,12 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   useEffect(() => {
     if (pin.length !== 4 || busy) return;
     if (step === "pin") pinLogin(pin);
+    if (step === "newpin") resetPin(pin);
   }, [pin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const back = () => {
     setErr(""); setPin(""); setCode("");
-    if (step === "code" || step === "pin") setStep("enter");
+    if (step === "code" || step === "pin" || step === "newpin") { setResetting(false); setStep("enter"); }
     else if (step === "profile") setStep("enter");
     else { setStep("roles"); setRole(null); }
   };
@@ -340,7 +353,11 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                   </>
                 )}
 
-                {step === "pin" && <PinStep title={tr("Enter your PIN")} sub={target} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy} />}
+                {step === "pin" && <>
+                  <PinStep title={tr("Enter your PIN")} sub={target} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy} />
+                  <button type="button" disabled={busy} onClick={forgotPin} className="press mx-auto mt-3 block rounded-xl px-3 py-2 text-[14px] font-semibold text-majorelle underline-offset-4 hover:underline disabled:opacity-40">{tr("Forgot your PIN?")}</button>
+                </>}
+                {step === "newpin" && <PinStep title={tr("Choose a new PIN")} sub={tr("4 digits. You'll use it to sign in and to sign your lines.")} pin={pin} setPin={(v) => { setPin(v); setErr(""); }} err={err} busy={busy} />}
 
                 {step === "open-shop" && (
                   <>

@@ -27,7 +27,9 @@ export async function POST(req: Request) {
     await ensureCustomer(user);
     mail({ uid: user.id }, "security", { what: "signin", detail: `${channel === "email" ? "email" : "SMS"} code`, at: Date.now() }, `signin:${user.id}:${Date.now()}`);
     const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
-    return json({ ok: true, isNew: false, user: toPublic(user) }, 200, cookie);
+    // proof of owning the email/phone also allows choosing a new PIN for the next 10 minutes
+    const resetToken = signToken({ purpose: "pin_reset", uid: user.id, exp: Date.now() + 10 * 60_000 }, await secret());
+    return json({ ok: true, isNew: false, user: toPublic(user), resetToken }, 200, cookie);
   }
   // a new account needs a code that really reached the phone/email (not one shown on screen),
   // except on a development/test server that explicitly allows it

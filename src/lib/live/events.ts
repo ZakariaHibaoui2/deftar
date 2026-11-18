@@ -47,6 +47,8 @@ export function summarize(a: Action, s: LiveState, ok: boolean, error?: string):
       return { summary: `${name(a.customerId)} topped up the wallet with ${dh(a.amount)}`, customerId: a.customerId, amount: a.amount };
     case "addCustomer":
       return { summary: `New customer ${a.name} added (limit ${dh(a.limit)})` };
+    case "setCustomerPin":
+      return { summary: `${name(a.customerId)} reset their PIN`, customerId: a.customerId };
     case "setLimit":
       return { summary: `Limit for ${name(a.customerId)} set to ${dh(a.limit)}`, customerId: a.customerId };
     case "simulateFraud":
