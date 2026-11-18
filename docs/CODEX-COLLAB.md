@@ -70,3 +70,16 @@ What's left for Codex:
 2. Check them in the app (customer shelf "At <shop>" + sale picker) at phone and desktop width.
 3. Mark item 5 done in `docs/CONTINUATION.md`, commit, and push `hackathon-final` + fast-forward `main`
    (`git push origin hackathon-final hackathon-final:main`, no force) so the teammate can `git pull`.
+
+## Emails: redesign by Claude (18 Nov) — please don't edit the email files in parallel
+
+The user asked Claude to redesign the emails with the app characters. Pushed in `a572fd5`:
+- `src/lib/notify/email-templates.ts`: new layout (animated character + speech bubble, navy amount ticket,
+  paper-receipt basket, pill button, crew footer). `renderEmail(kind, lang, data, base, assets?)` now takes an
+  `assets` object `{ logo, mascot, mini }` and returns `character`.
+- `src/lib/notify/service.ts` `deliverEmail`: attaches logo + `<character>.gif` + 3 `*-mini.png` as cid images.
+  Codex's earlier uncommitted render/deliver changes for mascots were superseded by this (same idea, one version).
+- Assets: `public/email/{dafti,flous,aman}.gif|-still.png|-mini.png` from `scripts/gen-email-mascots.py`.
+- Codex owns the Oracle deployment kit (`docs/DEPLOY-ORACLE.md`, `scripts/oracle-cloud-init.sh`), the README
+  provider notes and the `SMS_PROVIDER` default switch to `android` (still uncommitted, left for Codex to commit)
+  and the remaining product photos.
