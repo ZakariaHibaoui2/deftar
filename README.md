@@ -58,7 +58,9 @@ servers explicitly enable it. `EMAIL_DRY_RUN` controls queued account emails;
 login email codes use the configured SMTP or Resend provider. Provider acceptance
 and simulated delivery checks do not prove arrival on a real phone or in an inbox.
 
-For the selected free always-on deployment, see [Oracle Cloud setup](docs/DEPLOY-ORACLE.md).
+**Live:** https://deftar-aui.duckdns.org (Azure for Students VM, always on). Every push to `main` is tested and
+deployed automatically by GitHub Actions; data and production settings live outside the releases.
+See [Azure deploy and CI/CD](docs/DEPLOY-AZURE.md). (Older option: [Oracle Cloud setup](docs/DEPLOY-ORACLE.md).)
 
 ## Run it on your computer (teammates)
 
