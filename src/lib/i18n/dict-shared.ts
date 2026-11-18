@@ -293,6 +293,30 @@ export const DICT_SHARED: Dict = {
     "ar": "ولا سكاني QR ديال الخلاص ديال الحانوت باش تخلص شرية.",
     "fr": "Ou scanne le QR de paiement de la boutique pour payer un achat."
   },
+  "{v} added you as a customer": {
+    "ar": "{v} زادك كزبون",
+    "fr": "{v} t'a ajouté comme client"
+  },
+  "You have a karné at {v}": {
+    "ar": "دابا عندك كارني عند {v}",
+    "fr": "Tu as un carnet chez {v}"
+  },
+  "Your shops appear here as soon as a shop adds you.": {
+    "ar": "الحوانت ديالك كيبانو هنا غير يزيدك شي حانوت.",
+    "fr": "Tes boutiques apparaissent ici dès qu'une boutique t'ajoute."
+  },
+  "This screen updates by itself when a shop adds you.": {
+    "ar": "هاد الصفحة كتبدل بوحدها ملي يزيدك شي حانوت.",
+    "fr": "Cet écran se met à jour tout seul quand une boutique t'ajoute."
+  },
+  "{v} added you as a customer. Your first purchase or credit will appear here, and you confirm it before it counts.": {
+    "ar": "{v} زادك كزبون. أول شرية ولا كريدي غادي تبان هنا، وكتأكدها قبل ما تتحسب.",
+    "fr": "{v} t'a ajouté comme client. Ton premier achat ou crédit apparaîtra ici, et tu le confirmes avant qu'il compte."
+  },
+  "A new shop appears here as soon as it adds you.": {
+    "ar": "الحانوت الجديد كيبان هنا غير يزيدك.",
+    "fr": "Une nouvelle boutique apparaît ici dès qu'elle t'ajoute."
+  },
   "Forgot your PIN?": {
     "ar": "نسيتي الكود السري؟",
     "fr": "PIN oublié ?"

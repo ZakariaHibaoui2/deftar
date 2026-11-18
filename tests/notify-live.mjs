@@ -108,6 +108,8 @@ async function signUp(role, phone, name) {
   const su = await c.post("/api/auth/signup", { signupToken: v.signupToken, name, pin: "1234", role, lang: "fr" });
   assert.equal(su.ok, true, JSON.stringify(su));
   c.id = (await c.get("/api/auth/me")).customerId;
+  // customers reach a shop when the shop adds them by phone (shop is signed up first)
+  if (role === "customer") assert.equal((await shop.post("/api/stores/customers", { contact: phone })).ok, true);
   return c;
 }
 const shop = await signUp("shop", "0661000099", "Hassan Owner");
@@ -199,7 +201,8 @@ try {
   const wa4 = await waitFor("WhatsApp failure", (it) => it.find((m) => m.key === "credit_added:e-n4" && m.status === "failed"));
   ok(/131026/.test(wa4.error), "WhatsApp failed: " + wa4.error);
   const sms4 = await waitFor("SMS fallback delivered", (it) => it.find((m) => m.key === "credit_added:e-n4:sms" && m.status === "delivered"));
-  const tw = sent.sms.find((m) => m.To === "+212612345699" && !/code is \d{6}/.test(m.Body));
+  // (the "shop added you" text sent earlier is not the fallback being checked here)
+  const tw = sent.sms.find((m) => m.To === "+212612345699" && !/code is \d{6}/.test(m.Body) && !/ajouté comme client|added you as a customer/.test(m.Body));
   ok(sms4.fallbackOf === wa4.id && sms4.channel === "sms", "SMS job linked to the failed WhatsApp job");
   ok(tw && [...tw.Body].length <= 160 && /STOP/.test(tw.Body) && tw.StatusCallback === `${APP}/api/webhooks/sms`, `Twilio got ${[...tw.Body].length} chars: "${tw.Body}"`);
   ok(sms4.history.some((h) => h.status === "delivered"), "Twilio's signed status callback marked it delivered");

@@ -2,11 +2,13 @@ import { detectChannel, normalizeTarget } from "@/lib/auth/core";
 import { body, fail, json, sameOrigin } from "@/lib/auth/http";
 import { getSession } from "@/lib/auth/session";
 import { findByTarget, read } from "@/lib/auth/store";
-import { dispatch, joinStore, storeOfOwner } from "@/lib/live/server-store";
+import { dispatch, joinStore, storeName, storeOfOwner } from "@/lib/live/server-store";
+import { mail } from "@/lib/notify/hooks";
+import { sendSms } from "@/lib/notify/providers";
 
 /**
  * POST {contact, limit} → the shop owner adds a registered Dafter customer to their shop, found by the phone
- * or email of their account. The shop shows up in the customer's list after the first purchase or credit.
+ * or email of their account. The shop appears in the customer's app right away, and they're told by email or SMS.
  */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return fail("Cross-site request refused", 403);
@@ -28,5 +30,18 @@ export async function POST(req: Request) {
   const r = await joinStore(storeId, { customerId: user.customerId, name: user.name, phone: user.phone }, "");
   if (!r.ok) return fail(r.error ?? "Couldn't add", 422);
   if (Number.isFinite(limit) && limit > 0) await dispatch(storeId, { type: "setLimit", customerId: user.customerId, limit });
+  // tell the customer right away: email if they have one, otherwise a text message to their verified phone
+  if (!r.already) {
+    const shop = await storeName(storeId);
+    const lang = user.lang === "fr" || user.lang === "en" ? user.lang : "ar";
+    if (user.email && user.emailVerified) mail({ uid: user.id }, "shop_joined", { shop, name: user.name, balance: 0 }, `shop_joined:${storeId}:${user.id}`, lang);
+    else if (user.phone && user.phoneVerified) {
+      const url = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
+      const text = lang === "fr" ? `Dafter : ${shop} t'a ajouté comme client. Ouvre l'app pour voir ton carnet. ${url}`
+        : lang === "en" ? `Dafter: ${shop} added you as a customer. Open the app to see your karné. ${url}`
+        : `Dafter: ${shop} زادك كزبون. حل التطبيق باش تشوف الكارني ديالك. ${url}`;
+      void sendSms(user.phone, text.trim()).catch(() => {});
+    }
+  }
   return json({ ok: true, customerId: user.customerId, name: user.name });
 }

@@ -99,23 +99,27 @@ async function registeredOwners(): Promise<Set<string>> {
 
 /**
  * Shops in this customer's list, with the balance in each (what the customer's "My shops" shows).
- * A shop is listed only once the customer has bought from it or owes it something (at least one ledger line
- * between them), and only if a registered Dafter account owns it. Customers can't add shops themselves.
+ * A shop is listed once that shop added the customer (or the customer paid the shop's QR), and only if a
+ * registered Dafter account owns it. Customers can't add shops themselves. `fresh` = no purchase or credit yet.
  */
 export async function storesOfCustomer(customerId: string | undefined) {
   if (!customerId) return [];
   const h = hub();
   await h.loaded;
   const owners = await registeredOwners();
-  const out: { id: string; name: string; city: string; balance: number; limit: number; wallet: number; pending: number }[] = [];
+  const out: { id: string; name: string; city: string; balance: number; limit: number; wallet: number; pending: number; fresh: boolean }[] = [];
   for (const s of h.stores.values()) {
     const c = s.state.customers.find((x) => x.id === customerId);
     if (!c) continue;
     if (!s.state.merchant.ownerUid || !owners.has(s.state.merchant.ownerUid)) continue;
-    if (!s.state.entries.some((e) => e.customerId === customerId)) continue;
-    out.push({ id: s.id, name: s.state.merchant.name || "Dafter", city: s.state.merchant.city, balance: balanceOf(s.state, customerId), limit: c.limit, wallet: c.wallet, pending: pendingOf(s.state, customerId).length });
+    out.push({ id: s.id, name: s.state.merchant.name || "Dafter", city: s.state.merchant.city, balance: balanceOf(s.state, customerId), limit: c.limit, wallet: c.wallet, pending: pendingOf(s.state, customerId).length, fresh: !s.state.entries.some((e) => e.customerId === customerId) });
   }
   return out;
+}
+
+/** A shop's display name (for notifications). */
+export async function storeName(id: string) {
+  return (await getStore(id))?.state.merchant.name ?? "";
 }
 
 /** Fallback shop for screens that didn't say which one: the first open shop, else the first shop. */
@@ -212,10 +216,10 @@ export async function openStore(ownerUid: string, a: Extract<Action, { type: "op
  * Gives a customer a karné in a shop (same customer id in every shop). Used when a customer joins a shop,
  * and at sign-up / sign-in when there is only one open shop (the app's original single-shop behaviour).
  */
-export async function joinStore(storeId: string, u: { customerId: string; name: string; phone?: string }, pin: string) {
+export async function joinStore(storeId: string, u: { customerId: string; name: string; phone?: string }, pin: string): Promise<{ ok: boolean; error?: string; already?: boolean }> {
   const s = await getStore(storeId);
   if (!s) return { ok: false, error: "This shop doesn't exist" };
-  if (s.state.customers.some((c) => c.id === u.customerId)) return { ok: true };
+  if (s.state.customers.some((c) => c.id === u.customerId)) return { ok: true, already: true };
   const masked = u.phone ? `${u.phone.slice(0, 5)} ${u.phone[5]}•• •• ${u.phone.slice(-2)}` : "—";
   return dispatch(storeId, { type: "addCustomer", id: u.customerId, name: u.name, phone: masked, limit: 500, pin: /^\d{4}$/.test(pin) ? pin : String(Math.floor(1000 + Math.random() * 9000)) });
 }

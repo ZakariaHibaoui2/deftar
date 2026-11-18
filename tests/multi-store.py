@@ -50,7 +50,8 @@ with Server(port=3222) as srv:
     check("a shop can't add someone who isn't on Dafter", r["_status"] == 404, r)
     r = a.post("/api/stores/customers", {"contact": "0661000102", "limit": 800})
     check("shop A adds the registered customer by phone", r.get("ok") and r.get("customerId") == cid, r)
-    check("the shop isn't in the customer's list before any purchase or credit", cust.get("/api/auth/me").get("stores") == [])
+    st0 = cust.get("/api/auth/me").get("stores")
+    check("once the shop adds them, it's in the customer's list as a new shop (0 DH)", len(st0) == 1 and st0[0]["fresh"] and st0[0]["balance"] == 0, st0)
 
     b = signup(B, "0661000103", "Owner B", "3333", "shop")
     r = b.act({"type": "openShop", "name": "Hanout B", "city": "Rabat", "owner": "Owner B", "ownerUid": ""})

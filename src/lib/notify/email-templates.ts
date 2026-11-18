@@ -9,7 +9,7 @@
 export type EmailLang = "ar" | "fr" | "en";
 export type EmailKind =
   | "welcome" | "shop_opened" | "credit_added" | "purchase" | "payment_received" | "refund"
-  | "line_signed" | "line_rejected" | "topup" | "item_published" | "security" | "fraud_blocked" | "payment_request" | "login_code";
+  | "line_signed" | "line_rejected" | "topup" | "item_published" | "security" | "fraud_blocked" | "payment_request" | "login_code" | "shop_joined";
 export type SecurityWhat = "signin" | "card_added" | "card_removed" | "email_added" | "phone_added" | "pass_shared" | "pass_revoked" | "pin_changed";
 
 export type EmailData = {
@@ -98,6 +98,11 @@ const COPY: Record<EmailKind, Record<EmailLang, Copy>> = {
     en: { chip: "Wallet", subject: "Wallet topped up: {amount}", title: "Your wallet is topped up", intro: "You added {amount} to your Dafter wallet.", cta: "Open my wallet", path: "/c" },
     fr: { chip: "Portefeuille", subject: "Portefeuille rechargé : {amount}", title: "Portefeuille rechargé", intro: "Vous avez ajouté {amount} à votre portefeuille Dafter.", cta: "Ouvrir mon portefeuille", path: "/c" },
     ar: { chip: "البزطام", subject: "عمّرتي البزطام: {amount}", title: "البزطام ديالك تعمّر", intro: "زدتي {amount} فالبزطام ديال دفتر.", cta: "حلّ البزطام ديالي", path: "/c" },
+  },
+  shop_joined: {
+    en: { chip: "New shop", subject: "{shop} added you as a customer", title: "You have a karné at {shop}", intro: "{shop} added you as a customer on Dafter. When they record a purchase or a credit, you'll see it in the app and confirm it before it counts.", cta: "Open my karné", path: "/c" },
+    fr: { chip: "Nouvelle boutique", subject: "{shop} vous a ajouté comme client", title: "Vous avez un carnet chez {shop}", intro: "{shop} vous a ajouté comme client sur Dafter. Quand la boutique enregistre un achat ou un crédit, vous le voyez dans l'app et le confirmez avant qu'il compte.", cta: "Ouvrir mon carnet", path: "/c" },
+    ar: { chip: "حانوت جديد", subject: "{shop} زادك كزبون", title: "عندك كارني عند {shop}", intro: "{shop} زادك كزبون فدفتر. ملي يسجل شي شرية ولا كريدي، غادي تشوفها فالتطبيق وتأكدها قبل ما تتحسب.", cta: "حلّ الكارني ديالي", path: "/c" },
   },
   item_published: {
     en: { chip: "New at your shop", subject: "New at {shop}: {item}", title: "New at {shop}", intro: "{shop} just published a new item.", cta: "See it in the app", path: "/c" },
@@ -206,7 +211,7 @@ const SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif";
 /* ------------------------------------------------------------------ */
 export type Character = "dafti" | "flous" | "aman";
 const CHARACTER: Record<EmailKind, Character> = {
-  welcome: "dafti", shop_opened: "dafti", credit_added: "dafti", line_signed: "dafti", line_rejected: "dafti", item_published: "dafti",
+  welcome: "dafti", shop_opened: "dafti", shop_joined: "dafti", credit_added: "dafti", line_signed: "dafti", line_rejected: "dafti", item_published: "dafti",
   purchase: "flous", payment_received: "flous", refund: "flous", topup: "flous", payment_request: "flous",
   security: "aman", fraud_blocked: "aman", login_code: "aman",
 };
@@ -219,6 +224,7 @@ const SAYS: Record<EmailKind, L3> = {
   credit_added: t3("A new line for you. Check the items before you sign.", "Une nouvelle ligne pour toi. Vérifie les articles avant de signer.", "سطر جديد ليك. شوف السلعة قبل ما توقّع."),
   line_signed: t3("Signed! You and the shop now hold the same copy.", "Signé ! Toi et le magasin avez la même copie.", "توقّع! دابا عندك نفس النسخة اللي عند الحانوت."),
   line_rejected: t3("Refused: it doesn't count on your karné.", "Refusé : ça ne compte pas sur ton carnet.", "ترفض: ما كيتحسبش فالكارني ديالك."),
+  shop_joined: t3("A new karné, just for you. Every line waits for your signature.", "Un nouveau carnet, rien que pour toi. Chaque ligne attend ta signature.", "كارني جديد ليك. كل سطر كيتسنى التوقيع ديالك."),
   item_published: t3("Something new on the shelf. Have a look!", "Du nouveau en rayon. Jette un œil !", "حاجة جديدة فالرف. شوف!"),
   purchase: t3("Your receipt, counted on both sides.", "Ton reçu, compté des deux côtés.", "الوصل ديالك، محسوب عند جوج الجهات."),
   payment_received: t3("Payment received, your karné is up to date.", "Paiement reçu, ton carnet est à jour.", "توصّلنا بالخلاص، الكارني ديالك محيّن."),

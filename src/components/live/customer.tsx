@@ -23,7 +23,7 @@ import { ShopPhoto } from "./shop-photo";
 import { NotifySettings } from "./notify-settings";
 import { ShopShelf } from "./items";
 import { PaymentRequests } from "./payment-requests";
-import { MyShopsSheet, NoShopYet, ShopSwitcher, useMyShops } from "./my-shops";
+import { FreshShopNote, GetStarted, MyShopsSheet, ShopSwitcher, useMyShops } from "./my-shops";
 
 type TabId = "tab" | "pay" | "pass";
 const dhs = (n: number) => money(n);
@@ -52,7 +52,13 @@ function Customer() {
   const { me: meFull, refresh: refreshMe } = useMe();
   const s = live.state;
   // one karné per shop: the shops I belong to, with my balance in each
-  const shops = useMyShops(s);
+  const shops = useMyShops(s, (shop) => {
+    // a shop just added me: say so, celebrate, and open that shop's karné
+    toast(tr("{v} added you as a customer", { v: shop.name }), "ok");
+    fx.burst("success");
+    fx.react("happy", tr("You have a karné at {v}", { v: shop.name }));
+    live.setStore(shop.id);
+  });
   const [shopsOpen, setShopsOpen] = useState(false);
   const inMine = !!live.storeId && shops.mine.some((m) => m.id === live.storeId);
   useEffect(() => {
@@ -112,8 +118,26 @@ function Customer() {
     if (typeof window !== "undefined") window.location.replace(`/login?role=customer&next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     return <Booting />;
   }
-  // no purchase or credit with any shop yet: how to get started
-  if (!shops.mine.length) return <NoShopYet contact={meFull?.user?.phone || meFull?.user?.email} onLogout={() => logout("customer")} />;
+  // no shop has added me yet: the real dashboard, with how to get started (it updates by itself)
+  if (!shops.mine.length) {
+    const name = meFull?.user?.name ?? "";
+    return (
+      <AppShell
+        tabs={[{ id: "tab" as const, label: tr("Account"), icon: Wallet }]} tab="tab" onTab={() => {}} title={tr("Customer app · {v0}", { v0: name })} onLogout={() => logout("customer")}
+        status={<ConnectionPill connected={live.connected} offline={live.offline} queued={live.queued} />}
+      >
+        <ScreenHead kicker={tr("Salam,")} title={<span className="text-gradient">{name.split(" ")[0]}</span>}>
+          <button onClick={() => setProfile(true)} aria-label={tr("Profile, cards and log out")} className="press relative rounded-full ring-2 ring-majorelle-bright/60 ring-offset-2 ring-offset-[#070820]">
+            <Avatar short={initials(name || "?")} hue={250} size={48} />
+            <span className="absolute -bottom-0.5 -end-0.5 grid size-5 place-items-center rounded-full bg-majorelle text-white ring-2 ring-[#070820]"><Settings className="size-3" /></span>
+          </button>
+        </ScreenHead>
+        <PaymentRequests />
+        <GetStarted contact={meFull?.user?.phone || meFull?.user?.email} />
+        <ProfileSheet open={profile} onClose={() => setProfile(false)} me={meFull} refresh={refreshMe} />
+      </AppShell>
+    );
+  }
   if (!s || !inMine) return <Booting />;
   const customer = s.customers.find((c) => c.id === me);
   if (!customer) return <Booting />;
@@ -132,6 +156,7 @@ function Customer() {
       status={<ConnectionPill connected={live.connected} offline={live.offline} queued={live.queued} onToggle={() => live.setForcedOffline(!live.forcedOffline)} />}
     >
       <ShopSwitcher mine={shops.mine} currentId={live.storeId} onOpen={() => setShopsOpen(true)} />
+      {(() => { const cur = shops.mine.find((m) => m.id === live.storeId); return cur?.fresh ? <FreshShopNote shop={cur} /> : null; })()}
       {alert && fraudSeen !== alert.id && (
         <motion.button initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} onClick={() => setFraudSeen(alert.id)} className="press mb-4 flex w-full items-start gap-3 rounded-[24px] border border-stamp/40 bg-stamp-soft p-4 text-start shadow-[0_20px_40px_-24px_rgb(255_90_78/0.6)]">
           <span className="-my-2 shrink-0" aria-hidden><Companion id="aman" size={64} mood="wow" /></span>
