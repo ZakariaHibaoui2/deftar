@@ -17,7 +17,7 @@ export function notifyConfig() {
       base: (e.WHATSAPP_API_BASE || "https://graph.facebook.com").replace(/\/$/, ""),
     },
     sms: {
-      provider: (e.SMS_PROVIDER || "android") as "twilio" | "infobip" | "android",
+      provider: (e.SMS_PROVIDER || "android") as "twilio" | "infobip" | "android" | "textbee" | "httpsms",
       twilioSid: e.TWILIO_ACCOUNT_SID || "",
       twilioToken: e.TWILIO_AUTH_TOKEN || "",
       twilioFrom: e.TWILIO_FROM || "",
@@ -32,6 +32,12 @@ export function notifyConfig() {
       gatewayUser: e.SMSGATE_USERNAME || "",
       gatewayPass: e.SMSGATE_PASSWORD || "",
       gatewaySigningKey: e.SMSGATE_SIGNING_KEY || "",
+      // textbee.dev (free: 50 SMS/day, 300/month) and httpSMS (free: ~200/month): also send from your own Android phone
+      textbeeBase: (e.TEXTBEE_API_BASE || "https://api.textbee.dev").replace(/\/$/, ""),
+      textbeeKey: e.TEXTBEE_API_KEY || "",
+      httpsmsBase: (e.HTTPSMS_API_BASE || "https://api.httpsms.com").replace(/\/$/, ""),
+      httpsmsKey: e.HTTPSMS_API_KEY || "",
+      httpsmsFrom: e.HTTPSMS_FROM || "",
     },
   };
 }
@@ -101,6 +107,8 @@ export async function sendSms(toE164: string, text: string): Promise<SendResult>
   const c = notifyConfig();
   const provider = c.sms.provider;
   if (c.dryRun) return dry(provider);
+  if (provider === "textbee") return sendTextbee(toE164, text);
+  if (provider === "httpsms") return sendHttpSms(toE164, text);
   return provider === "infobip" ? sendInfobip(toE164, text) : provider === "android" ? sendAndroid(toE164, text) : sendTwilio(toE164, text);
 }
 
@@ -152,6 +160,42 @@ async function sendAndroid(to: string, text: string): Promise<SendResult> {
     // the phone may be offline or busy: the cloud relay answers 5xx/429, try again later
     retryable: r.status >= 500 || r.status === 429,
   };
+}
+
+/**
+ * textbee.dev: the textbee Android app sends from the phone's SIM. POST {base}/api/v1/gateway/send-sms,
+ * header x-api-key (dashboard), body { recipients: [e164], message }. 200 = queued for the phone ({ data: { smsBatchId } }).
+ */
+async function sendTextbee(to: string, text: string): Promise<SendResult> {
+  const c = notifyConfig().sms;
+  if (!c.textbeeKey) return { ok: false, provider: "textbee", error: "textbee is not configured (TEXTBEE_API_KEY)", retryable: false };
+  const r = await post(`${c.textbeeBase}/api/v1/gateway/send-sms`, {
+    method: "POST",
+    headers: { "x-api-key": c.textbeeKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ recipients: [to], message: text }),
+  });
+  if (r.status === 0) return { ok: false, provider: "textbee", error: `Network: ${r.error}`, retryable: true };
+  const data = (r.body.data ?? {}) as Record<string, unknown>;
+  if (r.status < 300 && data.success !== false) return { ok: true, provider: "textbee", providerId: String(data.smsBatchId ?? data.id ?? `tb_${Date.now()}`), dryRun: false };
+  return { ok: false, provider: "textbee", error: `textbee ${r.status}: ${String(r.body.message ?? r.body.error ?? data.message ?? "refused")}`.slice(0, 300), retryable: r.status >= 500 || r.status === 429 };
+}
+
+/**
+ * httpSMS (httpsms.com): the httpSMS Android app sends from the phone's SIM. POST {base}/v1/messages/send,
+ * header x-api-key, body { from: <the phone's own number>, to, content }.
+ */
+async function sendHttpSms(to: string, text: string): Promise<SendResult> {
+  const c = notifyConfig().sms;
+  if (!c.httpsmsKey || !c.httpsmsFrom) return { ok: false, provider: "httpsms", error: "httpSMS is not configured (HTTPSMS_API_KEY, HTTPSMS_FROM)", retryable: false };
+  const r = await post(`${c.httpsmsBase}/v1/messages/send`, {
+    method: "POST",
+    headers: { "x-api-key": c.httpsmsKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: c.httpsmsFrom, to, content: text, encrypted: false }),
+  });
+  if (r.status === 0) return { ok: false, provider: "httpsms", error: `Network: ${r.error}`, retryable: true };
+  const data = (r.body.data ?? {}) as Record<string, unknown>;
+  if (r.status < 300 && r.body.status !== "error") return { ok: true, provider: "httpsms", providerId: String(data.id ?? `hs_${Date.now()}`), dryRun: false };
+  return { ok: false, provider: "httpsms", error: `httpSMS ${r.status}: ${String(r.body.message ?? "refused")}`.slice(0, 300), retryable: r.status >= 500 || r.status === 429 };
 }
 
 /** SMS Gateway webhooks: X-Signature = hex HMAC-SHA256(signingKey, rawBody + X-Timestamp); timestamp within ±5 min. */
