@@ -3,6 +3,7 @@ import { emailShell, sendEmail } from "@/lib/auth/delivery";
 import { currentUser } from "@/lib/auth/flows";
 import { body, fail, json, rateLimit } from "@/lib/auth/http";
 import { snapshot } from "@/lib/live/server-store";
+import { scopedStore } from "@/lib/live/store-context";
 
 const dh = (n: number) => `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DH`;
 
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   const limited = rateLimit(req, `receipt-mail:${user.id}`, 10, 3600_000);
   if (limited) return limited;
 
-  const { state } = await snapshot();
+  const { state } = await snapshot(await scopedStore(req, session));
   const e = state.entries.find((x) => x.id === b.data.entryId);
   const customerId = session?.customerId ?? user.customerId;
   if (!e || e.customerId !== customerId) return fail("Receipt not found", 404);

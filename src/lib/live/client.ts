@@ -11,12 +11,20 @@ type ClientState = {
   netOnline: boolean;
   forcedOffline: boolean;
   queue: Action[];
+  /** the shop this screen shows (chosen by the server when the screen didn't pick one) */
+  storeId: string | null;
 };
 
 const QKEY = "dafter-queue";
 const OKEY = "dafter-offline";
+/** the customer app remembers which of their shops is open */
+const SKEY = "dafter-store";
 
-let cs: ClientState = { state: null, events: [], connected: false, netOnline: true, forcedOffline: false, queue: [] };
+let cs: ClientState = { state: null, events: [], connected: false, netOnline: true, forcedOffline: false, queue: [], storeId: null };
+/** the shop asked for in requests: only customer screens choose one; shop screens always get the owner's own shop */
+let wanted: string | null = null;
+const q = () => (wanted ? `?store=${encodeURIComponent(wanted)}` : "");
+type Snap = Snapshot & { storeId?: string | null };
 const listeners = new Set<() => void>();
 let started = false;
 let es: EventSource | null = null;
@@ -42,14 +50,17 @@ function withQueue(server: LiveState): LiveState {
 
 function connect() {
   if (es || typeof EventSource === "undefined" || cs.forcedOffline) return;
-  es = new EventSource("/api/live/stream");
-  es.addEventListener("state", (e) => {
+  const src = new EventSource(`/api/live/stream${q()}`);
+  es = src;
+  src.addEventListener("state", (e) => {
+    if (es !== src) return; // an old stream after a shop switch
     retry = 0;
     lastMsg = Date.now();
-    const snap = JSON.parse((e as MessageEvent).data) as Snapshot;
-    set({ state: withQueue(snap.state), events: snap.events, connected: true });
+    const snap = JSON.parse((e as MessageEvent).data) as Snap;
+    set({ state: withQueue(snap.state), events: snap.events, connected: true, storeId: snap.storeId ?? null });
   });
-  es.onerror = () => {
+  src.onerror = () => {
+    if (es !== src) return;
     es?.close();
     es = null;
     set({ connected: false });
@@ -66,7 +77,7 @@ function disconnect() {
 
 async function post(a: Action): Promise<{ ok: boolean; error?: string }> {
   try {
-    const r = await fetch("/api/live/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: a }) });
+    const r = await fetch(`/api/live/action${q()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: a }) });
     const j = (await r.json()) as { ok: boolean; error?: string; state?: LiveState };
     if (j.ok && j.state) set({ state: withQueue(j.state) });
     return { ok: j.ok, error: j.error };
@@ -99,19 +110,41 @@ function start() {
     queue = JSON.parse(localStorage.getItem(QKEY) || "[]");
     forced = localStorage.getItem(OKEY) === "1";
   } catch { /* ignore */ }
+  // customer screens open the shop chosen last time; shop screens never send one (the server uses the owner's shop)
+  const path = window.location.pathname;
+  if (path === "/c" || path.startsWith("/c/") || path.startsWith("/pay")) {
+    try { wanted = localStorage.getItem(SKEY); } catch { /* ignore */ }
+  }
   cs = { ...cs, queue, forcedOffline: forced, netOnline: navigator.onLine };
-  fetch("/api/live/state", { cache: "no-store" })
-    .then((r) => r.json())
-    .then((snap: Snapshot) => set({ state: withQueue(snap.state), events: snap.events }))
-    .catch(() => {});
+  refetch();
   connect();
   pollTimer = setInterval(() => {
     if (cs.forcedOffline || Date.now() - lastMsg < 5000) return;
-    fetch("/api/live/state", { cache: "no-store" }).then((r) => r.json()).then((snap: Snapshot) => set({ state: withQueue(snap.state), events: snap.events, connected: true })).catch(() => {});
+    refetch(true);
   }, 2000);
   window.addEventListener("online", () => { set({ netOnline: true }); connect(); flush(); });
   window.addEventListener("offline", () => set({ netOnline: false }));
   if (!forced) flush();
+}
+
+function refetch(markConnected = false) {
+  const asked = wanted;
+  fetch(`/api/live/state${q()}`, { cache: "no-store" })
+    .then((r) => r.json())
+    .then((snap: Snap) => { if (asked === wanted) set({ state: withQueue(snap.state), events: snap.events, storeId: snap.storeId ?? null, ...(markConnected ? { connected: true } : {}) }); })
+    .catch(() => {});
+}
+
+/** Customer app: switch to another of my shops (each shop has its own karné and balance). */
+export function setStore(id: string) {
+  if (id === wanted && cs.storeId === id) return;
+  wanted = id;
+  try { localStorage.setItem(SKEY, id); } catch { /* ignore */ }
+  es?.close();
+  es = null;
+  set({ state: null, events: [], storeId: id, connected: false });
+  refetch();
+  connect();
 }
 
 export function setForcedOffline(v: boolean) {
@@ -147,7 +180,7 @@ export function newId(prefix: string): string {
 
 const subscribe = (l: () => void) => { start(); listeners.add(l); return () => { listeners.delete(l); }; };
 const getSnap = () => cs;
-const server: ClientState = { state: null, events: [], connected: false, netOnline: true, forcedOffline: false, queue: [] };
+const server: ClientState = { state: null, events: [], connected: false, netOnline: true, forcedOffline: false, queue: [], storeId: null };
 const getServerSnap = () => server;
 
 export function useLive() {
@@ -160,6 +193,8 @@ export function useLive() {
     forcedOffline: c.forcedOffline,
     setForcedOffline,
     queued: c.queue.length,
+    storeId: c.storeId,
+    setStore,
     send,
   };
 }

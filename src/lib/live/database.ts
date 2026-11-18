@@ -19,38 +19,60 @@ export function database() {
       CREATE INDEX IF NOT EXISTS tx_created ON transactions(created_at DESC);
       CREATE INDEX IF NOT EXISTS event_created ON transaction_events(at DESC);
       CREATE TABLE IF NOT EXISTS audit_chain (seq INTEGER PRIMARY KEY AUTOINCREMENT, entry_id TEXT NOT NULL, at INTEGER NOT NULL, payload_hash TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS chain_entry ON audit_chain(entry_id, seq DESC);`);
+      CREATE INDEX IF NOT EXISTS chain_entry ON audit_chain(entry_id, seq DESC);
+      CREATE TABLE IF NOT EXISTS store_snapshots (store_id TEXT PRIMARY KEY, payload TEXT NOT NULL);`);
+    // several shops: transaction records and events remember which shop they belong to (older rows = the first shop)
+    for (const t of ["transactions", "transaction_events"]) {
+      const cols = db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[];
+      if (!cols.some((c) => c.name === "store_id")) db.exec(`ALTER TABLE ${t} ADD COLUMN store_id TEXT`);
+    }
     globalDB.__dafterDB = db;
   }
   return globalDB.__dafterDB;
 }
 
-export function loadLedger(): { state: LiveState; events: LiveEvent[] } | null {
-  const row = database().prepare("SELECT payload FROM ledger_snapshot WHERE id=1").get() as { payload: string } | undefined;
-  return row ? JSON.parse(row.payload) : null;
+export type SavedStore = { id: string; state: LiveState; events: LiveEvent[] };
+
+/**
+ * Every shop's ledger. The single-shop snapshot of older versions becomes the first shop (its id stays "store-1"),
+ * so existing accounts, balances and receipts carry over unchanged.
+ */
+export function loadStores(): SavedStore[] {
+  const db = database();
+  const rows = db.prepare("SELECT store_id, payload FROM store_snapshots").all() as { store_id: string; payload: string }[];
+  if (rows.length) return rows.map((r) => ({ id: r.store_id, ...(JSON.parse(r.payload) as { state: LiveState; events: LiveEvent[] }) }));
+  const legacy = db.prepare("SELECT payload FROM ledger_snapshot WHERE id=1").get() as { payload: string } | undefined;
+  if (!legacy) return [];
+  const data = JSON.parse(legacy.payload) as { state: LiveState; events: LiveEvent[] };
+  const id = data.state?.merchant?.id || "store-1";
+  db.prepare("INSERT OR REPLACE INTO store_snapshots VALUES (?, ?)").run(id, legacy.payload);
+  return [{ id, ...data }];
 }
 
-/** Snapshot, transaction records and the audit event commit together before clients are notified. */
-export function commitLedger(state: LiveState, events: LiveEvent[], event?: LiveEvent) {
+/** One shop's snapshot, its transaction records and the audit event commit together before clients are notified. */
+export function commitStore(storeId: string, state: LiveState, events: LiveEvent[], event?: LiveEvent) {
   const db = database();
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.prepare("INSERT OR REPLACE INTO ledger_snapshot VALUES (1, ?)").run(JSON.stringify({ state, events }));
-    const insert = db.prepare("INSERT OR REPLACE INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?)");
-    for (const e of state.entries) insert.run(e.id, e.customerId, e.kind, e.status, e.amount, e.createdAt, JSON.stringify({ ...e, customerName: state.customers.find((c) => c.id === e.customerId)?.name }));
+    db.prepare("INSERT OR REPLACE INTO store_snapshots VALUES (?, ?)").run(storeId, JSON.stringify({ state, events }));
+    const insert = db.prepare("INSERT OR REPLACE INTO transactions(id, customer_id, kind, status, amount, created_at, payload, store_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    for (const e of state.entries) insert.run(e.id, e.customerId, e.kind, e.status, e.amount, e.createdAt, JSON.stringify({ ...e, customerName: state.customers.find((c) => c.id === e.customerId)?.name }), storeId);
     appendChain(db, state.entries);
-    if (event) db.prepare("INSERT INTO transaction_events(at,action,ok,summary,customer_id,amount) VALUES(?,?,?,?,?,?)")
-      .run(event.at, event.type, event.ok ? 1 : 0, event.summary, event.customerId ?? null, event.amount ?? null);
+    if (event) db.prepare("INSERT INTO transaction_events(at,action,ok,summary,customer_id,amount,store_id) VALUES(?,?,?,?,?,?,?)")
+      .run(event.at, event.type, event.ok ? 1 : 0, event.summary, event.customerId ?? null, event.amount ?? null, storeId);
     db.exec("COMMIT");
   } catch (error) { db.exec("ROLLBACK"); throw error; }
 }
 
-export function readDatabase() {
+/** Transaction records of one shop (rows saved before shops existed belong to the first shop, "store-1"). */
+export function readDatabase(storeId?: string) {
   const db = database();
+  const where = storeId ? (storeId === "store-1" ? "WHERE (store_id = ? OR store_id IS NULL)" : "WHERE store_id = ?") : "";
+  const args = storeId ? [storeId] : [];
   return {
-    transactions: db.prepare("SELECT id, customer_id, kind, status, amount, created_at, payload FROM transactions ORDER BY created_at DESC LIMIT 500").all().map((r) => ({ ...r, entry: JSON.parse(r.payload as string), payload: undefined })),
-    events: db.prepare("SELECT * FROM transaction_events ORDER BY id DESC LIMIT 200").all(),
-    count: (db.prepare("SELECT COUNT(*) AS n FROM transactions").get() as { n: number }).n,
+    transactions: db.prepare(`SELECT id, customer_id, kind, status, amount, created_at, payload FROM transactions ${where} ORDER BY created_at DESC LIMIT 500`).all(...args).map((r) => ({ ...r, entry: JSON.parse(r.payload as string), payload: undefined })),
+    events: db.prepare(`SELECT * FROM transaction_events ${where} ORDER BY id DESC LIMIT 200`).all(...args),
+    count: (db.prepare(`SELECT COUNT(*) AS n FROM transactions ${where}`).get(...args) as { n: number }).n,
   };
 }
 

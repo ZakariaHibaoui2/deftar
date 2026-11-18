@@ -1,38 +1,63 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { applyAction, seedState, type Action, type LiveState } from "./model";
+import { randomBytes } from "node:crypto";
+import { applyAction, balanceOf, pendingOf, seedState, MERCHANT_ID, type Action, type LiveState } from "./model";
 import { summarize, type LiveEvent, type Snapshot } from "./events";
 import { scoreTransfer } from "./fraud-model";
-import { commitLedger, loadLedger } from "./database";
+import { commitStore, loadStores } from "./database";
 import { onLedgerAction } from "@/lib/notify/hooks";
 
+/**
+ * Several shops, one ledger each. A shop's ledger is exactly the single-shop state the app always had
+ * (merchant, items, customers, entries…), so the reducer and the shop screens are unchanged.
+ * A customer keeps the same customer id in every shop they join: one karné per shop, one balance per shop.
+ */
 type Listener = (snap: Snapshot) => void;
-type Store = { state: LiveState; events: LiveEvent[]; seq: number; listeners: Set<Listener>; saveTimer?: NodeJS.Timeout; loaded: Promise<void> };
+type Store = { id: string; state: LiveState; events: LiveEvent[]; seq: number; listeners: Set<Listener> };
+type Hub = { stores: Map<string, Store>; loaded: Promise<void> };
 
 const FILE = path.join(process.env.DAFTER_DATA_DIR || path.join(process.cwd(), ".data"), "live.json");
 const TYPES = new Set<Action["type"]>(["createCheckout", "payCheckout", "addCredit", "topUp", "sign", "reject", "pay", "sync", "addCustomer", "setLimit", "simulateFraud", "resolveFraud", "acceptOffer", "grantConsent", "revokeConsent", "openShop", "saveItem", "deleteItem"]);
 
-const g = globalThis as unknown as { __dafterLive?: Store };
+const g = globalThis as unknown as { __dafterHub?: Hub };
 
-function store(): Store {
-  if (!g.__dafterLive) {
-    const s: Store = { state: seedState(Date.now()), events: [], seq: 0, listeners: new Set(), loaded: Promise.resolve() };
-    s.loaded = (async () => {
-        const saved = loadLedger();
-        let data: { state?: LiveState; events?: LiveEvent[] } = saved ?? {};
-        if (!saved) {
-          try { data = JSON.parse(await fs.readFile(FILE, "utf8")); }
-          catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-        }
-        // data saved before wallets existed is not loaded (the store starts empty)
-        if (data.state?.customers && data.state.entries && data.state.customers.every((c) => typeof c.wallet === "number")) s.state = data.state;
-        if (Array.isArray(data.events)) { s.events = data.events.slice(-200); s.seq = s.events.at(-1)?.seq ?? 0; }
-        if (!saved) commitLedger(s.state, s.events);
-      })();
-    g.__dafterLive = s;
+const fresh = (id: string, state?: LiveState, events: LiveEvent[] = []): Store => {
+  const st = state ?? seedState(Date.now());
+  return { id, state: { ...st, merchant: { ...st.merchant, id } }, events: events.slice(-200), seq: events.at(-1)?.seq ?? 0, listeners: new Set() };
+};
+
+function hub(): Hub {
+  if (!g.__dafterHub) {
+    const h: Hub = { stores: new Map(), loaded: Promise.resolve() };
+    h.loaded = (async () => {
+      let saved = loadStores();
+      if (!saved.length) {
+        // very old installs kept the ledger in live.json
+        try {
+          const data = JSON.parse(await fs.readFile(FILE, "utf8")) as { state?: LiveState; events?: LiveEvent[] };
+          if (data.state?.customers && data.state.entries && data.state.customers.every((c) => typeof c.wallet === "number")) {
+            saved = [{ id: data.state.merchant?.id || MERCHANT_ID, state: data.state, events: data.events ?? [] }];
+            commitStore(saved[0].id, saved[0].state, saved[0].events);
+          }
+        } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+      }
+      for (const s of saved) h.stores.set(s.id, fresh(s.id, s.state, s.events));
+    })();
+    g.__dafterHub = h;
   }
-  return g.__dafterLive;
+  return g.__dafterHub;
+}
+
+async function getStore(id: string): Promise<Store | undefined> {
+  const h = hub();
+  await h.loaded;
+  return h.stores.get(id);
+}
+
+/** The shop a request is about, or undefined if it doesn't exist. */
+export async function storeExists(id: string | null | undefined): Promise<boolean> {
+  return !!id && !!(await getStore(id));
 }
 
 /** Copy of the state safe to send to clients: customer PINs are blanked (kept only in memory and on disk). */
@@ -40,25 +65,67 @@ export function redact(state: LiveState): LiveState {
   return { ...state, checkouts: undefined, customers: state.customers.map((c) => ({ ...c, pin: "" })) };
 }
 
-/** Public snapshot (what /api/live/state and /api/live/stream send): PINs redacted. */
-export async function snapshot(): Promise<Snapshot> {
-  const s = store();
-  await s.loaded;
-  return { state: redact(s.state), events: s.events.slice(-60) };
+const EMPTY: Snapshot = { state: seedState(0), events: [] };
+
+/** Public snapshot of one shop (what /api/live/state and /api/live/stream send): PINs redacted. */
+export async function snapshot(storeId?: string | null): Promise<Snapshot> {
+  const s = storeId ? await getStore(storeId) : await defaultStore();
+  return s ? { state: redact(s.state), events: s.events.slice(-60) } : EMPTY;
 }
 
-/** The store owner's account id (undefined until a verified user opens the shop). */
-export async function storeOwnerUid() {
-  const s = store();
-  await s.loaded;
-  return s.state.merchant.ownerUid;
+/** All open shops (for the "join a shop" list). */
+export async function listStores() {
+  const h = hub();
+  await h.loaded;
+  return [...h.stores.values()]
+    .filter((s) => s.state.merchant.ownerUid && s.state.merchant.name)
+    .map((s) => ({ id: s.id, name: s.state.merchant.name, city: s.state.merchant.city, owner: s.state.merchant.first || s.state.merchant.owner, customers: s.state.customers.length }));
+}
+
+/** The shop this account owns, if any. */
+export async function storeOfOwner(uid: string | undefined): Promise<string | undefined> {
+  if (!uid) return undefined;
+  const h = hub();
+  await h.loaded;
+  for (const s of h.stores.values()) if (s.state.merchant.ownerUid === uid) return s.id;
+  return undefined;
+}
+
+/** Shops where this customer has a karné, with the balance in each (what the customer's "My shops" shows). */
+export async function storesOfCustomer(customerId: string | undefined) {
+  if (!customerId) return [];
+  const h = hub();
+  await h.loaded;
+  const out: { id: string; name: string; city: string; balance: number; limit: number; wallet: number; pending: number }[] = [];
+  for (const s of h.stores.values()) {
+    const c = s.state.customers.find((x) => x.id === customerId);
+    if (!c) continue;
+    out.push({ id: s.id, name: s.state.merchant.name || "Dafter", city: s.state.merchant.city, balance: balanceOf(s.state, customerId), limit: c.limit, wallet: c.wallet, pending: pendingOf(s.state, customerId).length });
+  }
+  return out;
+}
+
+/** The only open shop when there is exactly one (then a new customer joins it automatically, as before). */
+async function soleOpenStore(): Promise<string | undefined> {
+  const open = await listStores();
+  return open.length === 1 ? open[0].id : undefined;
+}
+
+/** Fallback shop for screens that didn't say which one: the first open shop, else the first shop. */
+async function defaultStore(): Promise<Store | undefined> {
+  const h = hub();
+  await h.loaded;
+  const all = [...h.stores.values()];
+  return all.find((s) => s.state.merchant.ownerUid) ?? all[0];
+}
+
+export async function defaultStoreId(): Promise<string | undefined> {
+  return (await defaultStore())?.id;
 }
 
 /** Server-only: a live customer including the real PIN, for server-side PIN checks. */
-export async function customerWithPin(id: string) {
-  const s = store();
-  await s.loaded;
-  return s.state.customers.find((c) => c.id === id);
+export async function customerWithPin(storeId: string, id: string) {
+  return (await getStore(storeId))?.state.customers.find((c) => c.id === id);
 }
 
 /** Shape check before anything reaches the reducer. */
@@ -83,9 +150,9 @@ export function validate(a: unknown): a is Action {
   return true;
 }
 
-export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string; state: LiveState }> {
-  const s = store();
-  await s.loaded;
+export async function dispatch(storeId: string, a: Action): Promise<{ ok: boolean; error?: string; state: LiveState }> {
+  const s = await getStore(storeId);
+  if (!s) return { ok: false, error: "This shop doesn't exist", state: EMPTY.state };
   // fraud attempts are scored here, on the server, by the trained model (never trusted from a client)
   if (a.type === "simulateFraud") {
     const target = a.customerId;
@@ -97,7 +164,7 @@ export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string
   const ok = !res.error;
   const ev: LiveEvent = { seq: s.seq + 1, at: Date.now(), type: a.type, ok, error: res.error, ...summarize(a, res.state, ok, res.error) };
   const events = [...s.events, ev].slice(-200);
-  commitLedger(res.state, events, ev);
+  commitStore(s.id, res.state, events, ev);
   s.state = res.state;
   s.events = events;
   s.seq = ev.seq;
@@ -108,7 +175,7 @@ export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string
   }
   // a deleted item's photo goes with it
   if (ok && a.type === "deleteItem") void import("@/lib/items/storage").then((m) => m.deleteItemImage(a.id)).catch(() => {});
-  // WhatsApp / SMS notifications go through the queue; a failure there never affects the ledger
+  // WhatsApp / SMS / email notifications go through the queue; a failure there never affects the ledger
   if (ok) {
     try { onLedgerAction(a, s.state); } catch (e) { console.error("[notify] could not queue a notification", e); }
   }
@@ -117,52 +184,80 @@ export async function dispatch(a: Action): Promise<{ ok: boolean; error?: string
 }
 
 /**
- * A signed-in account whose karné is missing from the ledger (e.g. after the data cleanup) gets an empty one back.
- * `pin` is the account's real PIN when we have it (PIN sign-in); otherwise a random one (they sign lines by fingerprint or SMS).
+ * A verified account opens its own shop: a new, empty ledger owned by that account.
+ * The very first shop reuses the existing empty ledger ("store-1"), so a fresh install behaves as before.
+ */
+export async function openStore(ownerUid: string, a: Extract<Action, { type: "openShop" }>) {
+  const h = hub();
+  await h.loaded;
+  if (await storeOfOwner(ownerUid)) return { ok: false, error: "You already have a shop", state: EMPTY.state, storeId: undefined };
+  const unclaimed = [...h.stores.values()].find((s) => !s.state.merchant.ownerUid && s.state.customers.length === 0 && s.state.entries.length === 0);
+  let id = unclaimed?.id;
+  if (!id) {
+    id = h.stores.size === 0 ? MERCHANT_ID : `s-${randomBytes(4).toString("hex")}`;
+    h.stores.set(id, fresh(id));
+  }
+  const res = await dispatch(id, { ...a, ownerUid });
+  return { ...res, storeId: id };
+}
+
+/**
+ * Gives a customer a karné in a shop (same customer id in every shop). Used when a customer joins a shop,
+ * and at sign-up / sign-in when there is only one open shop (the app's original single-shop behaviour).
+ */
+export async function joinStore(storeId: string, u: { customerId: string; name: string; phone?: string }, pin: string) {
+  const s = await getStore(storeId);
+  if (!s) return { ok: false, error: "This shop doesn't exist" };
+  if (s.state.customers.some((c) => c.id === u.customerId)) return { ok: true };
+  const masked = u.phone ? `${u.phone.slice(0, 5)} ${u.phone[5]}•• •• ${u.phone.slice(-2)}` : "—";
+  return dispatch(storeId, { type: "addCustomer", id: u.customerId, name: u.name, phone: masked, limit: 500, pin: /^\d{4}$/.test(pin) ? pin : String(Math.floor(1000 + Math.random() * 9000)) });
+}
+
+/**
+ * A signed-in customer with no karné anywhere (new account, or after a data cleanup) gets one in the only open shop.
+ * With several shops they choose which shops to join in the app.
  */
 export async function ensureCustomer(u: { customerId?: string; name: string; phone?: string }, pin?: string) {
   if (!u.customerId) return;
-  const s = store();
-  await s.loaded;
-  if (s.state.customers.some((c) => c.id === u.customerId)) return;
-  const masked = u.phone ? `${u.phone.slice(0, 5)} ${u.phone[5]}•• •• ${u.phone.slice(-2)}` : "—";
-  await dispatch({ type: "addCustomer", id: u.customerId, name: u.name, phone: masked, limit: 500, pin: pin && /^\d{4}$/.test(pin) ? pin : String(Math.floor(1000 + Math.random() * 9000)) });
+  if ((await storesOfCustomer(u.customerId)).length) return;
+  const only = await soleOpenStore();
+  if (only) await joinStore(only, { customerId: u.customerId, name: u.name, phone: u.phone }, pin ?? "");
 }
 
-/** Server-side PIN reset for a customer's karné (used by /api/auth/pin/reset only). */
-export function setCustomerPinServer(customerId: string, pin: string) {
-  return dispatch({ type: "setCustomerPin", customerId, pin });
+/** Server-side PIN reset: the new PIN signs lines in every shop the customer belongs to. */
+export async function setCustomerPinServer(customerId: string, pin: string) {
+  for (const s of await storesOfCustomer(customerId)) await dispatch(s.id, { type: "setCustomerPin", customerId, pin });
 }
 
-/** Server-side customer creation (used by /api/auth/signup; bypasses the HTTP authorization layer). */
-export function addCustomerServer(c: { id: string; name: string; phone: string; limit: number; pin: string }) {
-  return dispatch({ type: "addCustomer", ...c });
-}
-
-/** Open, unexpired payment requests addressed to one customer (sent only to that customer, never broadcast). */
+/** Open, unexpired payment requests addressed to one customer, from every shop (never broadcast). */
 export async function openCheckoutsFor(customerId: string) {
-  const s = store();
-  await s.loaded;
+  const h = hub();
+  await h.loaded;
   const now = Date.now();
-  return (s.state.checkouts ?? []).filter((c) => c.customerId === customerId && c.status === "open" && c.expiresAt > now)
-    .map((c) => ({ id: c.id, amount: c.amount, lines: c.lines, createdAt: c.createdAt, expiresAt: c.expiresAt, shop: s.state.merchant.name }));
+  return [...h.stores.values()].flatMap((s) => (s.state.checkouts ?? [])
+    .filter((c) => c.customerId === customerId && c.status === "open" && c.expiresAt > now)
+    .map((c) => ({ id: c.id, storeId: s.id, amount: c.amount, lines: c.lines, createdAt: c.createdAt, expiresAt: c.expiresAt, shop: s.state.merchant.name })));
 }
 
+/** A checkout and the shop it belongs to. */
 export async function checkoutById(id: string) {
-  const s = store();
-  await s.loaded;
-  return s.state.checkouts?.find((c) => c.id === id);
+  const h = hub();
+  await h.loaded;
+  for (const s of h.stores.values()) {
+    const c = s.state.checkouts?.find((x) => x.id === id);
+    if (c) return { ...c, storeId: s.id, shop: s.state.merchant.name };
+  }
+  return undefined;
 }
 
-/** Read-only lookup of an entry's owner, for authorization checks. */
-export async function entryOwner(entryId: string): Promise<string | undefined> {
-  const s = store();
-  await s.loaded;
-  return s.state.entries.find((e) => e.id === entryId)?.customerId;
+/** Read-only lookup of an entry's owner in a shop, for authorization checks. */
+export async function entryOwner(storeId: string, entryId: string): Promise<string | undefined> {
+  return (await getStore(storeId))?.state.entries.find((e) => e.id === entryId)?.customerId;
 }
 
-export function subscribe(l: Listener) {
-  const s = store();
+export async function subscribe(storeId: string, l: Listener) {
+  const s = await getStore(storeId);
+  if (!s) return () => {};
   s.listeners.add(l);
-  return () => s.listeners.delete(l);
+  return () => { s.listeners.delete(l); };
 }

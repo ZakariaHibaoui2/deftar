@@ -3,12 +3,12 @@ import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { SESSION_TTL_MS, signToken, verifyToken } from "./core";
-import { storeOwnerUid } from "@/lib/live/server-store";
+import { storeOfOwner } from "@/lib/live/server-store";
 import { read as readAuth } from "./store";
 
 export const COOKIE = "dafter_s";
 
-/** `shop` is never stored in the cookie: it is true only while `uid` is the store owner's account (checked on every request). */
+/** `shop` is never stored in the cookie: it is true only while `uid` owns a shop (checked on every request). */
 export type Session = { uid?: string; customerId?: string; shop?: boolean; admin?: boolean; exp: number };
 
 const SECRET_FILE = path.join(process.env.DAFTER_DATA_DIR || path.join(process.cwd(), ".data"), "secret");
@@ -60,7 +60,8 @@ export async function getSession(req: Request): Promise<Session | null> {
   const user = typeof s.uid === "string" ? (await readAuth()).users.find((u) => u.id === s.uid && (u.phoneVerified || u.emailVerified)) : undefined;
   // a customer session only ever belongs to its own account's karné
   const customerId = user?.customerId && s.customerId === user.customerId ? user.customerId : undefined;
-  const owner = !!user && user.id === (await storeOwnerUid());
+  // `shop` = this account owns a shop (each shop owner runs their own shop)
+  const owner = !!user && !!(await storeOfOwner(user.id));
   return {
     exp: s.exp,
     ...(user ? { uid: user.id } : {}),

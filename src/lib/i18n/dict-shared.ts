@@ -141,6 +141,106 @@ export const DICT_SHARED: Dict = {
     "ar": "سكاني بالكاميرا ديال التيليفون",
     "fr": "Scanne avec l'appareil photo"
   },
+  "My shops": {
+    "ar": "الحوانت ديالي",
+    "fr": "Mes boutiques"
+  },
+  "{n} shops · {total} owed in all": {
+    "ar": "{n} حوانت · {total} كاملين",
+    "fr": "{n} boutiques · {total} dû au total"
+  },
+  "Lines to sign in your other shops": {
+    "ar": "سطور خاصك توقّعهم فحوانت أخرين",
+    "fr": "Lignes à signer dans tes autres boutiques"
+  },
+  "Switch": {
+    "ar": "بدّل",
+    "fr": "Changer"
+  },
+  "{n} to sign": {
+    "ar": "{n} للتوقيع",
+    "fr": "{n} à signer"
+  },
+  "Limit {v}": {
+    "ar": "السقف {v}",
+    "fr": "Plafond {v}"
+  },
+  "owed": {
+    "ar": "عليك",
+    "fr": "dû"
+  },
+  "all paid": {
+    "ar": "خالص",
+    "fr": "tout payé"
+  },
+  "Open": {
+    "ar": "مفتوح",
+    "fr": "Ouvert"
+  },
+  "Could not join this shop": {
+    "ar": "ما قدرتيش تزيد هاد الحانوت",
+    "fr": "Impossible de rejoindre cette boutique"
+  },
+  "You now have a karné at {v}": {
+    "ar": "دابا عندك كارني عند {v}",
+    "fr": "Tu as maintenant un carnet chez {v}"
+  },
+  "You've joined every open shop.": {
+    "ar": "راك زدتي كاع الحوانت المفتوحين.",
+    "fr": "Tu as rejoint toutes les boutiques ouvertes."
+  },
+  "Join {v}": {
+    "ar": "زيد {v}",
+    "fr": "Rejoindre {v}"
+  },
+  "Enter your PIN to open your karné there.": {
+    "ar": "دخّل الكود السري باش تحل الكارني ديالك تما.",
+    "fr": "Entre ton PIN pour ouvrir ton carnet là-bas."
+  },
+  "Join": {
+    "ar": "زيد",
+    "fr": "Rejoindre"
+  },
+  "Total owed in all shops": {
+    "ar": "المجموع لي عليك فكاع الحوانت",
+    "fr": "Total dû dans toutes les boutiques"
+  },
+  "Join another shop": {
+    "ar": "زيد حانوت آخر",
+    "fr": "Rejoindre une autre boutique"
+  },
+  "Choose your shop": {
+    "ar": "ختار الحانوت ديالك",
+    "fr": "Choisis ta boutique"
+  },
+  "Each shop keeps its own karné for you. Join the shops where you buy on credit.": {
+    "ar": "كل حانوت عندو الكارني ديالك بوحدو. زيد الحوانت فين كتشري بالكريدي.",
+    "fr": "Chaque boutique garde ton carnet à part. Rejoins les boutiques où tu achètes à crédit."
+  },
+  "No shop is open on Dafter yet.": {
+    "ar": "حتى حانوت ما تحل فدفتر باقي.",
+    "fr": "Aucune boutique n'est encore ouverte sur Dafter."
+  },
+  "You already have a shop": {
+    "ar": "عندك حانوت من قبل",
+    "fr": "Tu as déjà une boutique"
+  },
+  "This shop doesn't exist": {
+    "ar": "هاد الحانوت ما كاينش",
+    "fr": "Cette boutique n'existe pas"
+  },
+  "No shop is open yet": {
+    "ar": "حتى حانوت ما تحل باقي",
+    "fr": "Aucune boutique n'est ouverte"
+  },
+  "Please sign in as a customer": {
+    "ar": "دخل كزبون",
+    "fr": "Connecte-toi en tant que client"
+  },
+  "Sign out": {
+    "ar": "خروج",
+    "fr": "Se déconnecter"
+  },
   "Forgot your PIN?": {
     "ar": "نسيتي الكود السري؟",
     "fr": "PIN oublié ?"

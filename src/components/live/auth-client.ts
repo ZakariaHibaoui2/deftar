@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 export type Card = { id: string; brand: "visa" | "mastercard" | "cmi" | "other"; last4: string; exp: string; holder: string; addedAt?: number };
 export type PublicUser = { id: string; name: string; email?: string; phone?: string; emailVerified: boolean; phoneVerified: boolean; customerId: string; cards: Card[]; hasPin: boolean };
 export type Preview = { channel: "sms" | "email"; to: string; message: string; code: string };
-export type Me = { user: PublicUser | null; customerId: string | null; shop: boolean; admin: boolean; storeOpen: boolean };
+/** One of the customer's shops: their karné there and the balance they owe that shop. */
+export type MyStore = { id: string; name: string; city: string; balance: number; limit: number; wallet: number; pending: number };
+export type Me = { user: PublicUser | null; customerId: string | null; shop: boolean; admin: boolean; storeOpen: boolean; ownStore?: string | null; stores?: MyStore[] };
 
 /** POST JSON to our API; always resolves to { ok, error?, ...data }. */
 export async function api<T = Record<string, unknown>>(path: string, body?: unknown): Promise<{ ok: boolean; error?: string } & T> {

@@ -2,10 +2,12 @@ import { connection } from "next/server";
 import { sameOrigin } from "@/lib/auth/http";
 import { getSession, type Session } from "@/lib/auth/session";
 import type { Action } from "@/lib/live/model";
-import { dispatch, entryOwner, validate } from "@/lib/live/server-store";
+import { checkoutById, customerWithPin, dispatch, entryOwner, joinStore, openStore, storeOfOwner, validate } from "@/lib/live/server-store";
+import { verifyPin } from "@/lib/auth/core";
+import { storeForRequest } from "@/lib/live/store-context";
 import { read as readAuth } from "@/lib/auth/store";
 
-/** DAFTER_SHOP_OWNERS (comma-separated emails / +212 phones) limits who may open the store. Empty = any verified account. */
+/** DAFTER_SHOP_OWNERS (comma-separated emails / +212 phones) limits who may open a shop. Empty = any verified account. */
 async function mayOpenShop(uid: string) {
   const allow = (process.env.DAFTER_SHOP_OWNERS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
   if (!allow.length) return true;
@@ -17,8 +19,11 @@ const hits = new Map<string, number[]>();
 
 type Verdict = "ok" | "signin" | "forbidden";
 
-/** Who may do what: customers act on their own tab, the shop runs the till, admins run the console. */
-async function authorize(a: Action, s: Session | null): Promise<Verdict> {
+/** Actions only a shop owner runs, always on their own shop. */
+const SHOP_ACTIONS = new Set<Action["type"]>(["addCredit", "createCheckout", "setLimit", "sync", "addCustomer", "acceptOffer", "saveItem", "deleteItem"]);
+
+/** Who may do what: customers act on their own karné, each shop owner runs their own shop, admins run the console. */
+async function authorize(a: Action, s: Session | null, storeId: string): Promise<Verdict> {
   const asCustomer = async (customerId: string | undefined): Promise<Verdict> => {
     if (!s?.customerId) return s ? "forbidden" : "signin";
     return customerId && customerId === s.customerId ? "ok" : "forbidden";
@@ -28,7 +33,7 @@ async function authorize(a: Action, s: Session | null): Promise<Verdict> {
   switch (a.type) {
     case "sign":
     case "reject":
-      return asCustomer(await entryOwner(a.entryId));
+      return asCustomer(await entryOwner(storeId, a.entryId));
     case "topUp":
     case "payCheckout":
       return asCustomer(a.customerId);
@@ -50,11 +55,12 @@ async function authorize(a: Action, s: Session | null): Promise<Verdict> {
     case "resolveFraud":
       return asRole("admin");
     case "openShop":
-      // any verified account may open the store while it has no owner (or only the listed owners: DAFTER_SHOP_OWNERS)
-      return !s?.uid ? "signin" : (await mayOpenShop(s.uid)) ? "ok" : "forbidden";
+      // any verified account may open its own shop (or only the listed owners: DAFTER_SHOP_OWNERS)
+      // (customer accounts have a karné, not a shop: they can't open one)
+      return !s?.uid ? "signin" : s.customerId ? "forbidden" : (await mayOpenShop(s.uid)) ? "ok" : "forbidden";
     case "saveItem":
     case "deleteItem":
-      // only the store owner manages the store's items (not the admin console)
+      // only the shop owner manages the shop's items (not the admin console)
       return asRole("shop");
     default:
       return "forbidden";
@@ -75,12 +81,41 @@ export async function POST(req: Request) {
   const action = (body as { action?: unknown })?.action;
   if (!validate(action)) return Response.json({ ok: false, error: "Invalid action" }, { status: 400 });
 
-  const verdict = await authorize(action, await getSession(req));
-  if (verdict === "signin") return Response.json({ ok: false, error: "Please sign in" }, { status: 401, headers: { "Cache-Control": "no-store" } });
-  if (verdict === "forbidden") return Response.json({ ok: false, error: "Not allowed for this account" }, { status: 403, headers: { "Cache-Control": "no-store" } });
-
   const session = await getSession(req);
-  // the owner is always the signed-in account, never what the client sends
-  const res = await dispatch(action.type === "openShop" ? { ...action, ownerUid: session?.uid ?? "" } : action);
-  return Response.json(res.ok ? { ok: true, state: res.state } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers: { "Cache-Control": "no-store" } });
+  const noStore = { "Cache-Control": "no-store" };
+
+  // opening a shop creates that account's own shop; the owner is always the signed-in account
+  if (action.type === "openShop") {
+    const verdict = await authorize(action, session, "");
+    if (verdict !== "ok") return Response.json({ ok: false, error: verdict === "signin" ? "Please sign in" : "Not allowed for this account" }, { status: verdict === "signin" ? 401 : 403, headers: noStore });
+    const res = await openStore(session!.uid!, action);
+    return Response.json(res.ok ? { ok: true, state: res.state, storeId: res.storeId } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers: noStore });
+  }
+
+  // a shop owner's actions always land on their own shop, whatever the request says
+  const own = await storeOfOwner(session?.uid);
+  const shopSide = SHOP_ACTIONS.has(action.type) || (action.type === "pay" && action.method !== "qr" && action.method !== "wallet");
+  // a payment QR belongs to the shop that made it
+  const qrShop = action.type === "payCheckout" ? (await checkoutById(action.checkoutId))?.storeId : undefined;
+  const storeId = qrShop ?? (shopSide && session?.shop && own ? own : await storeForRequest(req, session));
+  if (!storeId) return Response.json({ ok: false, error: "No shop is open yet" }, { status: 404, headers: noStore });
+
+  const verdict = await authorize(action, session, storeId);
+  if (verdict === "signin") return Response.json({ ok: false, error: "Please sign in" }, { status: 401, headers: noStore });
+  if (verdict === "forbidden") return Response.json({ ok: false, error: "Not allowed for this account" }, { status: 403, headers: noStore });
+
+  let act: Action = action;
+  const user = session?.uid ? (await readAuth()).users.find((u) => u.id === session.uid) : undefined;
+  // paying a shop's QR from a shop you haven't joined yet opens your karné there first
+  if (act.type === "payCheckout" && user?.customerId === act.customerId) {
+    await joinStore(storeId, { customerId: act.customerId, name: user.name, phone: user.phone }, "");
+  }
+  // one PIN for every shop: a PIN signature is checked against the account's PIN, then matched to this shop's karné
+  if (act.type === "sign" && act.method === "pin" && user?.customerId && verifyPin(act.pin, user.pinHash, user.pinSalt)) {
+    const karne = await customerWithPin(storeId, user.customerId);
+    if (karne) act = { ...act, pin: karne.pin };
+  }
+
+  const res = await dispatch(storeId, act);
+  return Response.json(res.ok ? { ok: true, state: res.state } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers: noStore });
 }

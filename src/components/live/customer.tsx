@@ -23,6 +23,7 @@ import { ShopPhoto } from "./shop-photo";
 import { NotifySettings } from "./notify-settings";
 import { ShopShelf } from "./items";
 import { PaymentRequests } from "./payment-requests";
+import { MyShopsSheet, NoShopYet, ShopSwitcher, useMyShops } from "./my-shops";
 
 type TabId = "tab" | "pay" | "pass";
 const dhs = (n: number) => money(n);
@@ -50,6 +51,13 @@ function Customer() {
   const [newCard, setNewCard] = useState<string | undefined>();
   const { me: meFull, refresh: refreshMe } = useMe();
   const s = live.state;
+  // one karné per shop: the shops I belong to, with my balance in each
+  const shops = useMyShops(s);
+  const [shopsOpen, setShopsOpen] = useState(false);
+  const inMine = !!live.storeId && shops.mine.some((m) => m.id === live.storeId);
+  useEffect(() => {
+    if (shops.loaded && shops.mine.length && !inMine) live.setStore(shops.mine[0].id);
+  }, [shops.loaded, shops.mine, inMine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     (async () => {
@@ -99,12 +107,16 @@ function Customer() {
     cardIds.current = ids;
   }, [meFull]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!ready || !s) return <Booting />;
-  const customer = s.customers.find((c) => c.id === me);
-  if (!customer) {
+  if (!ready || !shops.loaded) return <Booting />;
+  if (!me) {
     if (typeof window !== "undefined") window.location.replace(`/login?role=customer&next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     return <Booting />;
   }
+  // several shops are open and I haven't joined one yet: choose
+  if (!shops.mine.length) return <NoShopYet all={shops.all} onJoined={(id) => { live.setStore(id); void shops.refresh(); }} onLogout={() => logout("customer")} />;
+  if (!s || !inMine) return <Booting />;
+  const customer = s.customers.find((c) => c.id === me);
+  if (!customer) return <Booting />;
 
   const pend = pendingOf(s, customer.id);
   const alert = s.alerts.find((a) => a.customerId === customer.id && a.status === "blocked");
@@ -119,6 +131,7 @@ function Customer() {
       tabs={tabs} tab={tab} onTab={setTab} title={tr("Customer app · {v0}", { v0: tr(customer.name) })} onLogout={() => logout("customer")}
       status={<ConnectionPill connected={live.connected} offline={live.offline} queued={live.queued} onToggle={() => live.setForcedOffline(!live.forcedOffline)} />}
     >
+      <ShopSwitcher mine={shops.mine} currentId={live.storeId} onOpen={() => setShopsOpen(true)} />
       {alert && fraudSeen !== alert.id && (
         <motion.button initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} onClick={() => setFraudSeen(alert.id)} className="press mb-4 flex w-full items-start gap-3 rounded-[24px] border border-stamp/40 bg-stamp-soft p-4 text-start shadow-[0_20px_40px_-24px_rgb(255_90_78/0.6)]">
           <span className="-my-2 shrink-0" aria-hidden><Companion id="aman" size={64} mood="wow" /></span>
@@ -139,6 +152,8 @@ function Customer() {
       <TopUpSheet s={s} id={customer.id} cards={cards} open={topUp} onClose={() => setTopUp(false)} />
       <ReceiptSheet s={s} entryId={receipt} onClose={() => setReceipt(null)} canEmail={!!meFull?.user?.emailVerified} onAddEmail={() => { setReceipt(null); setProfile(true); }} />
       <ProfileSheet open={profile} onClose={() => setProfile(false)} me={meFull} refresh={refreshMe} />
+      <MyShopsSheet open={shopsOpen} onClose={() => setShopsOpen(false)} mine={shops.mine} all={shops.all} currentId={live.storeId}
+        onPick={(id) => { known.current = new Set(); live.setStore(id); }} onJoined={(id) => { known.current = new Set(); live.setStore(id); void shops.refresh(); }} />
     </AppShell>
   );
 }

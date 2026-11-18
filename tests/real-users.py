@@ -41,14 +41,17 @@ with Server() as srv, sync_playwright() as pw:
     ok([c["name"] for c in st["customers"]] == ["Salma Real"] and st["merchant"]["name"] == "Hanout Al Baraka", "the only customer is the real sign-up, shop named by its owner")
     r = cu.request.post(B + "/api/live/action", data={"action": {"type": "openShop", "name": "Stolen", "city": "", "owner": "x", "ownerUid": "u-hack"}})
     st2 = json.loads(cu.request.get(B + "/api/live/state").text())["state"]
-    ok(r.status in (403, 422) and st2["merchant"]["name"] == "Hanout Al Baraka", f"a second account can't take the shop over ({r.status}: {json.loads(r.text()).get('error')})")
+    ok(r.status in (403, 422) and st2["merchant"]["name"] == "Hanout Al Baraka", f"a customer account can't open or take over a shop ({r.status}: {json.loads(r.text()).get('error')})")
     r = cu.request.post(B + "/api/live/action", data={"action": {"type": "saveItem", "id": "i-x", "name": "Hack", "price": 1, "description": "", "stock": None, "status": "published"}})
     ok(r.status == 403, "a customer can't publish items")
 
     print("Second owner attempt (phone width)")
     o2 = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True); w = o2.new_page()
     sign_up(w, B, "shop", "6 61 00 00 03", "Someone Else")
-    ok(w.get_by_text("This shop already has an owner").count() >= 1, "another account signing in as shop is refused")
+    # several shops: a second shop account opens its own shop (it never takes over the first one)
+    ok(w.get_by_role("button", name="Open my shop").count() >= 1, "a second shop account is asked to open its own shop")
+    st3 = json.loads(cu.request.get(B + "/api/live/state").text())["state"]
+    ok(st3["merchant"]["name"] == "Hanout Al Baraka", "the first shop still belongs to its owner")
     w.screenshot(path="tests/shots/real/second-owner-mobile.png")
 
     print("Admin + removed routes")

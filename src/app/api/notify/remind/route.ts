@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth/session";
 import { body, fail, json } from "@/lib/auth/http";
 import { notifyEvent } from "@/lib/notify/hooks";
 import { snapshot } from "@/lib/live/server-store";
+import { scopedStore } from "@/lib/live/store-context";
 
 const WHY = {
   duplicate: "A reminder already went out today",
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   if (!s) return fail("Please sign in", 401);
   if (!s.shop && !s.admin) return fail("Not allowed for this account", 403);
   const customerId = String(b.data.customerId ?? "");
-  const snap = await snapshot();
+  const snap = await snapshot(await scopedStore(req, s));
   if (!snap.state.customers.some((c) => c.id === customerId)) return fail("Unknown customer", 404);
   const day = new Date().toISOString().slice(0, 10);
   const r = notifyEvent(snap.state, customerId, "payment_reminder", `payment_reminder:${customerId}:${day}`);

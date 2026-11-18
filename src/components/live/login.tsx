@@ -146,8 +146,8 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     if (role !== "shop") return done("/c");
     const m = await fetchMe();
     if (m.shop) return done("/m");
-    if (!m.storeOpen) { setName((v) => v || m.user?.name || ""); setStep("open-shop"); setBusy(false); return; }
-    fail("This shop already has an owner");
+    // every shop account runs its own shop: the first time, open it
+    setName((v) => v || m.user?.name || ""); setStep("open-shop"); setBusy(false);
   };
   const openShop = async () => {
     setBusy(true); setErr("");
