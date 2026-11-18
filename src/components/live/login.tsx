@@ -98,7 +98,8 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   const live = useLive();
   const [role, setRole] = useState<Role | null>(null);
   const [step, setStep] = useState<Step>("roles");
-  const [channel, setChannel] = useState<"phone" | "email">("phone");
+  // email is the default: codes arrive by Gmail (SMS comes later)
+  const [channel, setChannel] = useState<"phone" | "email">("email");
   const [target, setTarget] = useState("");
   const [code, setCode] = useState("");
   const [pin, setPin] = useState("");
@@ -132,7 +133,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
 
   const sendCode = async () => {
     setBusy(true); setErr("");
-    const r = await api<{ sentTo: string; preview?: Preview }>("/api/auth/start", { channel, target });
+    const r = await api<{ sentTo: string; preview?: Preview }>("/api/auth/start", { channel, target, lang });
     if (!r.ok) return fail(r.error);
     setSentTo(r.sentTo); setSentAt(Date.now()); setPreview(r.preview ?? null); setCode(""); setStep("code"); setBusy(false);
   };
@@ -295,7 +296,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.045em]">{tr("Sign in or create an account")}</h1>
                     <p className="mt-1 text-[14px] text-ink-soft">{tr("We send a one-time code to confirm it's really you.")}</p>
                     <div className="relative mt-5 grid grid-cols-2 rounded-2xl bg-white/[0.06] p-1 text-[14px] font-semibold">
-                      {(["phone", "email"] as const).map((c) => (
+                      {(["email", "phone"] as const).map((c) => (
                         <button key={c} onClick={() => { setChannel(c); setTarget(""); setErr(""); }} className={cn("relative flex items-center justify-center gap-2 rounded-xl py-2.5 transition-colors", channel === c ? "text-white" : "text-ink-soft")}>
                           {channel === c && <motion.span layoutId="chan" className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#7d6dff] to-[#4a39f2]" transition={{ type: "spring", duration: 0.4, bounce: 0.2 }} />}
                           <span className="relative flex items-center gap-2">{c === "phone" ? <Smartphone className="size-4" /> : <Mail className="size-4" />}{c === "phone" ? tr("Phone") : tr("Email")}</span>

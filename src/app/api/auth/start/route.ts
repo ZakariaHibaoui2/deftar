@@ -9,7 +9,8 @@ export async function POST(req: Request) {
   const channel = b.data.channel as Channel;
   const target = normalizeTarget(channel, b.data.target);
   if (!target) return fail(channel === "email" ? "Enter a valid email address" : channel === "phone" ? "Enter a Moroccan mobile number (06… or 07…)" : "Choose email or phone");
-  const r = await issueCode(`login:${channel}:${target}`, channel, target);
-  if (!r.ok) return fail(r.error, 429, r.retryAfter ? { retryAfter: r.retryAfter } : {});
+  const lang = b.data.lang === "fr" || b.data.lang === "en" ? b.data.lang : "ar";
+  const r = await issueCode(`login:${channel}:${target}`, channel, target, lang);
+  if (!r.ok) return fail(r.error, r.status ?? 429, r.retryAfter ? { retryAfter: r.retryAfter } : {});
   return json(r);
 }

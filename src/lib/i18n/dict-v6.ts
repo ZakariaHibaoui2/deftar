@@ -98,4 +98,7 @@ export const DICT_V6: Dict = {
   "Also sent to the customer's app: they can pay from anywhere.": { ar: "تصيفط حتى للتطبيق ديال الزبون: يقدر يخلّص من أي بلاصة.", fr: "Aussi envoyé dans l'app du client : il peut payer de n'importe où." },
   "Secured by one-time codes and your PIN": { ar: "محمي بكودات ديال مرة وحدة والكود السري ديالك", fr: "Sécurisé par codes à usage unique et votre PIN" },
   "Pay your tab from your phone, from anywhere": { ar: "خلّص الكريدي من التيليفون ديالك، من أي بلاصة", fr: "Payez votre carnet depuis votre téléphone, de partout" },
+  // sign-in codes are only ever sent, never shown
+  "SMS codes aren't available yet. Sign in with your email.": { ar: "الكودات بSMS مازال ما خدّامينش. دخل بالإيميل ديالك.", fr: "Les codes par SMS ne sont pas encore disponibles. Connectez-vous avec votre e-mail." },
+  "We couldn't send the email. Check the address and try again in a minute.": { ar: "ما قدرناش نصيفطو الإيميل. تأكّد من العنوان وعاود من بعد دقيقة.", fr: "Impossible d'envoyer l'e-mail. Vérifiez l'adresse et réessayez dans une minute." },
 };

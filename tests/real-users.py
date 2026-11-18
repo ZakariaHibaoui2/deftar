@@ -72,7 +72,8 @@ with Server() as srv, sync_playwright() as pw:
         except Exception:
             created = False
         users = json.loads(sc.request.get(strict.base + "/api/live/state").text())["state"]["customers"]
-        ok(not users and x.get_by_text(re.compile("couldn't deliver a real code")).count() >= 1, "without a real SMS/email provider, an on-screen code can't create an account")
+        ok(not users and x.get_by_text(re.compile("SMS codes aren't available yet|couldn't deliver a real code|couldn't send")).count() >= 1 and not re.search(r"code is \d{6}", x.content()),
+           "without a real SMS/email provider: no code on screen, no account created")
         x.screenshot(path="tests/shots/real/strict-no-signup.png")
 
     print(f"\nRESULT: {n} checks passed | page errors: {errs[:3]}")

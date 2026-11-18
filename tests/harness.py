@@ -43,6 +43,7 @@ def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None):
         page.get_by_role("button", name=re.compile("^Email")).click(); page.wait_for_timeout(300)
         page.locator("input[inputmode=email]").fill(email)
     else:
+        page.get_by_role("button", name=re.compile("^Phone")).click(); page.wait_for_timeout(300)  # email is the default tab
         page.locator("input[inputmode=tel]").fill(phone)
     page.get_by_role("button", name=re.compile("Send me a code")).click(); page.wait_for_timeout(1500)
     try:

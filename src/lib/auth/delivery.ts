@@ -1,6 +1,7 @@
 import "server-only";
 import { escapeHtml, maskTarget, type Channel } from "./core";
 import { sendEmailMessage, sendSms } from "@/lib/notify/providers";
+import { sendEmailNow } from "@/lib/notify/service";
 
 /** Returned to clients only when a message was not actually delivered. */
 export type ClientPreview = { channel: "sms" | "email"; to: string; message: string; code: string };
@@ -24,28 +25,26 @@ export function emailShell(title: string, inner: string) {
 </table></td></tr></table></body></html>`;
 }
 
+export type Delivery = { delivered: true } | { delivered: false; error: string; preview?: ClientPreview };
+
 /**
- * Delivers a one-time code. Email goes through Resend when configured; SMS is always simulated.
- * Returns a preview only when the message was NOT actually delivered.
+ * Delivers a one-time code: email through Gmail SMTP (designed "login_code" email), phone through the SMS provider.
+ * The code is NEVER shown on screen, except on a development/test machine with DAFTER_ALLOW_SCREEN_CODES=1.
  */
-export async function deliverCode(channel: Channel, to: string, code: string): Promise<ClientPreview | undefined> {
+export async function deliverCode(channel: Channel, to: string, code: string, lang: "ar" | "fr" | "en" = "ar"): Promise<Delivery> {
+  const devScreen = process.env.DAFTER_ALLOW_SCREEN_CODES === "1";
   if (channel === "phone") {
     const message = `Dafter: your code is ${code}. It is valid for 5 minutes. Never share it.`;
-    // real SMS through the configured provider (Twilio / Infobip) when NOTIFY_DRY_RUN=0; otherwise shown on screen as before
     const r = await sendSms(to, message);
-    if (r.ok && !r.dryRun) return undefined;
+    if (r.ok && !r.dryRun) return { delivered: true };
     if (!r.ok) console.error("[dafter-auth] SMS code not sent:", r.error);
-    return { channel: "sms", to: maskTarget("phone", to), message, code };
+    return { delivered: false, error: "SMS codes aren't available yet. Sign in with your email.", ...(devScreen ? { preview: { channel: "sms", to: maskTarget("phone", to), message, code } } : {}) };
   }
-  const text = `Your Dafter code is ${code}, valid 5 minutes. Never share it with anyone, including the shop.`;
-  const html = emailShell(
-    "Your Dafter code",
-    `<p style="margin:0 0 8px;font-size:16px;line-height:24px">Your Dafter code is</p>
-<p style="margin:0 0 18px;font-size:36px;line-height:44px;font-weight:700;letter-spacing:0.18em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">${code}</p>
-<p style="margin:0;font-size:14px;line-height:22px;color:#4a4740">It is valid for 5 minutes. Never share it with anyone, including the shop.</p>`,
-  );
-  const sent = await sendEmail(to, `Your Dafter code is ${code}`, html, text);
-  return sent ? undefined : { channel: "email", to: maskTarget("email", to), message: text, code };
+  const r = await sendEmailNow(to, "login_code", { code }, lang);
+  if (r.ok && !r.dryRun) return { delivered: true };
+  if (!r.ok) console.error("[dafter-auth] email code not sent:", r.error);
+  const message = `Your Dafter code is ${code}, valid 5 minutes. Never share it with anyone, including the shop.`;
+  return { delivered: false, error: "We couldn't send the email. Check the address and try again in a minute.", ...(devScreen ? { preview: { channel: "email", to: maskTarget("email", to), message, code } } : {}) };
 }
 
 /** Simulated bank SMS for card verification (always a preview). */

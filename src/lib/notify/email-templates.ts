@@ -9,7 +9,7 @@
 export type EmailLang = "ar" | "fr" | "en";
 export type EmailKind =
   | "welcome" | "shop_opened" | "credit_added" | "purchase" | "payment_received" | "refund"
-  | "line_signed" | "line_rejected" | "topup" | "item_published" | "security" | "fraud_blocked" | "payment_request";
+  | "line_signed" | "line_rejected" | "topup" | "item_published" | "security" | "fraud_blocked" | "payment_request" | "login_code";
 export type SecurityWhat = "signin" | "card_added" | "card_removed" | "email_added" | "phone_added" | "pass_shared" | "pass_revoked" | "pin_changed";
 
 export type EmailData = {
@@ -31,6 +31,8 @@ export type EmailData = {
   /** transaction / reference id shown in the details */
   ref?: string;
   at?: number;
+  /** sign-in / verification code (login_code email) */
+  code?: string;
   /** app path for the button instead of the default one (e.g. /pay/<id>) */
   link?: string;
   /** welcome email: the details saved on the new account, shown back to confirm them */
@@ -47,6 +49,11 @@ type L3 = Record<EmailLang, string>;
 const t3 = (en: string, fr: string, ar: string): L3 => ({ en, fr, ar });
 
 const COPY: Record<EmailKind, Record<EmailLang, Copy>> = {
+  login_code: {
+    en: { chip: "Sign-in code", subject: "{code} is your Dafter code", title: "Your sign-in code", intro: "Enter this code in Dafter to continue. It expires in 5 minutes. Never share it with anyone, not even the shop." },
+    fr: { chip: "Code de connexion", subject: "{code} est votre code Dafter", title: "Votre code de connexion", intro: "Saisissez ce code dans Dafter pour continuer. Il expire dans 5 minutes. Ne le partagez avec personne, même pas le magasin." },
+    ar: { chip: "كود الدخول", subject: "{code} هو الكود ديالك فدفتر", title: "الكود ديال الدخول", intro: "دخّل هاد الكود فدفتر باش تكمّل. كيسالي من بعد 5 دقايق. ما تعطيه لحتى واحد، حتى للحانوت." },
+  },
   welcome: {
     en: { chip: "Welcome", subject: "Welcome to Dafter, {name}", title: "Marhba, {name}!", intro: "Your account is confirmed. Here are the details we saved for you. Every line a shop adds to your karné waits for your signature, and every payment is recorded on both sides.", cta: "Open my karné", path: "/c" },
     fr: { chip: "Bienvenue", subject: "Bienvenue sur Dafter, {name}", title: "Marhba, {name} !", intro: "Votre compte est confirmé. Voici les informations enregistrées. Chaque ligne ajoutée à votre carnet attend votre signature, et chaque paiement est enregistré des deux côtés.", cta: "Ouvrir mon carnet", path: "/c" },
@@ -201,11 +208,12 @@ export type Character = "dafti" | "flous" | "aman";
 const CHARACTER: Record<EmailKind, Character> = {
   welcome: "dafti", shop_opened: "dafti", credit_added: "dafti", line_signed: "dafti", line_rejected: "dafti", item_published: "dafti",
   purchase: "flous", payment_received: "flous", refund: "flous", topup: "flous", payment_request: "flous",
-  security: "aman", fraud_blocked: "aman",
+  security: "aman", fraud_blocked: "aman", login_code: "aman",
 };
 const CHAR_NAME: Record<Character, string> = { dafti: "Dafti", flous: "Flous", aman: "Aman" };
 /** What the character says in each email: short, warm, about this moment. */
 const SAYS: Record<EmailKind, L3> = {
+  login_code: t3("Here's your code. Only you should ever see it.", "Voici ton code. Toi seul dois le voir.", "هاد الكود ديالك. غير نتوما اللي خاصكم تشوفوه."),
   welcome: t3("Marhba! I'm Dafti, your karné. Nothing counts until you sign it.", "Marhba ! Moi c'est Dafti, ton carnet. Rien ne compte sans ta signature.", "مرحبا! أنا دفتي، الكارني ديالك. حتى حاجة ما كتحسب بلا التوقيع ديالك."),
   shop_opened: t3("Your shop is open! I'll keep every line straight for you.", "Ta boutique est ouverte ! Je tiens chaque ligne pour toi.", "الحانوت ديالك تحلّ! غادي نحضي ليك كل سطر."),
   credit_added: t3("A new line for you. Check the items before you sign.", "Une nouvelle ligne pour toi. Vérifie les articles avant de signer.", "سطر جديد ليك. شوف السلعة قبل ما توقّع."),
@@ -238,7 +246,7 @@ export function renderEmail(kind: EmailKind, lang: EmailLang, d: EmailData, base
   const vars: Record<string, string> = {
     name: d.name ?? "", shop: d.shop || (lang === "ar" ? "الحانوت" : lang === "fr" ? "le magasin" : "the shop"),
     amount: d.amount !== undefined ? moneyText(d.amount, lang) : "", item: d.item ?? "",
-    what: d.what ? WHAT[d.what][lang] : "",
+    what: d.what ? WHAT[d.what][lang] : "", code: d.code ?? "",
   };
   const subject = fill(copy.subject, vars);
   const title = fill(copy.title, vars);
@@ -386,7 +394,11 @@ a{color:${C.majorelle};text-underline-offset:3px}
 <tr><td class="px" style="padding:26px 34px 26px;text-align:${align};font-family:${font};">
 <h1 class="h1 ink" style="margin:0 0 8px;font-family:${font};font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.02em;color:${C.ink};text-align:${align};" dir="auto">${esc(title)}</h1>
 <p class="soft" style="margin:0 0 18px;font-family:${font};font-size:16px;line-height:25px;color:${C.soft};text-align:${align};">${esc(intro)}</p>
-${receipt}${item}
+${d.code ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;"><tr><td align="center" bgcolor="#14164a" style="background:#14164a;background-image:linear-gradient(135deg,#1d1a6b 0%,#0d0f35 100%);border-radius:22px;padding:22px 12px;">
+<p style="${cell}margin:0 0 8px;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#5cf0c8;">${esc(copy.chip)}</p>
+<p dir="ltr" style="margin:0;font-family:Geist,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:40px;line-height:46px;font-weight:700;letter-spacing:.32em;color:#ffffff;padding-left:.32em;">${esc(d.code)}</p>
+<p style="${cell}margin:10px 0 0;font-size:13px;line-height:18px;color:#b9b6ff;">${esc(t3("Valid for 5 minutes", "Valable 5 minutes", "صالح 5 دقايق")[lang])}</p>
+</td></tr></table>` : ""}${receipt}${item}
 ${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0;">${rowHtml}</table>` : ""}
 ${button}
 </td></tr>

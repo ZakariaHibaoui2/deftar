@@ -4,10 +4,10 @@ import { deliverCode, type ClientPreview } from "./delivery";
 import { mutate, read, type AuthData, type User } from "./store";
 import { getSession, type Session } from "./session";
 
-export type Issued = { ok: true; sentTo: string; preview?: ClientPreview } | { ok: false; error: string; retryAfter?: number };
+export type Issued = { ok: true; sentTo: string; preview?: ClientPreview } | { ok: false; error: string; retryAfter?: number; status?: number };
 
 /** Throttles, stores a hashed code under `key`, and delivers it. */
-export async function issueCode(key: string, channel: Channel, target: string): Promise<Issued> {
+export async function issueCode(key: string, channel: Channel, target: string, lang: "ar" | "fr" | "en" = "ar"): Promise<Issued> {
   const code = generateCode();
   const gate = await mutate((d, now) => {
     const sendKey = `${channel}:${target}`;
@@ -19,12 +19,16 @@ export async function issueCode(key: string, channel: Channel, target: string): 
     return { ok: true as const };
   });
   if (!gate.ok) return gate;
-  const preview = await deliverCode(channel, target, code);
-  if (!preview) {
+  const d = await deliverCode(channel, target, code, lang);
+  if (d.delivered) {
     // really delivered: remember it, so /verify may sign an existing user in with this code alone
-    await mutate((d) => { const rec = d.codes[key]; if (rec) rec.delivered = true; });
+    await mutate((x) => { const rec = x.codes[key]; if (rec) rec.delivered = true; });
+    return { ok: true, sentTo: maskTarget(channel, target) };
   }
-  return { ok: true, sentTo: maskTarget(channel, target), ...(preview ? { preview } : {}) };
+  if (d.preview) return { ok: true, sentTo: maskTarget(channel, target), preview: d.preview }; // development machines only
+  // nothing was sent: forget the code and this attempt, so the person can try again right away
+  await mutate((x) => { delete x.codes[key]; const k = `${channel}:${target}`; x.sends[k] = (x.sends[k] ?? []).slice(0, -1); });
+  return { ok: false, error: d.error, status: 502 };
 }
 
 /** Checks and (on success or exhaustion) discards the code stored under `key`. */

@@ -448,21 +448,24 @@ async function inlineAsset(file: string, contentId: string): Promise<InlineImage
   return out;
 }
 
-async function deliverEmail(job: Job) {
-  const v = JSON.parse(job.vars) as { kind: EmailKind; data: EmailData; base: string };
-  const lang = job.lang as EmailLang;
-  const character = renderEmail(v.kind, lang, v.data, v.base).character;
+/** Renders an email with its pictures embedded (logo, the character's GIF, the footer characters) and sends it now. */
+export async function sendEmailNow(to: string, kind: EmailKind, data: EmailData, lang: EmailLang, base = notifyConfig().publicUrl || "http://localhost:3000"): Promise<SendResult> {
+  const character = renderEmail(kind, lang, data, base).character;
   const logo = await inlineAsset("mark.png", "dafter-mark");
   const mascot = await inlineAsset(`${character}.gif`, `dafter-${character}`);
   const minis = await Promise.all((["dafti", "flous", "aman"] as const).map(async (c) => [c, await inlineAsset(`${c}-mini.png`, `dafter-mini-${c}`)] as const));
-  const m = renderEmail(v.kind, lang, v.data, v.base, {
+  const m = renderEmail(kind, lang, data, base, {
     logo: logo ? "cid:dafter-mark" : undefined,
     mascot: mascot ? `cid:${mascot.contentId}` : undefined,
     mini: Object.fromEntries(minis.filter(([, a]) => a).map(([c, a]) => [c, `cid:${a!.contentId}`])),
   });
   const inline = [logo, mascot, ...minis.map(([, a]) => a)].filter((x): x is InlineImage => !!x);
-  const r = await sendEmailMessage(job.to_phone, m.subject, m.html, m.text, inline);
-  settle(job, r);
+  return sendEmailMessage(to, m.subject, m.html, m.text, inline);
+}
+
+async function deliverEmail(job: Job) {
+  const v = JSON.parse(job.vars) as { kind: EmailKind; data: EmailData; base: string };
+  settle(job, await sendEmailNow(job.to_phone, v.kind, v.data, job.lang as EmailLang, v.base));
 }
 
 export const emailMode = () => (emailDryRun() ? "dry-run" : emailProvider());

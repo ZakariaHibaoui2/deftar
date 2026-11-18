@@ -16,10 +16,11 @@ const data = {
 };
 // the welcome email only carries the confirmed account details; the payment request links to its basket
 const per = {
+  login_code: { code: "482913" },
   welcome: { name: "Salma Bennani", account: { contact: "salma@example.test", contactKind: "email", role: "customer", lang: "fr", since: Date.UTC(2026, 10, 18, 9, 5) } },
   payment_request: { shop: "Hanout Al Baraka", amount: 8.5, lines: [{ name: "Bread", qty: 1, price: 1.5 }, { name: "Milk 1L", qty: 1, price: 7 }], link: "/pay/abc123", at: Date.UTC(2026, 10, 19, 17, 22) },
 };
-const cases = [["welcome", "fr"], ["payment_request", "ar"], ["payment_request", "en"], ["welcome", "ar"], ["purchase", "fr"], ["purchase", "ar"], ["credit_added", "en"], ["security", "en"], ["item_published", "fr"]];
+const cases = [["login_code", "fr"], ["login_code", "ar"], ["welcome", "fr"], ["payment_request", "ar"], ["payment_request", "en"], ["welcome", "ar"], ["purchase", "fr"], ["purchase", "ar"], ["credit_added", "en"], ["security", "en"], ["item_published", "fr"]];
 for (const [kind, lang] of cases) {
   const m = renderEmail(kind, lang, per[kind] ?? data, base);
   writeFileSync(path.resolve(out, `${kind}-${lang}.html`), m.html);

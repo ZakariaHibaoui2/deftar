@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const what = channel === "email" ? "email" : "number";
   if (owner && owner.id !== user.id) return fail(`This ${what} is already used by another account`, 409);
   if (owner) return fail(`This ${what} is already verified on your account`, 409);
-  const r = await issueCode(`link:${user.id}:${channel}:${target}`, channel, target);
-  if (!r.ok) return fail(r.error, 429, r.retryAfter ? { retryAfter: r.retryAfter } : {});
+  const r = await issueCode(`link:${user.id}:${channel}:${target}`, channel, target, user.lang ?? "ar");
+  if (!r.ok) return fail(r.error, r.status ?? 429, r.retryAfter ? { retryAfter: r.retryAfter } : {});
   return json(r);
 }
