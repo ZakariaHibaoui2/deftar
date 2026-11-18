@@ -9,7 +9,7 @@
 export type EmailLang = "ar" | "fr" | "en";
 export type EmailKind =
   | "welcome" | "shop_opened" | "credit_added" | "purchase" | "payment_received" | "refund"
-  | "line_signed" | "line_rejected" | "topup" | "item_published" | "security" | "fraud_blocked";
+  | "line_signed" | "line_rejected" | "topup" | "item_published" | "security" | "fraud_blocked" | "payment_request";
 export type SecurityWhat = "signin" | "card_added" | "card_removed" | "email_added" | "phone_added" | "pass_shared" | "pass_revoked" | "pin_changed";
 
 export type EmailData = {
@@ -31,6 +31,10 @@ export type EmailData = {
   /** transaction / reference id shown in the details */
   ref?: string;
   at?: number;
+  /** app path for the button instead of the default one (e.g. /pay/<id>) */
+  link?: string;
+  /** welcome email: the details saved on the new account, shown back to confirm them */
+  account?: { contact: string; contactKind: "phone" | "email"; role: "customer" | "shop"; lang: EmailLang; since: number };
 };
 
 export type RenderedEmail = { subject: string; preheader: string; html: string; text: string };
@@ -44,9 +48,9 @@ const t3 = (en: string, fr: string, ar: string): L3 => ({ en, fr, ar });
 
 const COPY: Record<EmailKind, Record<EmailLang, Copy>> = {
   welcome: {
-    en: { chip: "Welcome", subject: "Welcome to Dafter, {name}", title: "Marhba, {name}!", intro: "Your account is ready. Every line a shop adds to your karné waits for your signature, and every payment is recorded on both sides.", cta: "Open my karné", path: "/c" },
-    fr: { chip: "Bienvenue", subject: "Bienvenue sur Dafter, {name}", title: "Marhba, {name} !", intro: "Votre compte est prêt. Chaque ligne ajoutée à votre carnet attend votre signature, et chaque paiement est enregistré des deux côtés.", cta: "Ouvrir mon carnet", path: "/c" },
-    ar: { chip: "مرحبا", subject: "مرحبا بيك فدفتر، {name}", title: "مرحبا، {name}!", intro: "الحساب ديالك واجد. كل سطر كيزيدو الحانوت فالكارني ديالك كيتسنى التوقيع ديالك، وكل خلاص كيتسجّل عند جوج الجهات.", cta: "حلّ الكارني ديالي", path: "/c" },
+    en: { chip: "Welcome", subject: "Welcome to Dafter, {name}", title: "Marhba, {name}!", intro: "Your account is confirmed. Here are the details we saved for you. Every line a shop adds to your karné waits for your signature, and every payment is recorded on both sides.", cta: "Open my karné", path: "/c" },
+    fr: { chip: "Bienvenue", subject: "Bienvenue sur Dafter, {name}", title: "Marhba, {name} !", intro: "Votre compte est confirmé. Voici les informations enregistrées. Chaque ligne ajoutée à votre carnet attend votre signature, et chaque paiement est enregistré des deux côtés.", cta: "Ouvrir mon carnet", path: "/c" },
+    ar: { chip: "مرحبا", subject: "مرحبا بيك فدفتر، {name}", title: "مرحبا، {name}!", intro: "الحساب ديالك تأكّد. هادي المعلومات اللي سجّلنا. كل سطر كيزيدو الحانوت فالكارني ديالك كيتسنى التوقيع ديالك، وكل خلاص كيتسجّل عند جوج الجهات.", cta: "حلّ الكارني ديالي", path: "/c" },
   },
   shop_opened: {
     en: { chip: "Your shop", subject: "{shop} is open on Dafter", title: "{shop} is open", intro: "Your customers can now sign their lines, pay by QR and see what you publish. Add your first items so they see what you sell.", cta: "Open my shop", path: "/m" },
@@ -98,6 +102,11 @@ const COPY: Record<EmailKind, Record<EmailLang, Copy>> = {
     fr: { chip: "Sécurité", subject: "Alerte sécurité : {what}", title: "{what}", intro: "Ceci s'est produit sur votre compte Dafter. Si c'était vous, rien à faire. Sinon, changez votre PIN et contactez le magasin.", cta: "Vérifier mon compte", path: "/c" },
     ar: { chip: "الأمان", subject: "تنبيه الأمان: {what}", title: "{what}", intro: "هادشي وقع فالحساب ديالك فدفتر. إلا كان هادشي منك، ما خاصك تدير والو. إلا لا، بدّل الكود السري وتاصل بالحانوت.", cta: "شوف الحساب ديالي", path: "/c" },
   },
+  payment_request: {
+    en: { chip: "Payment request", subject: "{shop} asks you to pay {amount}", title: "Payment request from {shop}", intro: "{shop} sent you a basket to pay. You can pay it from your phone, wherever you are, before it expires.", cta: "Review and pay", path: "/c" },
+    fr: { chip: "Demande de paiement", subject: "{shop} vous demande de payer {amount}", title: "Demande de paiement de {shop}", intro: "{shop} vous a envoyé un panier à régler. Vous pouvez le payer depuis votre téléphone, où que vous soyez, avant son expiration.", cta: "Vérifier et payer", path: "/c" },
+    ar: { chip: "طلب خلاص", subject: "{shop} كيطلب منك تخلّص {amount}", title: "طلب خلاص من {shop}", intro: "{shop} صيفط ليك قفة باش تخلّصها. تقدر تخلّص من التيليفون ديالك، فين ما كنتي، قبل ما يسالي الوقت.", cta: "شوف وخلّص", path: "/c" },
+  },
   fraud_blocked: {
     en: { chip: "Blocked", subject: "We blocked a {amount} transfer", title: "We stopped a suspicious transfer", intro: "Someone tried to move {amount} from your wallet. Our fraud model blocked it and no money moved. Wallet transfers stay locked until the team checks it.", cta: "See what happened", path: "/c" },
     fr: { chip: "Bloqué", subject: "Nous avons bloqué un transfert de {amount}", title: "Transfert suspect bloqué", intro: "Quelqu'un a tenté de retirer {amount} de votre portefeuille. Notre modèle l'a bloqué, rien n'a bougé.", cta: "Voir les détails", path: "/c" },
@@ -124,6 +133,15 @@ const LBL = {
   shop: t3("Shop", "Magasin", "الحانوت"),
   date: t3("Date", "Date", "التاريخ"),
   ref: t3("Transaction ID", "N° de transaction", "رقم العملية"),
+  name: t3("Name", "Nom", "السمية"),
+  phone: t3("Phone (verified)", "Téléphone (vérifié)", "التيليفون (متأكّد)"),
+  email: t3("Email (verified)", "E-mail (vérifié)", "الإيميل (متأكّد)"),
+  role: t3("Account", "Compte", "الحساب"),
+  customer: t3("Customer", "Client", "زبون"),
+  owner: t3("Shop owner", "Propriétaire de boutique", "مول الحانوت"),
+  language: t3("Language", "Langue", "اللغة"),
+  since: t3("Member since", "Membre depuis", "عضو من"),
+  expires: t3("Pay before", "À payer avant", "خلّص قبل"),
   detail: t3("Details", "Détails", "التفاصيل"),
   price: t3("Price", "Prix", "الثمن"),
   items: t3("Items", "Articles", "السلعة"),
@@ -193,17 +211,25 @@ export function renderEmail(kind: EmailKind, lang: EmailLang, d: EmailData, base
   const title = fill(copy.title, vars);
   const intro = fill(copy.intro, vars);
   const base = baseUrl.replace(/\/$/, "");
-  const ctaUrl = copy.path ? `${base}${copy.path}` : "";
+  const ctaUrl = d.link ? `${base}${d.link}` : copy.path ? `${base}${copy.path}` : "";
 
   // detail rows
   const rows: [string, string][] = [];
+  if (d.account) {
+    const LANG_NAME: Record<EmailLang, string> = { ar: "الدارجة", fr: "Français", en: "English" };
+    rows.push([LBL.name[lang], d.name ?? ""]);
+    rows.push([d.account.contactKind === "phone" ? LBL.phone[lang] : LBL.email[lang], `${d.account.contact} ✓`]);
+    rows.push([LBL.role[lang], d.account.role === "shop" ? LBL.owner[lang] : LBL.customer[lang]]);
+    rows.push([LBL.language[lang], LANG_NAME[d.account.lang]]);
+    rows.push([LBL.since[lang], dateText(d.account.since, lang)]);
+  }
   if (d.shop && kind !== "shop_opened") rows.push([LBL.shop[lang], d.shop]);
-  if (d.amount !== undefined && !["credit_added", "purchase"].includes(kind)) rows.push([LBL.amount[lang], moneyText(d.amount, lang)]);
+  if (d.amount !== undefined && !["credit_added", "purchase", "payment_request"].includes(kind)) rows.push([LBL.amount[lang], moneyText(d.amount, lang)]);
   if (d.method) rows.push([LBL.method[lang], METHOD[d.method]?.[lang] ?? d.method]);
   if (d.balance !== undefined) rows.push([LBL.balance[lang], moneyText(d.balance, lang)]);
   if (d.wallet !== undefined) rows.push([LBL.wallet[lang], moneyText(d.wallet, lang)]);
   if (d.detail) rows.push([LBL.detail[lang], d.detail]);
-  if (d.at) rows.push([LBL.date[lang], dateText(d.at, lang)]);
+  if (d.at) rows.push([kind === "payment_request" ? LBL.expires[lang] : LBL.date[lang], dateText(d.at, lang)]);
   if (d.ref) rows.push([LBL.ref[lang], d.ref]);
 
   const cell = `font-family:${font};`;
@@ -218,7 +244,7 @@ ${d.lines.map((l) => `<tr><td class="ink line" style="${cell}padding:9px 0;borde
 <tr><td class="ink" style="${cell}padding:12px 0 0;font-size:16px;font-weight:700;color:${C.ink};text-align:${align};">${esc(LBL.total[lang])}</td>
 <td class="ink" style="${cell}padding:12px 0 0;font-size:16px;font-weight:700;color:${C.ink};text-align:${rtl ? "left" : "right"};white-space:nowrap;">${esc(moneyText(d.lines.reduce((t, l) => t + l.qty * l.price, 0), lang))}</td></tr></table>` : "";
 
-  const big = d.amount !== undefined && ["credit_added", "purchase", "payment_received", "refund", "topup", "fraud_blocked"].includes(kind)
+  const big = d.amount !== undefined && ["credit_added", "purchase", "payment_received", "refund", "topup", "fraud_blocked", "payment_request"].includes(kind)
     ? `<p class="amount ink" style="${cell}margin:6px 0 18px;font-size:40px;line-height:46px;font-weight:700;letter-spacing:-0.02em;color:${kind === "fraud_blocked" ? C.stamp : C.ink};text-align:${align};" dir="ltr">${esc(moneyText(d.amount, lang))}</p>` : "";
 
   const item = kind === "item_published" ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="line" style="margin:6px 0 18px;border:1px solid ${C.line};border-radius:18px;overflow:hidden;">

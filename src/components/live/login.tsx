@@ -4,7 +4,7 @@ import { digitsOnly } from "@/lib/digits";
 import { useT, LangSwitch, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Fingerprint, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Wordmark } from "@/components/dafter/ui";
@@ -241,8 +241,8 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
           </div>
           <div className="flex items-end justify-between gap-6">
             <ul className="space-y-2 text-[14px] text-white/75">
-              {["Codes sent to your phone or email", "Fingerprint signing on your own phone", "Every receipt signed by both sides"].map((x, i) => (
-                <li key={x} className="flex items-center gap-2">{[<MessageSquareText key="a" className="size-4 text-[#5cf0c8]" />, <Fingerprint key="b" className="size-4 text-[#ffcc6b]" />, <ShieldCheck key="c" className="size-4 text-[#b0a6ff]" />][i]}{tr(x)}</li>
+              {["Codes sent to your phone or email", "Pay your tab from your phone, from anywhere", "Every receipt signed by both sides"].map((x, i) => (
+                <li key={x} className="flex items-center gap-2">{[<MessageSquareText key="a" className="size-4 text-[#5cf0c8]" />, <Smartphone key="b" className="size-4 text-[#ffcc6b]" />, <ShieldCheck key="c" className="size-4 text-[#b0a6ff]" />][i]}{tr(x)}</li>
               ))}
             </ul>
             <Clock />
@@ -284,7 +284,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                       ))}
                     </ul>
                     <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4 text-[12.5px] text-ink-soft">
-                      <span className="flex items-center gap-1.5"><Lock className="size-3.5" />{tr("Secured by codes, PIN and fingerprint")}</span>
+                      <span className="flex items-center gap-1.5"><Lock className="size-3.5" />{tr("Secured by one-time codes and your PIN")}</span>
                       <button onClick={() => { setRole("admin"); setStep("admin"); setErr(""); }} className="shrink-0 font-semibold text-ink-soft underline-offset-4 hover:text-ink hover:underline">{tr("Admin console")}</button>
                     </div>
                   </>

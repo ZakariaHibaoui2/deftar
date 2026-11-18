@@ -1,10 +1,11 @@
 "use client";
 import { money } from "@/lib/money";
 import { useEffect, useState } from "react";
-import { Check, Clock, Copy, CreditCard, LoaderCircle, QrCode, ShieldCheck, Wallet } from "lucide-react";
+import { Check, Clock, Copy, CreditCard, LoaderCircle, QrCode, ShieldCheck, Wallet, Send } from "lucide-react";
 import { motion } from "motion/react";
 import { LangSwitch, useT } from "@/lib/i18n";
 import { type Checkout } from "@/lib/live/model";
+import { useLive } from "@/lib/live/client";
 import { api, useMe } from "./auth-client";
 import { DotMoney, PrimaryButton, RealQR, useNow } from "./kit";
 import { useBaseUrl } from "./use-base-url";
@@ -57,6 +58,7 @@ export function CheckoutQR({ initial, onNew }: { initial: Checkout; onNew: () =>
       {paid ? <Check className="size-4" /> : <Clock className="size-4" />}{t(paid ? "Payment received" : expired ? "QR expired" : "Waiting for the customer")}
     </div>
     <DotMoney value={checkout.amount} className="justify-center text-[48px]" color="#fff" />
+    {initial.customerId && !paid && !expired && <p className="mx-auto flex max-w-xs items-center justify-center gap-1.5 text-[13px] text-mint"><Send className="size-3.5 rtl:-scale-x-100" />{t("Also sent to the customer's app: they can pay from anywhere.")}</p>}
     <div className="relative mx-auto w-fit">
       <div className="absolute -inset-3 rounded-[36px] bg-mint/15 blur-xl" aria-hidden />
       {paid ? <div className="relative grid size-[250px] place-items-center rounded-[28px] border border-mint/30 bg-mint-soft"><Mascot mood="happy" size={180} /></div>
@@ -64,7 +66,7 @@ export function CheckoutQR({ initial, onNew }: { initial: Checkout; onNew: () =>
         : <motion.div initial={{ scale: 0.92, rotateX: 8 }} animate={{ scale: 1, rotateX: 0 }} className="relative rounded-[28px] bg-white p-5 shadow-[0_22px_60px_-15px_#000]">{url ? <RealQR value={url} size={220} /> : <LoaderCircle className="m-20 size-8 animate-spin text-black" />}</motion.div>}
     </div>
     {paid && <p className="mx-auto max-w-xs text-[14px] text-ink-soft">{t("The receipt is saved. Your customer can leave with their shopping.")}</p>}
-    {!paid && !expired && <p className="text-[12px] text-saffron" dir="ltr">{t("Expires in")} {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</p>}
+    {!paid && !expired && <p className="text-[12px] text-saffron" dir="ltr">{t("Expires in")} {seconds >= 3600 ? `${Math.floor(seconds / 3600)} h ${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")} min` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</p>}
     <BasketLines checkout={checkout} />
     {error && <p role="alert" className="text-[13px] text-stamp-deep">{t(error)}</p>}
     {!paid && !expired && <div className="flex items-center justify-center gap-4 text-[13px]">
@@ -79,6 +81,7 @@ export function CheckoutPayment({ id }: { id: string }) {
   const t = useT();
   const { checkout, error } = useCheckout(id);
   const { me } = useMe();
+  const shopName = useLive().state?.merchant.name ?? "";
   const now = useNow(1000);
   const [method, setMethod] = useState<"qr" | "wallet">("qr");
   const [busy, setBusy] = useState(false);
@@ -96,7 +99,7 @@ export function CheckoutPayment({ id }: { id: string }) {
   return <div className="app-modern min-h-dvh px-4 py-5 text-ink sm:py-10">
     <header className="mx-auto flex max-w-lg items-center justify-between"><a className="font-serif text-2xl" href="/">Dafter</a><LangSwitch /></header>
     <main className="glass-strong mx-auto mt-6 max-w-lg rounded-[32px] p-5 sm:p-7">
-      <div className="mb-4 flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-mint-soft text-mint-deep"><ShieldCheck className="size-6" /></span><div><h1 className="text-[22px] font-semibold">{t(paid ? "Payment received" : "Pay your shopping")}</h1><p className="text-[13px] text-ink-soft">{t("Hanout Si Ahmed")}</p></div></div>
+      <div className="mb-4 flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-mint-soft text-mint-deep"><ShieldCheck className="size-6" /></span><div><h1 className="text-[22px] font-semibold">{t(paid ? "Payment received" : "Pay your shopping")}</h1><p className="text-[13px] text-ink-soft">{shopName}</p></div></div>
       {!checkout ? <p role="status">{error ? t(error) : t("Loading…")}</p> : <>
         {paid && <div className="flex justify-center"><Mascot mood="happy" size={130} /></div>}
         <DotMoney value={checkout.amount} className="mb-5 text-[48px]" color="#fff" />

@@ -22,6 +22,7 @@ import { Companion, DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
 import { ShopPhoto } from "./shop-photo";
 import { NotifySettings } from "./notify-settings";
 import { ShopShelf } from "./items";
+import { PaymentRequests } from "./payment-requests";
 
 type TabId = "tab" | "pay" | "pass";
 const dhs = (n: number) => money(n);
@@ -201,6 +202,9 @@ function MyTab({ s, id, cards, newCard, signedIn, onSign, onPay, onTopUp, onRece
           <span className="absolute -bottom-0.5 -end-0.5 grid size-5 place-items-center rounded-full bg-majorelle text-white ring-2 ring-[#070820]"><Settings className="size-3" /></span>
         </button>
       </ScreenHead>
+
+      {/* QRs the shop addressed to me: pay remotely, no scan needed (first thing on the screen) */}
+      <PaymentRequests />
 
       {/* the two numbers that matter */}
       <div className="mt-5 grid gap-3 @min-[620px]:grid-cols-[1.2fr_1fr]">

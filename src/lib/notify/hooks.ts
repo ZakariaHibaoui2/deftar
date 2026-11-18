@@ -38,6 +38,13 @@ export function onLedgerAction(a: Action, s: LiveState) {
   const entry = (id: string) => s.entries.find((e) => e.id === id);
   const bal = (c: string) => Math.max(0, balanceOf(s, c));
   switch (a.type) {
+    case "createCheckout": {
+      // a QR addressed to one customer: they can also pay it remotely from the link in this email
+      if (!a.customerId) return;
+      const c = s.checkouts?.find((x) => x.id === a.id);
+      if (!c) return;
+      return mail({ customerId: a.customerId }, "payment_request", { shop, amount: c.amount, lines: c.lines, link: `/pay/${c.id}`, at: c.expiresAt }, `payment_request:${c.id}`);
+    }
     case "addCredit": {
       const e = entry(a.id);
       mail({ customerId: a.customerId }, "credit_added", { shop, amount: e?.amount ?? a.amount, balance: bal(a.customerId), lines: e?.lines, ref: a.id, at: e?.createdAt }, `credit_added:${a.id}`);

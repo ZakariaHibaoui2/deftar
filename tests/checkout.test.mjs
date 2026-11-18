@@ -32,7 +32,12 @@ test("checkout uses the basket total, persists receipt, and does not repay old c
 test("checkout expires, prevents wrong-customer payment, and cannot be paid twice by another account", () => {
   const state = create(seedState(now), { customerId: "c-fatima" }).state;
   const action = { type: "payCheckout", checkoutId: "test-order", customerId: "c-fatima", method: "qr" };
-  assert.match(applyAction(state, action, now + 600000).error, /expired/);
+  // addressed to one customer: payable remotely for 24 h, then expired
+  assert.equal(applyAction(state, action, now + 600000).error, undefined);
+  assert.match(applyAction(state, action, now + 24 * 3600_000 + 1).error, /expired/);
+  // an anonymous counter QR still expires after 10 minutes
+  const counter = create(seedState(now)).state;
+  assert.match(applyAction(counter, { ...action, customerId: "c-fatima" }, now + 600000 + 1).error, /expired/);
   assert.match(applyAction(state, { ...action, customerId: "c-omar" }, now).error, /another customer/);
   const paid = applyAction(state, action, now).state;
   assert.match(applyAction(paid, { ...action, customerId: "c-omar" }, now).error, /another customer/);

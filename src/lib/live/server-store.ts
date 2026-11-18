@@ -134,6 +134,15 @@ export function addCustomerServer(c: { id: string; name: string; phone: string; 
   return dispatch({ type: "addCustomer", ...c });
 }
 
+/** Open, unexpired payment requests addressed to one customer (sent only to that customer, never broadcast). */
+export async function openCheckoutsFor(customerId: string) {
+  const s = store();
+  await s.loaded;
+  const now = Date.now();
+  return (s.state.checkouts ?? []).filter((c) => c.customerId === customerId && c.status === "open" && c.expiresAt > now)
+    .map((c) => ({ id: c.id, amount: c.amount, lines: c.lines, createdAt: c.createdAt, expiresAt: c.expiresAt, shop: s.state.merchant.name }));
+}
+
 export async function checkoutById(id: string) {
   const s = store();
   await s.loaded;

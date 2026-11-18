@@ -54,7 +54,8 @@ export async function POST(req: Request) {
     await mutate((d) => { d.users = d.users.filter((u) => u.id !== reserved.id); });
     return fail(live.error ?? "Could not create your account", 422);
   }
-  mail({ uid: reserved.id }, "welcome", { name }, `welcome:${reserved.id}`, lang);
+  // welcome email confirming the details saved on the account (sent when the account has a verified email)
+  mail({ uid: reserved.id }, "welcome", { name, account: { contact: tok.target, contactKind: tok.channel === "phone" ? "phone" : "email", role: asOwner ? "shop" : "customer", lang, since: reserved.createdAt } }, `welcome:${reserved.id}`, lang);
   const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: reserved.id, customerId });
   return json({ ok: true, user: toPublic(reserved) }, 200, cookie);
 }

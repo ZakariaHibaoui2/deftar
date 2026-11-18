@@ -14,9 +14,14 @@ const data = {
   lines: [{ name: "Milk 1L", qty: 2, price: 7 }, { name: "Olive oil 1L", qty: 1, price: 72.5 }], item: "Argan oil 250ml", price: 95,
   description: "Cold-pressed, from Essaouira.", what: "signin", detail: "SMS code",
 };
-const cases = [["welcome", "ar"], ["purchase", "fr"], ["purchase", "ar"], ["credit_added", "en"], ["security", "en"], ["item_published", "fr"]];
+// the welcome email only carries the confirmed account details; the payment request links to its basket
+const per = {
+  welcome: { name: "Salma Bennani", account: { contact: "salma@example.test", contactKind: "email", role: "customer", lang: "fr", since: Date.UTC(2026, 10, 18, 9, 5) } },
+  payment_request: { shop: "Hanout Al Baraka", amount: 8.5, lines: [{ name: "Bread", qty: 1, price: 1.5 }, { name: "Milk 1L", qty: 1, price: 7 }], link: "/pay/abc123", at: Date.UTC(2026, 10, 19, 17, 22) },
+};
+const cases = [["welcome", "fr"], ["payment_request", "ar"], ["payment_request", "en"], ["welcome", "ar"], ["purchase", "fr"], ["purchase", "ar"], ["credit_added", "en"], ["security", "en"], ["item_published", "fr"]];
 for (const [kind, lang] of cases) {
-  const m = renderEmail(kind, lang, data, base);
+  const m = renderEmail(kind, lang, per[kind] ?? data, base);
   writeFileSync(path.resolve(out, `${kind}-${lang}.html`), m.html);
   console.log(`${kind}-${lang}	${m.subject}`);
 }

@@ -91,4 +91,11 @@ export const DICT_V6: Dict = {
   "We couldn't deliver a real code to this address yet, so it can't be added.": { ar: "ما قدرناش نوصّلو كود حقيقي لهاد العنوان، دابا ما يمكنش يتزاد.", fr: "Impossible d'envoyer un vrai code à cette adresse pour l'instant, elle ne peut pas être ajoutée." },
   "Couldn't create the PDF. Please try again.": { ar: "ما قدرناش نوجدو PDF. عاود جرّب.", fr: "Impossible de créer le PDF. Réessayez." },
   "Invalid item": { ar: "هاد السلعة ما صالحةش", fr: "Article invalide" },
+  // remote payment requests, login page
+  "{shop} asks you to pay {amount}": { ar: "{shop} كيطلب منك تخلّص {amount}", fr: "{shop} vous demande de payer {amount}" },
+  "Payment requests": { ar: "طلبات الخلاص", fr: "Demandes de paiement" },
+  "Pay before {time}": { ar: "خلّص قبل {time}", fr: "À payer avant {time}" },
+  "Also sent to the customer's app: they can pay from anywhere.": { ar: "تصيفط حتى للتطبيق ديال الزبون: يقدر يخلّص من أي بلاصة.", fr: "Aussi envoyé dans l'app du client : il peut payer de n'importe où." },
+  "Secured by one-time codes and your PIN": { ar: "محمي بكودات ديال مرة وحدة والكود السري ديالك", fr: "Sécurisé par codes à usage unique et votre PIN" },
+  "Pay your tab from your phone, from anywhere": { ar: "خلّص الكريدي من التيليفون ديالك، من أي بلاصة", fr: "Payez votre carnet depuis votre téléphone, de partout" },
 };

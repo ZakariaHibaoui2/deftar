@@ -49,6 +49,10 @@ export const CATALOG: { name: string; price: number; emoji: string }[] = [
   { name: "Phone top-up 20", price: 20, emoji: "📱" },
 ];
 
+/** A QR shown at the counter expires fast; one sent to a named customer can be paid remotely for a day. */
+export const CHECKOUT_COUNTER_MS = 10 * 60_000;
+export const CHECKOUT_REMOTE_MS = 24 * 3600_000;
+
 export const linesTotal = (l: ReceiptLine[]) => Math.round(l.reduce((a, x) => a + x.qty * x.price, 0) * 100) / 100;
 
 export type Customer = {
@@ -301,7 +305,7 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
       const lines = a.lines.map((l) => ({ name: l.name.trim(), qty: l.qty, price: round2(l.price) }));
       const amount = linesTotal(lines);
       if (!money(amount)) return fail(s, "Enter an amount above 0");
-      const checkout: Checkout = { id: a.id, customerId: a.customerId, amount, lines, createdAt: now, expiresAt: now + 10 * 60_000, status: "open" };
+      const checkout: Checkout = { id: a.id, customerId: a.customerId, amount, lines, createdAt: now, expiresAt: now + (a.customerId ? CHECKOUT_REMOTE_MS : CHECKOUT_COUNTER_MS), status: "open" };
       return ok({ ...s, checkouts: [...(s.checkouts ?? []).filter((c) => c.status === "paid" || c.expiresAt > now), checkout] });
     }
     case "payCheckout": {
