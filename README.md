@@ -43,9 +43,9 @@ Keep credentials in the environment file. See [notification setup](docs/NOTIFICA
 
 | Purpose | Variables |
 | --- | --- |
-| Email (Resend) | `RESEND_API_KEY`, `DAFTER_EMAIL_FROM`, optional `DAFTER_EMAIL_REPLY_TO` |
+| Email (Gmail SMTP or Resend) | `SMTP_USER` + `SMTP_PASS`, or `RESEND_API_KEY`; `DAFTER_EMAIL_FROM`, optional `DAFTER_EMAIL_REPLY_TO` |
 | Email simulation | `EMAIL_DRY_RUN=1` logs queued account emails instead of sending |
-| SMS | `SMS_PROVIDER`, selected Twilio or Infobip credentials from `.env.example` |
+| SMS | `SMS_PROVIDER=android` (default; SMS Gateway for Android credentials), or Twilio/Infobip credentials from `.env.example` |
 | WhatsApp | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` |
 | SMS/WhatsApp simulation | `NOTIFY_DRY_RUN=1` (default); set `0` with configured providers for real delivery |
 | Public links/callbacks | `PUBLIC_BASE_URL` |
@@ -55,8 +55,10 @@ Keep credentials in the environment file. See [notification setup](docs/NOTIFICA
 Without configured providers, real phone/email ownership verification cannot
 complete. Leave `DAFTER_ALLOW_SCREEN_CODES` unset on the real app; disposable test
 servers explicitly enable it. `EMAIL_DRY_RUN` controls queued account emails;
-login email codes still use Resend when its key is configured. Provider acceptance
+login email codes use the configured SMTP or Resend provider. Provider acceptance
 and simulated delivery checks do not prove arrival on a real phone or in an inbox.
+
+For the selected free always-on deployment, see [Oracle Cloud setup](docs/DEPLOY-ORACLE.md).
 
 ## Run it on your computer (teammates)
 

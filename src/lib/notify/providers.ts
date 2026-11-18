@@ -17,7 +17,7 @@ export function notifyConfig() {
       base: (e.WHATSAPP_API_BASE || "https://graph.facebook.com").replace(/\/$/, ""),
     },
     sms: {
-      provider: (e.SMS_PROVIDER || "twilio") as "twilio" | "infobip" | "android",
+      provider: (e.SMS_PROVIDER || "android") as "twilio" | "infobip" | "android",
       twilioSid: e.TWILIO_ACCOUNT_SID || "",
       twilioToken: e.TWILIO_AUTH_TOKEN || "",
       twilioFrom: e.TWILIO_FROM || "",
