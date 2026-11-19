@@ -46,3 +46,6 @@ lint.json
 
 !.env.example
 __pycache__/
+
+# README screenshot inputs (regenerate with scripts/readme-shots.py)
+/docs/readme/raw/
