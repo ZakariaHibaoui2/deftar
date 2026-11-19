@@ -59,8 +59,8 @@ export async function createReceiptPdf(s: LiveState, e: Entry, options: ReceiptO
   const t: Translate = (key, vars) => (lang && labels[key] ? labels[key][lang] : options.t(key, vars));
   const style = getComputedStyle(document.documentElement);
   const font = [style.getPropertyValue("--font-plex-ar"), style.getPropertyValue("--font-geist-sans"), "sans-serif"].filter((x) => x.trim()).join(",");
-  await document.fonts.load(`500 16px ${font}`, "دفتر Receipt");
-  await document.fonts.ready;
+  // fonts are a nicety: a phone that can't load them still gets its PDF (with system fonts)
+  try { await document.fonts.load(`500 16px ${font}`, "دفتر Receipt"); await document.fonts.ready; } catch { /* system font */ }
   const canvas = document.createElement("canvas");
   canvas.width = W * SCALE; canvas.height = H * SCALE;
   const ctx = canvas.getContext("2d");

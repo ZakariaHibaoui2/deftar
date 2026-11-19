@@ -23,7 +23,14 @@ export function ReceiptDownload({ s, e, code }: { s: LiveState; e: Entry; code: 
     if (busy) return;
     setBusy(true); setError(false);
     try {
-      const { createReceiptPdf } = await import("@/lib/receipt-pdf");
+      let mod: typeof import("@/lib/receipt-pdf");
+      try { mod = await import("@/lib/receipt-pdf"); }
+      catch (err) {
+        // this page is from an older version of the app (a new one was deployed): reload once to get it
+        if (!sessionStorage.getItem("dafter-reloaded")) { sessionStorage.setItem("dafter-reloaded", "1"); window.location.reload(); return; }
+        throw err;
+      }
+      const { createReceiptPdf } = mod;
       const blob = await createReceiptPdf(s, e, { t, rtl: dir === "rtl", locale: lang === "ar" ? "ar-MA" : lang === "fr" ? "fr-MA" : "en-GB", code });
       const url = URL.createObjectURL(blob);
       urls.current.push(url);
@@ -34,7 +41,7 @@ export function ReceiptDownload({ s, e, code }: { s: LiveState; e: Entry; code: 
       document.body.append(link); link.click(); link.remove();
       // Keep the explicit link alive until unmount. On mobile it offers a fresh
       // user gesture if the browser opens PDFs instead of downloading them.
-    } catch { setError(true); }
+    } catch (err) { console.error("[receipt-pdf]", err); setError(true); }
     finally { setBusy(false); }
   };
   return <div className="mt-3 text-[13px] text-ink">

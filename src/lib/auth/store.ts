@@ -18,6 +18,8 @@ export type User = {
   lang?: "ar" | "fr" | "en";
   pinHash: string;
   pinSalt: string;
+  /** fingerprint / face sign-in keys (one per phone); public keys only */
+  passkeys?: import("./passkey").Passkey[];
   cards: Card[];
   createdAt: number;
 };

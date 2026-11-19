@@ -15,6 +15,12 @@ fi
 # 1. consistent backup of the data before switching (root-owned helper, keeps the last 10)
 sudo /usr/local/bin/dafter-backup
 
+# Keep the previous releases' static files too: a phone that still has an older page open can then load its
+# lazy chunks (receipt PDF, sheets…) instead of failing after a deploy. Never overwrites this release's files.
+for old in $(ls -1dt "$ROOT"/releases/*/ | head -4); do
+  old=${old%/}; [ "$old" = "$NEW" ] || [ ! -d "$old/.next/static" ] || cp -rn "$old/.next/static/." "$NEW/.next/static/" 2>/dev/null || true
+done
+
 # Next.js cache (resized images etc.) goes to a writable folder outside the read-only release
 mkdir -p "$NEW/.next" && rm -rf "$NEW/.next/cache" && ln -sfn /var/cache/dafter "$NEW/.next/cache"
 

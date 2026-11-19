@@ -317,6 +317,62 @@ export const DICT_SHARED: Dict = {
     "ar": "الحانوت الجديد كيبان هنا غير يزيدك.",
     "fr": "Une nouvelle boutique apparaît ici dès qu'elle t'ajoute."
   },
+  "SMS & email": {
+    "ar": "SMS والإيميل",
+    "fr": "SMS et e-mail"
+  },
+  "Send the reminder automatically (SMS)": {
+    "ar": "صيفط التذكير أوتوماتيكيا (SMS)",
+    "fr": "Envoyer le rappel automatiquement (SMS)"
+  },
+  "Continue as {v}": {
+    "ar": "كمّل ب {v}",
+    "fr": "Continuer en tant que {v}"
+  },
+  "Touch the fingerprint sensor": {
+    "ar": "حط صبعك على البصمة",
+    "fr": "Touchez le capteur d'empreinte"
+  },
+  "Sign in with your fingerprint next time?": {
+    "ar": "تدخل بالبصمة المرة الجاية؟",
+    "fr": "Se connecter avec l'empreinte la prochaine fois ?"
+  },
+  "One touch instead of a code and your PIN. Your fingerprint never leaves this phone.": {
+    "ar": "لمسة وحدة بلاصة الكود والكود السري. البصمة ديالك ما كتخرجش من هاد التيليفون.",
+    "fr": "Une touche au lieu d'un code et de votre PIN. Votre empreinte ne quitte jamais ce téléphone."
+  },
+  "Use my fingerprint": {
+    "ar": "ستعمل البصمة ديالي",
+    "fr": "Utiliser mon empreinte"
+  },
+  "Not now": {
+    "ar": "ماشي دابا",
+    "fr": "Pas maintenant"
+  },
+  "Fingerprint wasn't set up": {
+    "ar": "البصمة ما تسجلاتش",
+    "fr": "L'empreinte n'a pas été configurée"
+  },
+  "Fingerprint not recognised": {
+    "ar": "البصمة ما تعرفاتش",
+    "fr": "Empreinte non reconnue"
+  },
+  "This fingerprint isn't linked to a Dafter account on this phone. Sign in with your code.": {
+    "ar": "هاد البصمة ما مربوطاش بحساب دفتر فهاد التيليفون. دخل بالكود.",
+    "fr": "Cette empreinte n'est liée à aucun compte Dafter sur ce téléphone. Connectez-vous avec votre code."
+  },
+  "This request expired. Try again.": {
+    "ar": "الطلب سالا الوقت ديالو. عاود.",
+    "fr": "Cette demande a expiré. Réessayez."
+  },
+  "Your fingerprint wasn't checked": {
+    "ar": "البصمة ما تشافتش",
+    "fr": "Votre empreinte n'a pas été vérifiée"
+  },
+  "This key was used elsewhere. Sign in with your code.": {
+    "ar": "هاد المفتاح تستعمل فبلاصة أخرى. دخل بالكود.",
+    "fr": "Cette clé a été utilisée ailleurs. Connectez-vous avec votre code."
+  },
   "Forgot your PIN?": {
     "ar": "نسيتي الكود السري؟",
     "fr": "PIN oublié ?"

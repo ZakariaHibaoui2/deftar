@@ -4,7 +4,7 @@ import { digitsOnly } from "@/lib/digits";
 import { useT, LangSwitch, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Fingerprint, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { InstallApp } from "@/components/install-app";
@@ -13,11 +13,12 @@ import { useLive } from "@/lib/live/client";
 import { inputCls, PrimaryButton, useNow } from "./kit";
 import { PinPad } from "./customer";
 import { api, fetchMe, type Me, type Preview } from "./auth-client";
+import { fingerprintAvailable, registerFingerprint, savedPasskey, signInWithFingerprint, type SavedPasskey } from "./passkey-client";
 import { ClickFxLayer, Companion, DotMatrix, fx, Mascot, Symbiote, type MascotMood } from "./fx2";
 import { LoopVideo, MEDIA } from "./media";
 
 type Role = "customer" | "shop" | "admin";
-type Step = "roles" | "enter" | "code" | "profile" | "pin" | "newpin" | "open-shop" | "admin";
+type Step = "roles" | "enter" | "code" | "profile" | "pin" | "newpin" | "open-shop" | "admin" | "fp-offer";
 const ease = [0.16, 1, 0.3, 1] as const;
 
 /** kept for older imports; sessions now live in a secure server cookie */
@@ -97,6 +98,16 @@ const ROLES: { id: Role; title: string; sub: string; icon: typeof Store; hero: s
 export function LoginPage({ me }: { me?: Me | null } = {}) {
   const tr = useT();
   const { lang } = useLang();
+  // already signed in on this device (e.g. after the phone's back button): go straight back into the app
+  useEffect(() => {
+    if (me) return; // the start screen already decided
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("role") === "admin" || q.get("switch")) return;
+    fetchMe().then((m) => {
+      if (m.customerId && !m.shop) window.location.replace("/c");
+      else if (m.shop && !m.customerId) window.location.replace("/m");
+    }).catch(() => {});
+  }, [me]);
   const live = useLive();
   const [role, setRole] = useState<Role | null>(null);
   const [step, setStep] = useState<Step>("roles");
@@ -131,9 +142,37 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   const done = (fallback: string) => {
     setOk(true); setBusy(false);
     fx.burst("success"); fx.react("happy");
-    window.setTimeout(() => window.location.assign(next && next.startsWith("/") ? next : fallback), 650);
+    window.setTimeout(() => window.location.replace(next && next.startsWith("/") ? next : fallback), 650);
   };
   const fail = (e?: string) => { setErr(e || "Something went wrong"); setBusy(false); fx.react("sad"); };
+
+  // fingerprint sign-in: after the first sign-in, one touch replaces the phone code and the PIN
+  const [fp, setFp] = useState<{ available: boolean; saved: SavedPasskey | null }>({ available: false, saved: null });
+  const [fpDest, setFpDest] = useState<{ dest: string; uid: string; name: string; role: "customer" | "shop" } | null>(null);
+  useEffect(() => { fingerprintAvailable().then((available) => setFp({ available, saved: savedPasskey() })); }, []);
+  const finish = async (dest: string) => {
+    if (!fp.available) return done(dest);
+    const m = await fetchMe().catch(() => null);
+    const uid = m?.user?.id;
+    if (!uid || fp.saved?.uid === uid) return done(dest);
+    // "Not now" is remembered on this phone: ask once, never nag
+    try { const no = localStorage.getItem("dafter-fp-declined"); if (no === uid || no === "*") return done(dest); } catch { /* ignore */ }
+    setFpDest({ dest, uid, name: m?.user?.name ?? "", role: dest === "/m" ? "shop" : "customer" });
+    setStep("fp-offer"); setBusy(false);
+  };
+  const turnOnFingerprint = async () => {
+    if (!fpDest) return;
+    setBusy(true); setErr("");
+    const r = await registerFingerprint({ uid: fpDest.uid, name: fpDest.name, role: fpDest.role });
+    if (!r.ok) { setBusy(false); setErr(r.error ?? "Fingerprint wasn't set up"); return; }
+    done(fpDest.dest);
+  };
+  const fingerprintLogin = async () => {
+    setBusy(true); setErr("");
+    const r = await signInWithFingerprint();
+    if (!r.ok) { setFp((v) => ({ ...v, saved: savedPasskey() })); return fail(r.error ?? "Fingerprint not recognised"); }
+    done(r.shop && !r.customerId ? "/m" : "/c");
+  };
 
   const sendCode = async () => {
     setBusy(true); setErr("");
@@ -143,9 +182,9 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   };
   // after a real sign-in: customers open their karné; owners open their shop (or set it up the first time)
   const signedIn = async () => {
-    if (role !== "shop") return done("/c");
+    if (role !== "shop") return finish("/c");
     const m = await fetchMe();
-    if (m.shop) return done("/m");
+    if (m.shop) return finish("/m");
     // every shop account runs its own shop: the first time, open it
     setName((v) => v || m.user?.name || ""); setStep("open-shop"); setBusy(false);
   };
@@ -153,7 +192,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     setBusy(true); setErr("");
     const r = await live.send({ type: "openShop", name: shopName, city, owner: name, ownerUid: "" });
     if (!r.ok) return fail(r.error);
-    done("/m");
+    finish("/m");
   };
   const adminLogin = async () => {
     setBusy(true); setErr("");
@@ -284,6 +323,16 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                 {step === "roles" && (
                   <>
                     {continueAs}
+                    {fp.available && fp.saved && (
+                      <button type="button" onClick={fingerprintLogin} disabled={busy} className="press mb-5 flex w-full items-center gap-4 rounded-[24px] border border-[#5cf0c8]/35 bg-[#5cf0c8]/10 p-4 text-start transition-colors hover:bg-[#5cf0c8]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5cf0c8] disabled:opacity-60">
+                        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#5cf0c8]/20 text-[#5cf0c8]">{busy ? <LoaderCircle className="size-7 animate-spin" /> : <Fingerprint className="size-8" />}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[17px] font-semibold">{tr("Continue as {v}", { v: fp.saved.name.split(" ")[0] })}</span>
+                          <span className="block text-[13px] text-ink-soft">{tr("Touch the fingerprint sensor")}</span>
+                        </span>
+                      </button>
+                    )}
+                    {fp.available && fp.saved && err && <p role="alert" className="-mt-3 mb-4 text-center text-[13px] text-stamp">{tr(err)}</p>}
                     <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.045em]">{tr("Welcome to Dafter")}</h1>
                     <p className="mt-1 text-[15px] text-ink-soft">{tr("Who is signing in?")}</p>
                     <ul className="mt-5 grid gap-3">
@@ -375,6 +424,17 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     {err && <ErrLine text={tr(err)} center />}
                     <PrimaryButton className="mt-5" disabled={shopName.trim().length < 2 || busy} onClick={openShop}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Store className="size-4" />}{tr("Open my shop")}</PrimaryButton>
                   </>
+                )}
+
+                {step === "fp-offer" && fpDest && (
+                  <div className="text-center">
+                    <span className="mx-auto grid size-20 place-items-center rounded-[28px] bg-[#5cf0c8]/15 text-[#5cf0c8]"><Fingerprint className="size-11" /></span>
+                    <h1 className="mt-5 text-[26px] font-semibold leading-tight tracking-[-0.04em]">{tr("Sign in with your fingerprint next time?")}</h1>
+                    <p className="mx-auto mt-2 max-w-sm text-[15px] text-ink-soft">{tr("One touch instead of a code and your PIN. Your fingerprint never leaves this phone.")}</p>
+                    {err && <p role="alert" className="mt-3 text-[13px] text-stamp">{tr(err)}</p>}
+                    <PrimaryButton className="mt-6" disabled={busy} onClick={turnOnFingerprint}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}{tr("Use my fingerprint")}</PrimaryButton>
+                    <button type="button" onClick={() => { try { localStorage.setItem("dafter-fp-declined", fpDest.uid); } catch { /* ignore */ } done(fpDest.dest); }} disabled={busy} className="press mt-3 w-full rounded-2xl py-3 text-[15px] font-semibold text-ink-soft hover:text-ink">{tr("Not now")}</button>
+                  </div>
                 )}
 
                 {step === "admin" && (

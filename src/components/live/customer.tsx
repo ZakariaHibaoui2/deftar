@@ -5,7 +5,7 @@ import { useLang, useT } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
 import { Receipt } from "./receipt";
-import { api, brandLabel, fetchMe, logout, useMe, type Card, type Preview } from "./auth-client";
+import { api, brandLabel, fetchMe, logout, useBackButtonLogout, useMe, type Card, type Preview } from "./auth-client";
 import { ProfileSheet } from "./profile";
 import { PreviewBubble } from "./login";
 import { ArrowDownLeft, ArrowUpRight, BadgeCheck, Check, ChevronRight, CreditCard, Delete, Fingerprint, KeyRound, LoaderCircle, LogOut, Mail, MessageSquareText, Plus, QrCode, ReceiptText, Settings, ShieldCheck, Sparkles, Store, Users, Wallet } from "lucide-react";
@@ -37,6 +37,7 @@ export function CustomerLive() {
 }
 
 function Customer() {
+  useBackButtonLogout("customer");
   const tr = useT();
   const live = useLive();
   const toast = useToast();

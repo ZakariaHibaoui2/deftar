@@ -48,3 +48,25 @@ export async function logout(scope: "all" | "customer" | "staff" = "all", opts: 
 }
 
 export const brandLabel = (b: Card["brand"]) => ({ visa: "Visa", mastercard: "Mastercard", cmi: "CMI", other: "Card" })[b];
+
+/**
+ * The phone's back button inside the app used to leave it (to the sign-in screen), which felt like being logged out.
+ * Now "back" from the app's main screen asks "Are you sure you want to log out?": Yes logs out, No stays.
+ */
+export function useBackButtonLogout(scope: "customer" | "staff") {
+  useEffect(() => {
+    const guard = () => window.history.pushState({ dafterGuard: true }, "", window.location.href);
+    guard();
+    let asking = false;
+    const onPop = async () => {
+      if (asking) return;
+      asking = true;
+      const yes = await confirmLogout();
+      asking = false;
+      if (yes) void logout(scope, { confirm: false });
+      else guard();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [scope]);
+}

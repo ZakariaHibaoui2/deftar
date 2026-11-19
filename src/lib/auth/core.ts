@@ -10,7 +10,8 @@ export const RESEND_AFTER_MS = 30_000;
 export const MAX_SENDS_PER_HOUR = 6;
 export const PIN_MAX_FAILS = 5;
 export const PIN_LOCK_MS = 10 * 60_000;
-export const SESSION_TTL_MS = 7 * 24 * 3600_000;
+// stay signed in on your own phone; the fingerprint brings you back in when it runs out
+export const SESSION_TTL_MS = 60 * 24 * 3600_000;
 export const SIGNUP_TOKEN_TTL_MS = 15 * 60_000;
 
 export type Channel = "email" | "phone";

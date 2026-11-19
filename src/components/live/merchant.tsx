@@ -17,7 +17,7 @@ import {
 import { AppShell, ConnectionPill, DotMoney, Tilt3D, ease, Field, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useToast } from "./kit";
 import { useBaseUrl } from "./use-base-url";
 import { useRequireRole } from "./login";
-import { logout, api } from "./auth-client";
+import { logout, api, useBackButtonLogout } from "./auth-client";
 import { CheckoutQR } from "./checkout";
 import { TransactionDatabase } from "./transactions";
 import { DotMatrix, fx, SnowGlobe } from "./fx2";
@@ -40,6 +40,7 @@ export function MerchantLive() {
 }
 
 function Merchant() {
+  useBackButtonLogout("staff");
   const tr = useT();
   const allowed = useRequireRole("shop");
   const live = useLive();

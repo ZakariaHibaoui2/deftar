@@ -44,8 +44,19 @@ export function useInstall() {
 /** Registers the service worker that makes Dafter installable (production only). */
 export function RegisterSW() {
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    // after a deploy, a page that stayed open may ask for code that changed: reload once to get the new version
+    const stale = (msg: string) => /ChunkLoadError|Loading chunk|dynamically imported module|Importing a module script failed/i.test(msg);
+    const reloadOnce = (msg: string) => {
+      if (!stale(msg)) return;
+      try { if (sessionStorage.getItem("dafter-reloaded")) return; sessionStorage.setItem("dafter-reloaded", "1"); } catch { /* ignore */ }
+      window.location.reload();
+    };
+    const onErr = (e: ErrorEvent) => reloadOnce(String(e.message || e.error));
+    const onRej = (e: PromiseRejectionEvent) => reloadOnce(String((e.reason as Error)?.message ?? e.reason));
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onRej);
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    return () => { window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onRej); };
   }, []);
   return null;
 }

@@ -6,9 +6,9 @@
  * gets it without wiring: Escape, a tap outside and "Stay" cancel; focus starts on "Stay".
  */
 const COPY = {
-  ar: { title: "تخرج من دفتر؟", body: "باش ترجع، غادي تحتاج النمرة ولا الإيميل والكود السري.", stay: "بقى", out: "خروج" },
-  fr: { title: "Se déconnecter de Dafter ?", body: "Pour revenir, il faudra ton téléphone ou ton e-mail et ton PIN.", stay: "Rester", out: "Se déconnecter" },
-  en: { title: "Log out of Dafter?", body: "To come back, you'll need your phone or email and your PIN.", stay: "Stay", out: "Log out" },
+  ar: { title: "متأكد بغيتي تخرج؟", body: "باش ترجع، غادي تحتاج البصمة ولا النمرة والكود السري.", stay: "لا", out: "إيه، خروج" },
+  fr: { title: "Voulez-vous vraiment vous déconnecter ?", body: "Pour revenir, il faudra votre empreinte, ou votre téléphone et votre PIN.", stay: "Non", out: "Oui, se déconnecter" },
+  en: { title: "Are you sure you want to log out?", body: "To come back, you'll need your fingerprint, or your phone and PIN.", stay: "No", out: "Yes, log out" },
 } as const;
 
 let open: Promise<boolean> | null = null;

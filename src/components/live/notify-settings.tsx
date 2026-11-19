@@ -103,7 +103,7 @@ export function NotifySettings() {
       <p className="mt-1 text-[12px] text-ink-soft">{tr("Get a short message when the shop adds a line, when your payment arrives, and a reminder when it's time to pay.")}</p>
 
       <div className="mt-3 space-y-2">
-        {(["whatsapp", "sms"] as const).map((ch) => {
+        {(["sms"] as const).map((ch) => {
           const C = CH[ch];
           return (
             <div key={ch} className={cn("flex items-center gap-3 rounded-2xl border px-3 py-2.5", p[ch] ? C.ring : "border-white/10 bg-white/[0.03]")}>
@@ -156,26 +156,12 @@ export function NotifySettings() {
 
       {anyOn && (
         <div className="mt-3 space-y-2">
-          {p.whatsapp && p.sms && (
-            <div className="flex items-center gap-2 text-[12px]">
-              <span className="text-ink-soft">{tr("Send first by")}</span>
-              {(["whatsapp", "sms"] as const).map((ch) => (
-                <button key={ch} onClick={() => save({ preferred: ch })} aria-pressed={p.preferred === ch} className={cn("press rounded-full border px-3 py-1 font-semibold", p.preferred === ch ? "border-mint/50 bg-mint/15 text-mint" : "border-white/10 text-ink-soft")}>{CH[ch].name}</button>
-              ))}
-            </div>
-          )}
           {(Object.keys(EVENT_LABEL) as EventId[]).map((e) => (
             <div key={e} className="flex items-center justify-between gap-3 rounded-xl px-1 py-1">
               <span className="text-[13px]">{tr(EVENT_LABEL[e])}</span>
               <Switch on={p.types[e]} busy={busy} label={tr(EVENT_LABEL[e])} onChange={(v) => save({ types: { [e]: v } })} />
             </div>
           ))}
-          {p.whatsapp && (
-            <div className="flex items-center justify-between gap-3 rounded-xl px-1 py-1">
-              <span className="text-[13px]">{tr("SMS if WhatsApp can't reach me")}</span>
-              <Switch on={p.fallbackSms} busy={busy} label={tr("SMS if WhatsApp can't reach me")} onChange={(v) => save({ fallbackSms: v })} />
-            </div>
-          )}
           <button onClick={test} disabled={busy} className="press mt-1 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] py-2.5 text-[13px] font-semibold"><Send className="size-4 rtl:-scale-x-100" />{tr("Send me a test message")}</button>
         </div>
       )}
@@ -198,7 +184,7 @@ export function AutoRemind({ customerId }: { customerId: string }) {
   };
   return (
     <button onClick={go} disabled={busy} data-fx-click className="press mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-saffron/35 bg-saffron/[0.08] py-3 text-[14px] font-semibold">
-      {busy ? <LoaderCircle className="size-4 animate-spin" /> : <BellRing className="size-4 text-saffron" />}{tr("Send the reminder automatically (WhatsApp / SMS)")}
+      {busy ? <LoaderCircle className="size-4 animate-spin" /> : <BellRing className="size-4 text-saffron" />}{tr("Send the reminder automatically (SMS)")}
     </button>
   );
 }
@@ -223,7 +209,7 @@ export function MessagesLog() {
   }, []);
   return (
     <section className="glass mt-4 rounded-[24px] p-4">
-      <h2 className="flex items-center gap-2 text-[16px] font-semibold"><BellRing className="size-4 text-saffron" />{tr("WhatsApp, SMS & email")}{data?.dryRun && <span className="rounded-full border border-saffron/40 px-2 py-0.5 text-[10px] font-semibold text-saffron">DRY RUN</span>}</h2>
+      <h2 className="flex items-center gap-2 text-[16px] font-semibold"><BellRing className="size-4 text-saffron" />{tr("SMS & email")}{data?.dryRun && <span className="rounded-full border border-saffron/40 px-2 py-0.5 text-[10px] font-semibold text-saffron">DRY RUN</span>}</h2>
       {!data ? <p className="mt-2 text-[12px] text-ink-soft">…</p> : !data.items.length ? <p className="mt-2 text-[12px] text-ink-soft">{tr("No messages yet.")}</p> : (
         <ul className="mt-3 divide-y divide-white/[0.06]">
           {data.items.map((m) => {
