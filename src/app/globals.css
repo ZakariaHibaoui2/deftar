@@ -287,3 +287,6 @@ html[lang="ar"] .app-modern [class*="tracking-"] { letter-spacing: 0 !important;
 @keyframes row-fresh { 0% { background-color: rgb(92 240 200 / 0.22); box-shadow: inset 3px 0 0 #5cf0c8; } 100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; } }
 .row-fresh { animation: row-fresh 2.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @media (prefers-reduced-motion: reduce) { .row-fresh { animation-duration: 0.01s; } }
+
+/* the opening animation already played in this app launch: never draw it again */
+html[data-launched] .launch-splash { display: none !important; }

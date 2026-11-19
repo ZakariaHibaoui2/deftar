@@ -40,6 +40,8 @@ def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None, fi
     The fingerprint offer (shown when the machine has a sensor, e.g. Windows Hello) is skipped unless asked for."""
     if not fingerprint_offer:
         page.context.add_init_script("try { localStorage.setItem('dafter-fp-declined', '*') } catch (e) {}")
+    # the opening animation is covered by tests/splash-launch.py; other tests skip it
+    page.context.add_init_script("try { sessionStorage.setItem('dafter-launched', '1') } catch (e) {}")
     page.goto(f"{base}/login?lang={lang}"); page.wait_for_timeout(2200)
     page.get_by_role("button", name=re.compile("I'm a customer" if role == "customer" else "I run a shop")).click(); page.wait_for_timeout(500)
     if email:
