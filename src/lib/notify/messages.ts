@@ -40,15 +40,15 @@ export const MESSAGES: Record<NotifyEvent, EventConfig> = {
       category: "UTILITY",
       body: {
         ar: "{{1}} زاد سطر جديد فالكارني ديالك: {{2}} درهم. الباقي دابا: {{3}} درهم. حلّ تطبيق دفتر باش توقّع عليه.",
-        fr: "{{1}} a ajouté une ligne à votre carnet : {{2}} DH. Solde actuel : {{3}} DH. Ouvrez Dafter pour la signer.",
-        en: "{{1}} added a line to your tab: {{2}} DH. Current balance: {{3}} DH. Open Dafter to sign it.",
+        fr: "{{1}} a ajouté une ligne à votre carnet : {{2}} DH. Solde actuel : {{3}} DH. Ouvrez Deftar pour la signer.",
+        en: "{{1}} added a line to your tab: {{2}} DH. Current balance: {{3}} DH. Open Deftar to sign it.",
       },
       footer: FOOTER,
     },
     sms: {
       ar: "دفتر: {shop} زاد {amount} درهم فالكارني. الباقي {balance} درهم. وقّع فالتطبيق. STOP باش توقف",
-      fr: "Dafter: {shop} a ajouté {amount} DH à votre carnet. Solde {balance} DH. Signez dans l'app. STOP pour vous désinscrire",
-      en: "Dafter: {shop} added {amount} DH to your tab. Balance {balance} DH. Sign it in the app. Reply STOP to opt out",
+      fr: "Deftar: {shop} a ajouté {amount} DH à votre carnet. Solde {balance} DH. Signez dans l'app. STOP pour vous désinscrire",
+      en: "Deftar: {shop} added {amount} DH to your tab. Balance {balance} DH. Sign it in the app. Reply STOP to opt out",
     },
   },
   payment_received: {
@@ -67,8 +67,8 @@ export const MESSAGES: Record<NotifyEvent, EventConfig> = {
     },
     sms: {
       ar: "دفتر: {shop} توصّل ب{amount} درهم. الباقي {balance} درهم. شكراً! STOP باش توقف",
-      fr: "Dafter: {shop} a encaissé {amount} DH. Solde {balance} DH. Merci ! STOP pour vous désinscrire",
-      en: "Dafter: {shop} received {amount} DH. Balance {balance} DH. Thank you! Reply STOP to opt out",
+      fr: "Deftar: {shop} a encaissé {amount} DH. Solde {balance} DH. Merci ! STOP pour vous désinscrire",
+      en: "Deftar: {shop} received {amount} DH. Balance {balance} DH. Thank you! Reply STOP to opt out",
     },
   },
   payment_reminder: {
@@ -80,15 +80,15 @@ export const MESSAGES: Record<NotifyEvent, EventConfig> = {
       category: "UTILITY",
       body: {
         ar: "تذكير من {{1}}: الكريدي ديالك فيه {{2}} درهم. تقدر تخلّص فتطبيق دفتر ولا فالحانوت.",
-        fr: "Rappel de {{1}} : votre carnet est à {{2}} DH. Vous pouvez payer dans Dafter ou au magasin.",
-        en: "Reminder from {{1}}: your tab is at {{2}} DH. You can pay in Dafter or at the shop.",
+        fr: "Rappel de {{1}} : votre carnet est à {{2}} DH. Vous pouvez payer dans Deftar ou au magasin.",
+        en: "Reminder from {{1}}: your tab is at {{2}} DH. You can pay in Deftar or at the shop.",
       },
       footer: FOOTER,
     },
     sms: {
       ar: "دفتر: تذكير من {shop}: الكريدي ديالك {balance} درهم. خلّص فالتطبيق ولا فالحانوت. STOP باش توقف",
-      fr: "Dafter: rappel de {shop}: votre carnet est à {balance} DH. Payez dans l'app ou au magasin. STOP pour vous désinscrire",
-      en: "Dafter: reminder from {shop}: your tab is {balance} DH. Pay in the app or at the shop. Reply STOP to opt out",
+      fr: "Deftar: rappel de {shop}: votre carnet est à {balance} DH. Payez dans l'app ou au magasin. STOP pour vous désinscrire",
+      en: "Deftar: reminder from {shop}: your tab is {balance} DH. Pay in the app or at the shop. Reply STOP to opt out",
     },
   },
 };
@@ -98,8 +98,8 @@ export const OTP = {
   template: "dafter_otp",
   sms: {
     ar: "دفتر: الكود ديالك {code}. صالح 5 دقايق. ما تعطيه لحتى واحد.",
-    fr: "Dafter: votre code est {code}. Valable 5 minutes. Ne le partagez avec personne.",
-    en: "Dafter: your code is {code}. Valid for 5 minutes. Never share it.",
+    fr: "Deftar: votre code est {code}. Valable 5 minutes. Ne le partagez avec personne.",
+    en: "Deftar: your code is {code}. Valid for 5 minutes. Never share it.",
   } as Record<NotifyLang, string>,
 };
 

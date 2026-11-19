@@ -1,4 +1,4 @@
-# Dafter design system
+# Deftar design system
 
 ## App surfaces
 

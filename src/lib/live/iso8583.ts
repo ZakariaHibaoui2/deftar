@@ -1,5 +1,5 @@
 /**
- * ISO 8583 (1987) authorisation messages for a Dafter payment, as the switch would exchange them.
+ * ISO 8583 (1987) authorisation messages for a Deftar payment, as the switch would exchange them.
  * Built deterministically from the ledger line so the same payment always shows the same message.
  * 0100 = authorisation request (acquirer → switch), 0110 = response (switch → acquirer).
  */

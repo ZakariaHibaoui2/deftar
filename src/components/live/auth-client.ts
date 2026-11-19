@@ -39,7 +39,7 @@ export function useMe() {
   return { me, refresh };
 }
 
-/** Signs out after a confirmation ("Log out of Dafter?"), so a mistaken tap never signs anyone out. */
+/** Signs out after a confirmation ("Log out of Deftar?"), so a mistaken tap never signs anyone out. */
 export async function logout(scope: "all" | "customer" | "staff" = "all", opts: { confirm?: boolean } = {}) {
   if (opts.confirm !== false && !(await confirmLogout())) return;
   await api("/api/auth/logout", { scope });

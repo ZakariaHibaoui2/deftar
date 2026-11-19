@@ -1,5 +1,5 @@
 /**
- * Dafter live model: the single source of truth shared by server and clients.
+ * Deftar live model: the single source of truth shared by server and clients.
  * Pure and deterministic: no Date.now / Math.random inside; callers pass `now` and ids.
  */
 
@@ -63,10 +63,10 @@ export type Customer = {
   limit: number;
   since: string;
   pin: string; // demo PIN for the prototype (never do this in production)
-  wallet: number; // money the customer holds in their Dafter wallet (DH)
+  wallet: number; // money the customer holds in their Deftar wallet (DH)
   /** relatives who may pay this tab (one household, several payers) */
   family?: string[];
-  /** who may see this customer's Dafter Pass, for how long (Law 09-08: explicit, time-boxed, revocable) */
+  /** who may see this customer's Deftar Pass, for how long (Law 09-08: explicit, time-boxed, revocable) */
   grants?: Grant[];
 };
 export type Grant = { id: string; lender: string; scope: "score" | "score+totals"; at: number; until: number; revokedAt?: number };
@@ -236,7 +236,7 @@ export function walletBalance(s: LiveState): number {
   return round2(s.entries.filter((x) => x.kind === "payment" && x.status === "settled" && x.source !== "cash").reduce((a, x) => a + x.amount, 0));
 }
 
-/** Dafter Score 300–850 from signed history, co-sign rate and repayments. Explainable on purpose. */
+/** Deftar Score 300–850 from signed history, co-sign rate and repayments. Explainable on purpose. */
 export function scoreOf(s: LiveState): { score: number; factors: { label: string; value: string; weight: number }[] } {
   const credits = s.entries.filter((x) => x.kind === "credit");
   const signed = credits.filter((x) => x.status === "signed").length;
@@ -263,7 +263,7 @@ export function scoreOf(s: LiveState): { score: number; factors: { label: string
 }
 
 /**
- * Score coach: what each concrete action would add to the Dafter Score, computed by re-running scoreOf on a
+ * Score coach: what each concrete action would add to the Deftar Score, computed by re-running scoreOf on a
  * "what if" copy of the ledger. Only actions that actually move the score are returned, best first.
  */
 export function scoreCoach(s: LiveState, now = Date.now()): { action: string; n: number; points: number }[] {

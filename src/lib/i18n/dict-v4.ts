@@ -96,7 +96,7 @@ export const DICT_V4: Dict = {
   "Retrieval reference number (RRN)": { ar: "رقم المرجع (RRN)", fr: "Numéro de référence (RRN)" },
   "Authorisation code": { ar: "كود الترخيص", fr: "Code d'autorisation" },
   "Response code": { ar: "كود الجواب", fr: "Code réponse" },
-  "Dafter": { ar: "دفتر", fr: "Dafter" },
+  "Deftar": { ar: "دفتر", fr: "Deftar" },
   // command menu
   "Search everything": { ar: "قلّب على كلشي", fr: "Tout rechercher" },
   "Type a customer, a screen or an action…": { ar: "كتب سمية زبون، صفحة ولا عملية…", fr: "Tapez un client, un écran ou une action…" },

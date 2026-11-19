@@ -50,7 +50,7 @@ def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None, fi
         page.locator("input[inputmode=tel]").fill(phone)
     page.get_by_role("button", name=re.compile("Send me a code")).click(); page.wait_for_timeout(1500)
     try:
-        msg = page.get_by_text(re.compile(r"(your code is|Dafter code is) \d{6}")).first.inner_text(timeout=8000)
+        msg = page.get_by_text(re.compile(r"(your code is|Deftar code is) \d{6}")).first.inner_text(timeout=8000)
     except Exception:
         page.screenshot(path=os.path.join(ROOT, "tests", "shots", "real", "signup-failed.png")); raise
     code = re.search(r"\d{6}", msg).group(0)
@@ -63,7 +63,7 @@ def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None, fi
 
 
 def add_customer(owner_page, base, contact, limit=500):
-    """The shop owner adds a registered Dafter customer by the phone or email of their account (how customers reach a shop)."""
+    """The shop owner adds a registered Deftar customer by the phone or email of their account (how customers reach a shop)."""
     r = owner_page.request.post(f"{base}/api/stores/customers", data={"contact": contact, "limit": limit}, headers={"Origin": base})
     assert r.ok, r.text()
     return r.json()["customerId"]

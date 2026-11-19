@@ -61,7 +61,7 @@ test("WhatsApp templates are UTILITY, parameters follow the declared order", () 
     }
   }
   assert.deepEqual(templateParams("credit_added", { balance: "9", shop: "S", amount: "3" }), ["S", "3", "9"]);
-  assert.equal(renderWhatsApp("payment_reminder", "en", { shop: "S", balance: "9" }), "Reminder from S: your tab is at 9 DH. You can pay in Dafter or at the shop.");
+  assert.equal(renderWhatsApp("payment_reminder", "en", { shop: "S", balance: "9" }), "Reminder from S: your tab is at 9 DH. You can pay in Deftar or at the shop.");
 });
 
 test("STOP / START replies in English, French and Darija", () => {

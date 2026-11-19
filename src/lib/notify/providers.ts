@@ -25,7 +25,7 @@ export function notifyConfig() {
       twilioBase: (e.TWILIO_API_BASE || "https://api.twilio.com").replace(/\/$/, ""),
       infobipBase: (e.INFOBIP_BASE_URL || "").replace(/\/$/, ""),
       infobipKey: e.INFOBIP_API_KEY || "",
-      infobipFrom: e.INFOBIP_FROM || "Dafter",
+      infobipFrom: e.INFOBIP_FROM || "Deftar",
       webhookToken: e.SMS_WEBHOOK_TOKEN || "",
       // Android phone as SMS gateway (SMS Gateway for Android, sms-gate.app): cloud relay or the phone's local server
       gatewayUrl: (e.SMSGATE_URL || "https://api.sms-gate.app/3rdparty/v1").replace(/\/$/, ""),
@@ -268,7 +268,7 @@ async function smtp(): Promise<Mailer> {
 
 async function sendSmtp(to: string, subject: string, html: string, text: string, inline: InlineImage[]): Promise<SendResult> {
   try {
-    const from = process.env.DAFTER_EMAIL_FROM || `Dafter <${process.env.SMTP_USER}>`;
+    const from = process.env.DAFTER_EMAIL_FROM || `Deftar <${process.env.SMTP_USER}>`;
     const info = await (await smtp()).sendMail({
       from, to, subject, html, text, ...(process.env.DAFTER_EMAIL_REPLY_TO ? { replyTo: process.env.DAFTER_EMAIL_REPLY_TO } : {}),
       attachments: inline.map((a) => ({ filename: a.filename, content: Buffer.from(a.content, "base64"), cid: a.contentId })),
@@ -285,7 +285,7 @@ async function sendSmtp(to: string, subject: string, html: string, text: string,
 export async function sendEmailMessage(to: string, subject: string, html: string, text: string, inline: InlineImage[] = []): Promise<SendResult> {
   if (emailDryRun()) return dry(emailProvider());
   if (smtpReady()) return sendSmtp(to, subject, html, text, inline);
-  const from = process.env.DAFTER_EMAIL_FROM || "Dafter <onboarding@resend.dev>";
+  const from = process.env.DAFTER_EMAIL_FROM || "Deftar <onboarding@resend.dev>";
   const r = await post("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },

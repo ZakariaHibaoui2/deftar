@@ -23,7 +23,7 @@ FIX = {
     "Ask the customer to scan with their phone camera, check the items and confirm payment.": "قول للزبون يحلّ كاميرا التيليفون ويسكانّي، يراجع السلعة ويأكّد الخلاص.",
     "Confirm payment": "أكّد الخلاص",
     "Transaction database": "سجلّ العمليات",
-    "Opening Dafter": "كنحلّو دفتر",
+    "Opening Deftar": "كنحلّو دفتر",
     "Salam! I'm Dafti, your karné. Who are you today?": "السلام! أنا دفتي، الكارني ديالك. شكون معايا اليوم؟",
     "{v0} DH": "{v0} درهم",
     "Tap a customer to see their full tab.": "كليكي على الزبون باش تشوف الكريدي ديالو كامل.",
@@ -32,7 +32,7 @@ FIX = {
     "Oops, try again.": "أوبس، عاود جرّب.",
     "Debt cleared. Clean notebook!": "الكريدي تخلّص. الكارني نقي!",
     "Your notebook is backed up. Nothing gets lost.": "الكارني ديالك محفوظ. والو ما كيضيع.",
-    "Welcome to Dafter": "مرحبا بيك فدفتر",
+    "Welcome to Deftar": "مرحبا بيك فدفتر",
     "Record credit, collect, get financing": "قيّد الكريدي، قبض الفلوس واستافد من التمويل",
     "We send a one-time code to confirm it's really you.": "غادي نصيفطو ليك كود باش نتأكدو بلي هادا هو الحساب ديالك.",
     "I already have a PIN": "عندي كود سري من قبل",
@@ -95,15 +95,15 @@ RULES = [
     (r"\(DH\)", "(بالدرهم)"), (r"(\S) DH(?![A-Za-z])", r"\1 درهم"), (r"\bDH ", "درهم "),
     (r"⁦\{v0\} درهم⁩", "{v0} درهم"),
     (r"(\d)kg", r"\1 كيلو"), (r"(\d)كيلو", r"\1 كيلو"), (r"(\d)g\b", r"\1 غرام"), (r"(\d)غ\b", r"\1 غرام"), (r"(\d)غ$", r"\1 غرام"),
-    (r"فـ Dafter", "فدفتر"), (r"لـ Dafter", "لدفتر"), (r"Dafter", "دفتر"),
+    (r"فـ Deftar", "فدفتر"), (r"لـ Deftar", "لدفتر"), (r"Deftar", "دفتر"),
 ]
-KEEP_LATIN_DAFTER = {"Dafter Switch · operations console", "Dafter Pass", "SMS · DAFTER"}
+KEEP_LATIN_DAFTER = {"Deftar Switch · operations console", "Deftar Pass", "SMS · DAFTER"}
 
 def fix_value(key: str, ar: str) -> str:
     if key in FIX:
         return FIX[key]
     for a, b in RULES:
-        if "Dafter" in a and key in KEEP_LATIN_DAFTER:
+        if "Deftar" in a and key in KEEP_LATIN_DAFTER:
             continue
         ar = re.sub(a, b, ar)
     return ar

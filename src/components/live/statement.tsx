@@ -54,7 +54,7 @@ export function Statement() {
       <article className="mx-auto max-w-[820px] rounded-[6px] bg-white p-8 shadow-[0_20px_60px_-30px_rgba(0,0,0,.5)] print:max-w-none print:rounded-none print:p-6 print:shadow-none">
         <header className="flex items-start justify-between gap-6 border-b-2 border-[#14152e] pb-4">
           <div>
-            <p className="font-[family-name:var(--font-instrument)] text-[34px] italic leading-none">dafter</p>
+            <p className="font-[family-name:var(--font-instrument)] text-[34px] italic leading-none">deftar</p>
             <p className="mt-1 text-[12px] text-black/60">{t("The hanout notebook, signed by both sides.")}</p>
           </div>
           <div className="text-end">

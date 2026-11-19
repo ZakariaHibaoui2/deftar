@@ -33,7 +33,7 @@ export async function POST(req: Request) {
       ok: true,
       token: signToken({ purpose: "pk-reg", challenge, uid: user.id, exp: Date.now() + TTL }, key),
       options: {
-        challenge, rp: { id: rp.rpId, name: "Dafter" },
+        challenge, rp: { id: rp.rpId, name: "Deftar" },
         user: { id: Buffer.from(user.id).toString("base64url"), name: user.email || user.phone || user.name, displayName: user.name },
         excludeCredentials: (user.passkeys ?? []).map((p) => p.id),
       },
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     const users = (await read()).users;
     const user = users.find((u) => (u.passkeys ?? []).some((p) => p.id === d.id) && (u.phoneVerified || u.emailVerified));
     const pk = user?.passkeys?.find((p) => p.id === d.id);
-    if (!user || !pk) return fail("This fingerprint isn't linked to a Dafter account on this phone. Sign in with your code.", 404);
+    if (!user || !pk) return fail("This fingerprint isn't linked to a Deftar account on this phone. Sign in with your code.", 404);
     const r = verifyAssertion({ clientDataJSON: d.clientDataJSON, authenticatorData: d.authenticatorData, signature: d.signature }, pk, tok.challenge, rp);
     if (!r.ok) return fail(r.error, 401);
     await mutate((data, now) => {

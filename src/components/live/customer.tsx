@@ -510,14 +510,14 @@ function SignSheet({ s, entryId, onClose }: { s: LiveState; entryId: string | nu
           {method === "fingerprint" && (
             <div className="mt-4">
               <PrimaryButton onClick={() => sign("fingerprint")} disabled={!bioOk || busy}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Fingerprint className="size-5" />}{tr("Sign with fingerprint")}</PrimaryButton>
-              <p className="mt-2 text-center text-[12px] text-ink-soft">{bioOk ? tr("Your fingerprint never leaves your phone. Dafter only receives yes or no.") : tr("This device or connection can't do a fingerprint check (it needs HTTPS). Use your PIN.")}</p>
+              <p className="mt-2 text-center text-[12px] text-ink-soft">{bioOk ? tr("Your fingerprint never leaves your phone. Deftar only receives yes or no.") : tr("This device or connection can't do a fingerprint check (it needs HTTPS). Use your PIN.")}</p>
             </div>
           )}
           {method === "pin" && <><PinPad value={pin} onChange={(v) => { setPin(v); setBad(false); }} disabled={busy} error={bad} /><p className="mt-2 text-center text-[12px] text-ink-soft">{tr("Demo PIN: 1234")}</p></>}
           {method === "sms" && (
             <div className="mt-4">
               <div className="rounded-[14px] border-[3px] border-[#0b0c2c] bg-[oklch(0.86_0.05_130)] p-3 font-mono text-[12px] leading-snug text-[oklch(0.25_0.04_130)]" style={{ direction: "ltr" }}>
-                {tr("SMS · DAFTER")}<br />{s.merchant.first} {tr("added")} {dhs(e.amount)}{e.items ? tr(" ({v0})", { v0: e.items }) : ""}{tr(". New total")} {dhs(balanceOf(s, c.id) + e.amount)}.<br />{tr("Reply 1 = OK · 2 = Not mine")}</div>
+                {tr("SMS · DEFTAR")}<br />{s.merchant.first} {tr("added")} {dhs(e.amount)}{e.items ? tr(" ({v0})", { v0: e.items }) : ""}{tr(". New total")} {dhs(balanceOf(s, c.id) + e.amount)}.<br />{tr("Reply 1 = OK · 2 = Not mine")}</div>
               <div className="mt-3 grid grid-cols-[1fr_2fr] gap-2">
                 <GhostButton onClick={reject}>{tr("Reply 2")}</GhostButton>
                 <PrimaryButton onClick={() => sign("sms")} disabled={busy}><MessageSquareText className="size-4" />{tr("Reply 1")}</PrimaryButton>
@@ -556,7 +556,7 @@ function Pay({ s, id, locked, offline, cards, onAddCard }: { s: LiveState; id: s
   };
 
   if (phase !== "form") {
-    const steps = viaWallet ? ["Paid from your Dafter wallet", `Tab updated for you and ${s.merchant.first}`, offline ? "Queued: settles when you're back online" : `Settled to ${s.merchant.first} instantly`]
+    const steps = viaWallet ? ["Paid from your Deftar wallet", `Tab updated for you and ${s.merchant.first}`, offline ? "Queued: settles when you're back online" : `Settled to ${s.merchant.first} instantly`]
       : ["Card tokenised on this device", "Authorised through the HPS switch", `Tab updated for you and ${s.merchant.first}`, offline ? "Queued: settles when you're back online" : `Settled to ${s.merchant.first} instantly`];
     return (
       <div className="relative mx-auto flex max-w-md flex-col items-center py-6 text-center">
@@ -583,7 +583,7 @@ function Pay({ s, id, locked, offline, cards, onAddCard }: { s: LiveState; id: s
   const methods = [
     { key: "card:default", t: "Bank card •• 4821", d: "Any Moroccan bank · via the HPS switch", icon: CreditCard, tone: "from-[#2b2350] to-[#0b0c2c]" },
     ...cards.map((k) => ({ key: `card:${k.id}`, t: `${brandLabel(k.brand)} •• ${k.last4}`, d: `Verified card · expires ${k.exp}`, icon: CreditCard, tone: k.brand === "visa" ? "from-[#1f3fff] to-[#0b1a8f]" : k.brand === "mastercard" ? "from-[#ff7a45] to-[#c4281c]" : "from-[#3a3d52] to-[#14151e]" })),
-    { key: "wallet", t: "Dafter wallet", d: locked ? "Locked after a blocked attack" : `Balance ${dhs(c.wallet)}`, icon: Wallet, tone: "from-[#14b8b0] to-[#0a2c4d]" },
+    { key: "wallet", t: "Deftar wallet", d: locked ? "Locked after a blocked attack" : `Balance ${dhs(c.wallet)}`, icon: Wallet, tone: "from-[#14b8b0] to-[#0a2c4d]" },
   ];
 
   return (
@@ -653,7 +653,7 @@ function Pass({ s, id, onProfile, onLogout }: { s: LiveState; id: string; onProf
   const len = 2 * Math.PI * R;
   return (
     <div className="mx-auto max-w-xl">
-      <ScreenHead title={tr("Dafter Pass")} kicker={tr("Your shop tabs, turned into a credit history you own.")} />
+      <ScreenHead title={tr("Deftar Pass")} kicker={tr("Your shop tabs, turned into a credit history you own.")} />
       <Rise i={0}>
         <Tilt3D max={7} round="rounded-[30px]" className="mt-5">
           <div className="hero-majorelle relative isolate overflow-hidden rounded-[30px] p-5 text-white shadow-[0_34px_70px_-34px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.3)] sm:p-7">

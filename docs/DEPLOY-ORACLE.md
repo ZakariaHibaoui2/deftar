@@ -1,4 +1,4 @@
-# Deploy Dafter on Oracle Cloud Always Free
+# Deploy Deftar on Oracle Cloud Always Free
 
 This is the lowest ongoing-cost option shown in the project decision: an Always
 Free OCI VM runs Next.js, SQLite, uploaded product photos and the notification
@@ -14,7 +14,7 @@ Reserve/assign a public IP. Do not enable paid resources or upgrade the account.
 
 ## 2. Clone and configure
 
-SSH to the VM, clone the Dafter repository into `/opt/dafter`, and copy
+SSH to the VM, clone the Deftar repository into `/opt/dafter`, and copy
 `.env.example` to `.env.local`. Set a long random `DAFTER_SECRET`, a private
 `DAFTER_ADMIN_CODE`, and the real public URL. Keep secrets out of Git and shell
 history. Set `DAFTER_DATA_DIR=/opt/dafter/.data` if desired.
@@ -44,7 +44,7 @@ Check `sudo systemctl status dafter` and `sudo journalctl -u dafter -f`.
 
 ## 4. DNS and HTTPS
 
-**Free, no domain needed:** run `sudo APP_DIR=/opt/dafter bash scripts/oracle-https.sh`. It serves Dafter at
+**Free, no domain needed:** run `sudo APP_DIR=/opt/dafter bash scripts/oracle-https.sh`. It serves Deftar at
 `https://<public-ip-with-dashes>.sslip.io` with an automatic Let's Encrypt certificate (Caddy), opens ports 80/443
 in the Ubuntu image's iptables, sets `PUBLIC_BASE_URL` and restarts the app. Use `DOMAIN=your.domain` instead
 once you own a domain. The manual Nginx + Certbot route below also works.

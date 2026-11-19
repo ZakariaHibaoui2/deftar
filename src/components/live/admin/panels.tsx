@@ -167,7 +167,7 @@ export function NetworkPanel({ s }: { s: LiveState }) {
     ["Itemised receipts issued", String(itemised)],
   ];
   const demo: [string, string][] = [
-    ["Hanouts on Dafter (year 1)", "18.4k"],
+    ["Hanouts on Deftar (year 1)", "18.4k"],
     ["First-ever credit files", "61k"],
     ["Women-led shops financed", "34%"],
     ["Customers with no bank account", "68%"],

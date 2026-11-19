@@ -12,7 +12,7 @@ The short name is a free DuckDNS subdomain pointing at the VM's public IP (158.1
     bash scripts/azure-create-vm.sh
 Prints the public IP and DNS name, opens ports 22/80/443.
 
-## 2. Install Dafter (from your PC)
+## 2. Install Deftar (from your PC)
     git bundle create dafter.bundle hackathon-final
     scp dafter.bundle server.env scripts/azure-setup.sh azureuser@<ip>:~/
     ssh azureuser@<ip> "DOMAIN=deftar-aui.duckdns.org bash azure-setup.sh"
@@ -21,7 +21,7 @@ Prints the public IP and DNS name, opens ports 22/80/443.
 `server.env` is private (never committed): SMTP_*, DAFTER_EMAIL_FROM, SMS_PROVIDER=textbee + TEXTBEE_API_KEY,
 DAFTER_SECRET, DAFTER_ADMIN_CODE, EMAIL_DRY_RUN=0, NOTIFY_DRY_RUN=0. Never set DAFTER_ALLOW_SCREEN_CODES on the server.
 
-The setup adds 4 GB swap, installs Node 24, builds, runs Dafter under systemd and serves HTTPS with Caddy
+The setup adds 4 GB swap, installs Node 24, builds, runs Deftar under systemd and serves HTTPS with Caddy
 (Let's Encrypt certificate, renewed automatically).
 
 ## Update after new commits
@@ -32,7 +32,7 @@ Re-run step 2 (the script pulls the new bundle, rebuilds and restarts).
 - **CI** on every pull request and push: `npm ci`, `npx tsc --noEmit`, `node --test tests/*.test.mjs`, `npm run build`
   (lint reports new problems on changed files only, never blocks).
 - **CD** on every push to `main`, after CI passes: the CI build (`output: "standalone"`, ~40 MB) is copied to the VM
-  as `/srv/dafter/releases/<commit>`, the data is backed up, `/srv/dafter/current` switches to it and Dafter restarts.
+  as `/srv/dafter/releases/<commit>`, the data is backed up, `/srv/dafter/current` switches to it and Deftar restarts.
   Health check (`/` and `/api/live/state` must answer 200); if it fails, the previous release comes back automatically.
 - Deploys never overlap (a second push waits). Manual rollback: Actions → CI/CD → Run workflow → tick "rollback".
 
@@ -45,6 +45,6 @@ On the VM:
 | Releases (last 5) | `/srv/dafter/releases`, live = `/srv/dafter/current` | Yes |
 
 GitHub secrets: `DEPLOY_SSH_KEY` (deploy-only key), `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` (pinned host key).
-The `deploy` user can only upload releases, restart Dafter and run the backup helper; the app runs as `dafter`.
+The `deploy` user can only upload releases, restart Deftar and run the backup helper; the app runs as `dafter`.
 One-time server setup: `scripts/deploy/server-setup.sh prepare '<deploy public key>'`, then `cutover`.
 Never set `DAFTER_ALLOW_SCREEN_CODES` in `/etc/dafter/dafter.env`.

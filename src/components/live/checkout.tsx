@@ -97,7 +97,7 @@ export function CheckoutPayment({ id }: { id: string }) {
   const paid = done || checkout?.status === "paid";
   const expired = !!checkout && now > checkout.expiresAt;
   return <div className="app-modern min-h-dvh px-4 py-5 text-ink sm:py-10">
-    <header className="mx-auto flex max-w-lg items-center justify-between"><a className="font-serif text-2xl" href="/">Dafter</a><LangSwitch /></header>
+    <header className="mx-auto flex max-w-lg items-center justify-between"><a className="font-serif text-2xl" href="/">Deftar</a><LangSwitch /></header>
     <main className="glass-strong mx-auto mt-6 max-w-lg rounded-[32px] p-5 sm:p-7">
       <div className="mb-4 flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-mint-soft text-mint-deep"><ShieldCheck className="size-6" /></span><div><h1 className="text-[22px] font-semibold">{t(paid ? "Payment received" : "Pay your shopping")}</h1><p className="text-[13px] text-ink-soft">{shopName}</p></div></div>
       {!checkout ? <p role="status">{error ? t(error) : t("Loading…")}</p> : <>
@@ -108,7 +108,7 @@ export function CheckoutPayment({ id }: { id: string }) {
         {paid ? <a href="/c" className="mt-5 block rounded-2xl bg-mint py-4 text-center font-semibold text-[#07372c]">{t("Back to my account")}</a> : expired ? <p role="alert" className="mt-5 text-saffron">{t("This QR has expired. Ask the shop for a new one.")}</p> : !me?.customerId ?
           <a href={`/login?role=customer&next=${encodeURIComponent(`/pay/${id}`)}`} className="mt-5 block rounded-2xl bg-majorelle py-4 text-center font-semibold text-white">{t("Sign in to pay")}</a> : <>
             <fieldset className="mt-5 space-y-2"><legend className="mb-2 text-[14px] font-semibold">{t("How would you like to pay?")}</legend>
-              <button onClick={() => setMethod("wallet")} aria-pressed={method === "wallet"} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start ${method === "wallet" ? "border-mint bg-mint-soft" : "border-white/10"}`}><Wallet className="size-5 text-mint" />{t("My Dafter wallet")}{method === "wallet" && <Check className="ms-auto size-4" />}</button>
+              <button onClick={() => setMethod("wallet")} aria-pressed={method === "wallet"} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start ${method === "wallet" ? "border-mint bg-mint-soft" : "border-white/10"}`}><Wallet className="size-5 text-mint" />{t("My Deftar wallet")}{method === "wallet" && <Check className="ms-auto size-4" />}</button>
               {me.user?.cards.length ? me.user.cards.map((card) => <CardPickRow key={card.id} card={card} selected={method === "qr"} onClick={() => setMethod("qr")} />) : <button onClick={() => setMethod("qr")} aria-pressed={method === "qr"} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start ${method === "qr" ? "border-mint bg-mint-soft" : "border-white/10"}`}><CreditCard className="size-5" />{t("Bank card · demo payment")}</button>}
             </fieldset>
             <p className="mt-3 text-[12px] text-ink-soft">{t("Bank processing is simulated for this demonstration.")}</p>

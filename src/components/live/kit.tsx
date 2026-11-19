@@ -106,7 +106,7 @@ export function tItems(t: TFn, lang: Lang, items: string): string {
 export type Tab<T extends string> = { id: T; label: string; short?: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; badge?: number };
 
 /**
- * The Dafter app frame.
+ * The Deftar app frame.
  * Phone: full-bleed screen, glass top bar (language + obvious log out) and a floating tab dock.
  * Laptop / tablet (md+): the app floats as one window over a living dot field, with a side rail.
  * ClickFxLayer (feedback on every press) and MascotDock (Dafti) are mounted here, once.
@@ -387,7 +387,7 @@ export async function verifyBiometric(customerId: string, displayName: string): 
     if (!id) {
       const cred = (await navigator.credentials.create({
         publicKey: {
-          challenge, rp: { name: "Dafter" },
+          challenge, rp: { name: "Deftar" },
           user: { id: new TextEncoder().encode(customerId), name: customerId, displayName },
           pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
           authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },

@@ -25,7 +25,7 @@ with Server(port=3216) as srv, sync_playwright() as p:
     page2.get_by_role("button", name=re.compile("I already have a PIN")).click(); page2.wait_for_timeout(500)
     page2.wait_for_timeout(21000)  # the signup code was just sent: respect the 20 s resend cooldown
     page2.get_by_role("button", name=re.compile("Forgot your PIN")).click(); page2.wait_for_timeout(1500)
-    msg = page2.get_by_text(re.compile(r"(your code is|Dafter code is) \d{6}")).first.inner_text(timeout=8000)
+    msg = page2.get_by_text(re.compile(r"(your code is|Deftar code is) \d{6}")).first.inner_text(timeout=8000)
     code = re.search(r"\d{6}", msg).group(0)
     page2.locator("[aria-label='Verification code'] input").first.click()
     page2.keyboard.type(code); page2.wait_for_timeout(1800)

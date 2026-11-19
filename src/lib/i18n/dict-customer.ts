@@ -3,7 +3,7 @@ import type { Dict } from "./index";
 /** English source string -> Arabic (Moroccan Darija, Arabic script) and French. */
 export const DICT_CUSTOMER: Dict = {
   // entry, splash and sign-in (login.tsx)
-  "Opening Dafter": { ar: "كنحلّو دفتر", fr: "Ouverture de Dafter" },
+  "Opening Deftar": { ar: "كنحلّو دفتر", fr: "Ouverture de Deftar" },
   "The hanout notebook, signed by both sides.": { ar: "كارني الحانوت، موقّع من الجوج.", fr: "Le carnet du hanout, signé des deux côtés." },
   "Marhba! Opening your karné…": { ar: "مرحبا! كنحلّو الكارني ديالك…", fr: "Marhba ! J'ouvre votre carnet…" },
   "Hmm, that didn't work. Try again?": { ar: "همم، ما دازتش. عاود جرّب؟", fr: "Hmm, ça n'a pas marché. On réessaie ?" },
@@ -13,7 +13,7 @@ export const DICT_CUSTOMER: Dict = {
   "Check your messages: 6 digits.": { ar: "شوف الميساجات ديالك: 6 أرقام.", fr: "Regardez vos messages : 6 chiffres." },
   "Nice to meet you! Pick a name and a secret PIN.": { ar: "متشرفين! ختار سمية وكود سري.", fr: "Enchanté ! Choisissez un nom et un code secret." },
   "Type your 4-digit PIN.": { ar: "دخّل الكود السري ديالك (4 أرقام).", fr: "Tapez votre code à 4 chiffres." },
-  "Pick a neighbour to try Dafter.": { ar: "ختار شي جار باش تجرّب دفتر.", fr: "Choisissez un voisin pour essayer Dafter." },
+  "Pick a neighbour to try Deftar.": { ar: "ختار شي جار باش تجرّب دفتر.", fr: "Choisissez un voisin pour essayer Deftar." },
   "Continue to my account": { ar: "كمّل للحساب ديالي", fr: "Continuer vers mon compte" },
   "Continue to my shop": { ar: "كمّل للحانوت ديالي", fr: "Continuer vers ma boutique" },
   "Secured by codes, PIN and fingerprint": { ar: "محمي بالكود، الرمز السري والبصمة", fr: "Protégé par code, PIN et empreinte" },

@@ -112,7 +112,7 @@ function LiveView({ s, events }: { s: LiveState; events: LiveEvent[] }) {
           <p className="mt-1 text-[16px] font-semibold">{tr(s.merchant.name)}</p>
           <p className="text-[12px] text-ink-500">{tr("{v0} · since {v1}", { v0: s.merchant.city, v1: s.merchant.since })}</p>
           <dl className="mt-4 space-y-2.5 text-[13px]">
-            {([["Dafter Score", String(scoreOf(s).score)], ["Open karné", dhs(totalOwed(s))], ["Wallet", dhs(walletBalance(s))], ["Offline payments to sync", String(queued)], ["Stock financing", s.offer ? (s.offer.status === "accepted" ? "Active" : "Offered") : "Not yet"]] as const).map(([k, v]) => (
+            {([["Deftar Score", String(scoreOf(s).score)], ["Open karné", dhs(totalOwed(s))], ["Wallet", dhs(walletBalance(s))], ["Offline payments to sync", String(queued)], ["Stock financing", s.offer ? (s.offer.status === "accepted" ? "Active" : "Offered") : "Not yet"]] as const).map(([k, v]) => (
               <div key={k} className="flex justify-between border-b border-ink-800 pb-2"><dt className="text-ink-500">{tr(k)}</dt><dd className="tnum font-semibold">{tr(v)}</dd></div>
             ))}
           </dl>
@@ -199,7 +199,7 @@ function RiskView({ s }: { s: LiveState }) {
 function ImpactView() {
   const tr = useT();
   const rows = [
-    ["Hanouts on Dafter", "18.4k", "150k"], ["First-ever credit files", "61k", "900k"], ["Women-led shops financed", "34%", "40%"],
+    ["Hanouts on Deftar", "18.4k", "150k"], ["First-ever credit files", "61k", "900k"], ["Women-led shops financed", "34%", "40%"],
     ["Karné disputes", "−72%", "−85%"], ["Merchant digital share", "29%", "55%"], ["Fraud loss", "3.1 bps", "< 2 bps"],
   ];
   const econ = [["QR + tap MDR at 0.9% on 18,000 DH", "+162"], ["Financing origination share (2% of loans)", "+25"], ["Karné Pro (29 DH, 30% take rate)", "+9"], ["Switching & scheme fees (HPS rails)", "−38"], ["Cloud, SMS, support", "−22"]];

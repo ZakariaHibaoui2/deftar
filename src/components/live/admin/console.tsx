@@ -86,10 +86,10 @@ function Console() {
       {/* header */}
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0a0b11]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
-          <a href="/admin" className="flex items-center gap-2.5" aria-label={t("Dafter Switch · operations console")}>
+          <a href="/admin" className="flex items-center gap-2.5" aria-label={t("Deftar Switch · operations console")}>
             <Mark className="size-7" />
             <span className="flex flex-col leading-none">
-              <span className="text-[15px] font-semibold tracking-[-0.01em]">Dafter <span className="text-[#a99fff]">{t("Switch")}</span></span>
+              <span className="text-[15px] font-semibold tracking-[-0.01em]">Deftar <span className="text-[#a99fff]">{t("Switch")}</span></span>
               <span className="mt-0.5 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#6b6f86]">{t("Operations console")}</span>
             </span>
           </a>

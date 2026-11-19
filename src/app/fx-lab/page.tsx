@@ -36,7 +36,7 @@ export default function FxLab() {
           <div className="relative flex flex-col items-center gap-3 md:items-end">
             <div className="text-sm text-[#9b9fb4]">DotMatrix</div>
             <DotMatrix text={`${txt} DH`} dot={5} gap={1.4} color="#14cc9e" ariaLabel={`${txt} DH`} />
-            <DotMatrix text="DAFTER" className="text-[40px]" color="#ffd28a" />
+            <DotMatrix text="DEFTAR" className="text-[40px]" color="#ffd28a" />
             <DotMatrix text="-35 +80 A-Z" dot={3} gap={1} color="#7a6aff" />
             <div className="flex gap-2">
               <button className="rounded-full bg-[#7a6aff] px-4 py-2 text-sm font-semibold" onClick={(e) => { setAmount((a) => +(a + 37.25).toFixed(2)); fx.burst("coins", e.clientX, e.clientY); }}>+37.25</button>

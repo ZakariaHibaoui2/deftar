@@ -1,9 +1,9 @@
 <p align="center">
-  <a href="https://deftar-aui.duckdns.org"><img src="docs/readme/banner.webp" alt="Dafter: the hanout credit notebook, signed by both sides" width="100%"></a>
+  <a href="https://deftar-aui.duckdns.org"><img src="docs/readme/banner.webp" alt="Deftar: the hanout credit notebook, signed by both sides" width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZakariaHibaoui2/dafter/actions/workflows/ci-cd.yml"><img src="https://github.com/ZakariaHibaoui2/dafter/actions/workflows/ci-cd.yml/badge.svg?branch=main" alt="CI/CD"></a>
+  <a href="https://github.com/ZakariaHibaoui2/deftar/actions/workflows/ci-cd.yml"><img src="https://github.com/ZakariaHibaoui2/deftar/actions/workflows/ci-cd.yml/badge.svg?branch=main" alt="CI/CD"></a>
   <a href="https://deftar-aui.duckdns.org"><img src="https://img.shields.io/badge/live-deftar--aui.duckdns.org-5cf0c8?style=flat&logo=googlechrome&logoColor=white" alt="Live app"></a>
   <img src="https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs&logoColor=white" alt="Next.js 16">
   <img src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white" alt="React 19">
@@ -23,7 +23,7 @@
 
 ---
 
-**Dafter (دفتر)** digitises the paper credit notebook every Moroccan *hanout* keeps. The shop records what a neighbour takes on credit,
+**Deftar (دفتر)** digitises the paper credit notebook every Moroccan *hanout* keeps. The shop records what a neighbour takes on credit,
 the customer **co-signs every line on their own phone**, and both sides hold the exact same receipt. Customers pay back by QR, wallet or cash,
 see their balance in **every shop they buy from**, and receive codes and receipts by **SMS and email**. Darija comes first, with French and English.
 
@@ -36,10 +36,10 @@ see their balance in **every shop they buy from**, and receive codes and receipt
 | For customers | For shop owners |
 | --- | --- |
 | 🖊️ **Co-sign every credit line** with fingerprint, PIN or a basic-phone SMS; refuse what isn't yours | 📒 **Digital karné**: record credit by tapping items, see who owes what and since when |
-| 🏪 **Many shops, one app**: an exact balance and limit per shop, plus the total owed | ➕ **Add customers** by the phone or email of their Dafter account |
+| 🏪 **Many shops, one app**: an exact balance and limit per shop, plus the total owed | ➕ **Add customers** by the phone or email of their Deftar account |
 | 🧾 **Itemised receipts**, a PDF download, and receipts by email | 📲 **Instant QR checkout** and remote payment requests that pop up on the customer's phone |
 | 👆 **Fingerprint sign-in** (passkeys) after the first sign-up; a 60-day session | 🛒 **Your shelf**: publish items with photos, prices and stock |
-| 💳 **Wallet & cards**, pay by QR from anywhere | 📈 **Dafter Score** and growth tips; reminders by SMS |
+| 💳 **Wallet & cards**, pay by QR from anywhere | 📈 **Deftar Score** and growth tips; reminders by SMS |
 | 🔔 **SMS + email** notifications, in Darija, French or English | 🛡️ **Admin console** for owners only (their own code), with transactions, messages and audit |
 
 <img src="docs/readme/shop-app.webp" alt="Shop app on desktop and phone" width="100%">
@@ -58,9 +58,9 @@ see their balance in **every shop they buy from**, and receive codes and receipt
 sequenceDiagram
     autonumber
     actor Shop as Shop owner
-    participant D as Dafter
+    participant D as Deftar
     actor C as Customer
-    Shop->>D: Add customer (their Dafter phone/email)
+    Shop->>D: Add customer (their Deftar phone/email)
     D-->>C: "Hanout X added you" (app + SMS/email)
     Shop->>D: Record credit: Milk ×2, Bread ×4…
     D-->>C: New line to sign (app + SMS/email)
@@ -98,8 +98,8 @@ flowchart LR
 Requires **Node.js 24+** and Git.
 
 ```bash
-git clone https://github.com/ZakariaHibaoui2/dafter.git
-cd dafter
+git clone https://github.com/ZakariaHibaoui2/deftar.git
+cd deftar
 npm install
 cp .env.example .env.local          # Windows PowerShell: Copy-Item .env.example .env.local
 ```
@@ -202,7 +202,7 @@ docs/                  deploy, notifications, README images
 ## 🧪 Prototype boundaries
 
 Bank/HPS card processing and bank-card SMS verification are simulated; risk scores and switch references are stable demo values.
-Full card numbers and CVCs are never stored. Real money does not move: the wallet and QR payments are recorded in Dafter's ledger.
+Full card numbers and CVCs are never stored. Real money does not move: the wallet and QR payments are recorded in Deftar's ledger.
 
 ---
 

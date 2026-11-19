@@ -41,7 +41,7 @@ with Server() as srv, sync_playwright() as pw:
         ok(k in kinds, f"{k} email queued")
     ok(all(m["status"] == "sent" and m["dryRun"] for m in mails), "all sent through the queue (dry run: logged, not delivered)")
     welcome = next(m for m in mails if m["event"] == "welcome" and m["to"].startswith("sa"))
-    ok(welcome["body"] == "Welcome to Dafter, Salma Real", f"welcome in the customer's language: {welcome['body']}")
+    ok(welcome["body"] == "Welcome to Deftar, Salma Real", f"welcome in the customer's language: {welcome['body']}")
     ok(len([m for m in mails if m["event"] == "credit_added"]) == 1, "one email per event (idempotent)")
     ok(not any(re.search(r"[؀-ۿ]", m["body"]) for m in mails), "every email in the language chosen at sign-up (English here)")
     print(f"\nRESULT: {n} checks passed")

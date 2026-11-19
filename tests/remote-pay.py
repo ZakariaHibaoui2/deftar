@@ -52,7 +52,7 @@ with Server() as srv, sync_playwright() as pw:
 
     card.click(); q.wait_for_timeout(2500)
     ok("/pay/" in q.url and q.get_by_text("Hanout Al Baraka").count() >= 1, "Pay opens the payment page with the real shop name")
-    q.get_by_role("button", name=re.compile("My Dafter wallet")).click(); q.wait_for_timeout(400)
+    q.get_by_role("button", name=re.compile("My Deftar wallet")).click(); q.wait_for_timeout(400)
     q.get_by_role("button", name="Confirm payment").click(); q.wait_for_timeout(2500)
     ok(q.get_by_role("heading", name="Payment received").count() == 1, "she pays remotely from her wallet")
     q.screenshot(path="tests/shots/real/remote-paid-mobile.png")

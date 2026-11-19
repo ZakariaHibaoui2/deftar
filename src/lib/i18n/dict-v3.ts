@@ -44,7 +44,7 @@ export const DICT_V3: Dict = {
   // places in server-made alerts
   "Tanger": { ar: "طنجة", fr: "Tanger" },
   "Fès · Bab Ftouh": { ar: "فاس · باب فتوح", fr: "Fès · Bab Ftouh" },
-  // Dafter Score factors (Grow tab)
+  // Deftar Score factors (Grow tab)
   "Signed karné history": { ar: "تاريخ الكارني الموقّع", fr: "Historique du carnet signé" },
   "Entries co-signed": { ar: "الوصولات الموقّعة من الجوج", fr: "Entrées cosignées" },
   "Repayments recorded": { ar: "الخلاصات المسجّلة", fr: "Remboursements enregistrés" },
@@ -89,7 +89,7 @@ export const DICT_V3: Dict = {
   "Press Play: every step below is a real action, and all three apps update together.": { ar: "ورك على بدا: كل مرحلة عملية حقيقية، والتطبيقات التلاتة كيتبدلو مع بعض.", fr: "Appuyez sur Lancer : chaque étape est une vraie action, et les trois applis se mettent à jour ensemble." },
   "Space: play / pause · →: next step · R: reset": { ar: "Space: بدا / وقّف · →: المرحلة الجاية · R: عاود من الأول", fr: "Espace : lecture / pause · → : étape suivante · R : réinitialiser" },
   "Ahmed records a credit by voice": { ar: "أحمد كيقيّد الكريدي بالصوت", fr: "Ahmed enregistre un crédit à la voix" },
-  "“Zid l Fatima: milk, bread and tea.” The shop says it, Dafter writes the receipt line by line.": { ar: "«زيد لفاطمة: حليب، خبز وأتاي.» مول الحانوت كيقولها، ودفتر كيكتب الوصل سطر بسطر.", fr: "« Zid l Fatima : lait, pain et thé. » Le commerçant le dit, Dafter écrit le reçu ligne par ligne." },
+  "“Zid l Fatima: milk, bread and tea.” The shop says it, Deftar writes the receipt line by line.": { ar: "«زيد لفاطمة: حليب، خبز وأتاي.» مول الحانوت كيقولها، ودفتر كيكتب الوصل سطر بسطر.", fr: "« Zid l Fatima : lait, pain et thé. » Le commerçant le dit, Deftar écrit le reçu ligne par ligne." },
   "Fatima checks and co-signs on her phone": { ar: "فاطمة كتراجع وكتوقّع من التيليفون ديالها", fr: "Fatima vérifie et cosigne sur son téléphone" },
   "Fatima sees the exact items and signs with her PIN. No signature, no debt: no more arguments.": { ar: "فاطمة كتشوف السلعة بالضبط وكتوقّع بالكود السري. بلا توقيع ما كاين كريدي: صافي ما بقاش الصداع.", fr: "Fatima voit les articles exacts et signe avec son PIN. Pas de signature, pas de dette : fini les disputes." },
   "She repays part of her tab by QR": { ar: "كتخلّص جزء من الكارني بالـQR", fr: "Elle rembourse une partie de son ardoise par QR" },
@@ -99,7 +99,7 @@ export const DICT_V3: Dict = {
   "A SIM-swap attack is blocked live": { ar: "هجوم تبديل الشريحة كيتبلوكا مباشرة", fr: "Une attaque par échange de SIM est bloquée en direct" },
   "Someone swapped Fatima's SIM and tries to empty her wallet from Tanger. The AI scores it 0.94 and blocks it. 0 DH moved.": { ar: "شي واحد بدّل الشريحة ديال فاطمة وبغا يخوي المحفظة ديالها من طنجة. الذكاء الاصطناعي عطاه 0.94 وبلوكاه. 0 درهم تحرك.", fr: "Quelqu'un a échangé la SIM de Fatima et tente de vider son portefeuille depuis Tanger. L'IA note 0,94 et bloque. 0 DH déplacé." },
   "The notebook becomes credit": { ar: "الكارني كيولّي كريدي", fr: "Le carnet devient du crédit" },
-  "Every signed line builds Ahmed's Dafter Score. Above 650, a partner bank finances his stock: the paper karné becomes a credit history.": { ar: "كل سطر موقّع كيطلّع نقطة دفتر ديال أحمد. فوق 650، بنك شريك كيموّل السلعة ديالو: الكارني ديال الورق كيولّي تاريخ ديال الكريدي.", fr: "Chaque ligne signée construit le Dafter Score d'Ahmed. Au-delà de 650, une banque partenaire finance son stock : le carnet papier devient un historique de crédit." },
+  "Every signed line builds Ahmed's Deftar Score. Above 650, a partner bank finances his stock: the paper karné becomes a credit history.": { ar: "كل سطر موقّع كيطلّع نقطة دفتر ديال أحمد. فوق 650، بنك شريك كيموّل السلعة ديالو: الكارني ديال الورق كيولّي تاريخ ديال الكريدي.", fr: "Chaque ligne signée construit le Deftar Score d'Ahmed. Au-delà de 650, une banque partenaire finance son stock : le carnet papier devient un historique de crédit." },
   "Nothing to sign": { ar: "ما كاين حتى حاجة للتوقيع", fr: "Rien à signer" },
   // restored network console
   "0 DH": { ar: "0 درهم", fr: "0 DH" },

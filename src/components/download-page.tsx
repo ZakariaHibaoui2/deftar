@@ -7,7 +7,7 @@ import { LangSwitch, useT } from "@/lib/i18n";
 import { RealQR } from "@/components/live/kit";
 import { InstallApp, IosSteps, useInstall } from "@/components/install-app";
 
-/** /download: a QR code to open Dafter on a phone, and how to put it on the home screen (Android and iPhone). */
+/** /download: a QR code to open Deftar on a phone, and how to put it on the home screen (Android and iPhone). */
 export function DownloadPage() {
   const tr = useT();
   const { mode } = useInstall();
@@ -19,18 +19,18 @@ export function DownloadPage() {
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
         <Link href="/login" className="flex items-center gap-2 text-[17px] font-semibold" dir="ltr">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/icon-192.png" alt="" className="size-8 rounded-[10px]" />Dafter
+          <img src="/icons/icon-192.png" alt="" className="size-8 rounded-[10px]" />Deftar
         </Link>
         <LangSwitch />
       </div>
 
       <main className="mx-auto mt-10 grid max-w-5xl items-center gap-10 md:mt-16 md:grid-cols-[1.1fr_0.9fr]">
         <section>
-          <h1 className="text-[36px] font-semibold leading-[1.05] tracking-[-0.04em] md:text-[52px]">{tr("Dafter on your phone")}</h1>
+          <h1 className="text-[36px] font-semibold leading-[1.05] tracking-[-0.04em] md:text-[52px]">{tr("Deftar on your phone")}</h1>
           <p className="mt-4 max-w-md text-[17px] leading-relaxed text-white/70">{tr("No store needed. Install it from the website in two taps, and it opens full screen like any app.")}</p>
 
           {mode === "installed" ? (
-            <p className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#5cf0c8]/15 px-4 py-2 text-[15px] font-semibold text-[#5cf0c8]">{tr("Dafter is installed on this device")}</p>
+            <p className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#5cf0c8]/15 px-4 py-2 text-[15px] font-semibold text-[#5cf0c8]">{tr("Deftar is installed on this device")}</p>
           ) : (
             <div className="mt-8 flex flex-wrap items-center gap-3">
               {(mode === "prompt" || mode === "ios") && <InstallApp />}
@@ -45,7 +45,7 @@ export function DownloadPage() {
               <h2 className="flex items-center gap-2 text-[15px] font-semibold uppercase tracking-[0.08em] text-white/50"><Smartphone className="size-4" />Android</h2>
               <ol className="mt-4 space-y-3 text-[15px] leading-snug">
                 <li className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-[14px] font-semibold">1</span>{tr("Open this page in Chrome")}</li>
-                <li className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/10"><Download className="size-[18px]" /></span>{tr("Tap “Install the Dafter app”, then Install")}</li>
+                <li className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/10"><Download className="size-[18px]" /></span>{tr("Tap “Install the Deftar app”, then Install")}</li>
               </ol>
             </div>
             <div>

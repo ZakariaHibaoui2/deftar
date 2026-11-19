@@ -1,7 +1,7 @@
 "use client";
 /**
  * Ctrl/⌘ + K command menu (cmdk): jump to any customer, screen or action by typing.
- * cmdk handles filtering, keyboard focus and arrow navigation; the look is Dafter's own
+ * cmdk handles filtering, keyboard focus and arrow navigation; the look is Deftar's own
  * (Majorelle surface, mint accents, Darija labels, right-to-left aware).
  */
 import { Command } from "cmdk";

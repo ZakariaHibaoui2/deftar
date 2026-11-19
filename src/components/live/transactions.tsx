@@ -266,7 +266,7 @@ function TxDetails({ r, name, date, events }: { r: Row; name: string; date: (n: 
     {r.kind !== "credit" || e.checkoutId ? <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
       <p className="mb-3 text-[12px] font-semibold text-ink-soft">{t("Route (simulated HPS switch)")}</p>
       <div className="flex items-center justify-between gap-1 text-center text-[11px]" dir="ltr">
-        {["Customer phone", "Dafter", "HPS switch", "Bank", "Shop wallet"].map((n, i, a) => <div key={n} className="flex flex-1 items-center gap-1">
+        {["Customer phone", "Deftar", "HPS switch", "Bank", "Shop wallet"].map((n, i, a) => <div key={n} className="flex flex-1 items-center gap-1">
           <span className="flex flex-1 flex-col items-center gap-1"><span className={cn("grid size-7 place-items-center rounded-full", i === 2 ? "bg-majorelle text-white" : "bg-white/10")}><Check className="size-3.5" /></span><span className="leading-tight text-ink-soft">{t(n)}</span></span>
           {i < a.length - 1 && <motion.span aria-hidden className="mb-4 h-0.5 w-4 rounded-full bg-mint" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.2 + i * 0.12, duration: 0.3 }} style={{ transformOrigin: "left" }} />}
         </div>)}

@@ -5,9 +5,9 @@ export const DICT_SHARED: Dict = {
     "ar": "رجوع",
     "fr": "Retour"
   },
-  "Welcome to Dafter": {
+  "Welcome to Deftar": {
     "ar": "مرحبا بيك فدفتر",
-    "fr": "Bienvenue sur Dafter"
+    "fr": "Bienvenue sur Deftar"
   },
   "Who is signing in?": {
     "ar": "شكون غادي يدخل؟",
@@ -29,17 +29,17 @@ export const DICT_SHARED: Dict = {
     "ar": "قيّد الكريدي، قبض الفلوس واستافد من التمويل",
     "fr": "Noter le crédit, encaisser, se financer"
   },
-  "Dafter admin": {
+  "Deftar admin": {
     "ar": "إدارة دفتر",
-    "fr": "Administration Dafter"
+    "fr": "Administration Deftar"
   },
   "Network, risk and impact console": {
     "ar": "الشبكة والحماية والأثر",
     "fr": "Réseau, risques et impact"
   },
-  "Dafter Pass": {
+  "Deftar Pass": {
     "ar": "بطاقة دفتر",
-    "fr": "Pass Dafter"
+    "fr": "Pass Deftar"
   },
   "Score built from signed shop tabs": {
     "ar": "النقطة ديالك من الكارني الموقّع",
@@ -93,9 +93,9 @@ export const DICT_SHARED: Dict = {
     "ar": "عندي كود سري من قبل",
     "fr": "J'ai déjà un PIN"
   },
-  "Install the Dafter app": {
+  "Install the Deftar app": {
     "ar": "ثبّت تطبيق دفتر",
-    "fr": "Installer l'app Dafter"
+    "fr": "Installer l'app Deftar"
   },
   "Get the app on your phone": {
     "ar": "دير التطبيق فالتيليفون ديالك",
@@ -113,17 +113,17 @@ export const DICT_SHARED: Dict = {
     "ar": "فالشاشة الرئيسية، بحال أي تطبيق",
     "fr": "Sur ton écran d'accueil, comme une app"
   },
-  "Dafter on your phone": {
+  "Deftar on your phone": {
     "ar": "دفتر فالتيليفون ديالك",
-    "fr": "Dafter sur ton téléphone"
+    "fr": "Deftar sur ton téléphone"
   },
   "No store needed. Install it from the website in two taps, and it opens full screen like any app.": {
     "ar": "ما محتاجش لستور. ثبّتو من السيت فجوج دقات، ويتحل فالشاشة كاملة بحال أي تطبيق.",
     "fr": "Pas besoin de store. Installe-la depuis le site en deux gestes, elle s'ouvre en plein écran comme une app."
   },
-  "Dafter is installed on this device": {
+  "Deftar is installed on this device": {
     "ar": "دفتر مثبّت فهاد الجهاز",
-    "fr": "Dafter est installée sur cet appareil"
+    "fr": "Deftar est installée sur cet appareil"
   },
   "Open in the browser": {
     "ar": "حلّو فالمتصفح",
@@ -133,9 +133,9 @@ export const DICT_SHARED: Dict = {
     "ar": "حلّ هاد الصفحة ف Chrome",
     "fr": "Ouvre cette page dans Chrome"
   },
-  "Tap “Install the Dafter app”, then Install": {
+  "Tap “Install the Deftar app”, then Install": {
     "ar": "ورك على «ثبّت تطبيق دفتر»، ومن بعد تثبيت",
-    "fr": "Touche « Installer l'app Dafter », puis Installer"
+    "fr": "Touche « Installer l'app Deftar », puis Installer"
   },
   "Scan with your phone's camera": {
     "ar": "سكاني بالكاميرا ديال التيليفون",
@@ -217,9 +217,9 @@ export const DICT_SHARED: Dict = {
     "ar": "كل حانوت عندو الكارني ديالك بوحدو. زيد الحوانت فين كتشري بالكريدي.",
     "fr": "Chaque boutique garde ton carnet à part. Rejoins les boutiques où tu achètes à crédit."
   },
-  "No shop is open on Dafter yet.": {
+  "No shop is open on Deftar yet.": {
     "ar": "حتى حانوت ما تحل فدفتر باقي.",
-    "fr": "Aucune boutique n'est encore ouverte sur Dafter."
+    "fr": "Aucune boutique n'est encore ouverte sur Deftar."
   },
   "You already have a shop": {
     "ar": "عندك حانوت من قبل",
@@ -241,21 +241,21 @@ export const DICT_SHARED: Dict = {
     "ar": "خروج",
     "fr": "Se déconnecter"
   },
-  "Add a customer who has a Dafter account. Your shop appears in their app after the first purchase or credit.": {
+  "Add a customer who has a Deftar account. Your shop appears in their app after the first purchase or credit.": {
     "ar": "زيد زبون عندو حساب فدفتر. الحانوت ديالك غادي يبان عندو فالتطبيق من بعد أول شرية ولا كريدي.",
-    "fr": "Ajoute un client qui a un compte Dafter. Ta boutique apparaît dans son app après le premier achat ou crédit."
+    "fr": "Ajoute un client qui a un compte Deftar. Ta boutique apparaît dans son app après le premier achat ou crédit."
   },
-  "Their phone or email on Dafter": {
+  "Their phone or email on Deftar": {
     "ar": "النمرة ولا الإيميل ديالو فدفتر",
-    "fr": "Son téléphone ou e-mail sur Dafter"
+    "fr": "Son téléphone ou e-mail sur Deftar"
   },
   "06… or name@email.com": {
     "ar": "06… ولا name@email.com",
     "fr": "06… ou nom@email.com"
   },
-  "No Dafter customer with this phone or email. Ask them to sign up on Dafter first.": {
+  "No Deftar customer with this phone or email. Ask them to sign up on Deftar first.": {
     "ar": "ما كاينش زبون فدفتر بهاد النمرة ولا الإيميل. قول ليه يتسجل فدفتر الأول.",
-    "fr": "Aucun client Dafter avec ce téléphone ou cet e-mail. Demande-lui de s'inscrire sur Dafter d'abord."
+    "fr": "Aucun client Deftar avec ce téléphone ou cet e-mail. Demande-lui de s'inscrire sur Deftar d'abord."
   },
   "You can't add yourself as a customer": {
     "ar": "ما يمكنش تزيد راسك كزبون",
@@ -281,9 +281,9 @@ export const DICT_SHARED: Dict = {
     "ar": "الحوانت ديالك كيبانو هنا من بعد أول شرية ولا كريدي معاهم.",
     "fr": "Tes boutiques apparaissent ici après ton premier achat ou crédit chez elles."
   },
-  "Give your shopkeeper the phone or email of your Dafter account:": {
+  "Give your shopkeeper the phone or email of your Deftar account:": {
     "ar": "عطي مول الحانوت النمرة ولا الإيميل ديال الحساب ديالك فدفتر:",
-    "fr": "Donne à ton commerçant le téléphone ou l'e-mail de ton compte Dafter :"
+    "fr": "Donne à ton commerçant le téléphone ou l'e-mail de ton compte Deftar :"
   },
   "They add you and record your first purchase or credit. You confirm it here.": {
     "ar": "كيزيدك ويسجل أول شرية ولا كريدي، ومن بعد كتأكدها هنا.",
@@ -357,9 +357,9 @@ export const DICT_SHARED: Dict = {
     "ar": "البصمة ما تعرفاتش",
     "fr": "Empreinte non reconnue"
   },
-  "This fingerprint isn't linked to a Dafter account on this phone. Sign in with your code.": {
+  "This fingerprint isn't linked to a Deftar account on this phone. Sign in with your code.": {
     "ar": "هاد البصمة ما مربوطاش بحساب دفتر فهاد التيليفون. دخل بالكود.",
-    "fr": "Cette empreinte n'est liée à aucun compte Dafter sur ce téléphone. Connectez-vous avec votre code."
+    "fr": "Cette empreinte n'est liée à aucun compte Deftar sur ce téléphone. Connectez-vous avec votre code."
   },
   "This request expired. Try again.": {
     "ar": "الطلب سالا الوقت ديالو. عاود.",
@@ -533,9 +533,9 @@ export const DICT_SHARED: Dict = {
     "ar": "الحانوت ديالك",
     "fr": "Votre commerce"
   },
-  "Dafter operations": {
+  "Deftar operations": {
     "ar": "عمليات دفتر",
-    "fr": "Opérations Dafter"
+    "fr": "Opérations Deftar"
   },
   "Shop PIN · demo 0000": {
     "ar": "الكود السري ديال الحانوت · التجربة 0000",
@@ -589,9 +589,9 @@ export const DICT_SHARED: Dict = {
     "ar": "الكود السري غالط. الكود السري ديال التجربة هو 1234.",
     "fr": "PIN incorrect. Le PIN de démonstration est 1234."
   },
-  "Dafter · customer": {
+  "Deftar · customer": {
     "ar": "دفتر · الزبون",
-    "fr": "Dafter · client"
+    "fr": "Deftar · client"
   },
   "Your shop tabs, signed and in your pocket.": {
     "ar": "الكارني ديالك موقّع وديما معاك.",
@@ -777,17 +777,17 @@ export const DICT_SHARED: Dict = {
     "ar": "وقّع بالبصمة",
     "fr": "Signer par empreinte"
   },
-  "Your fingerprint never leaves your phone. Dafter only receives yes or no.": {
+  "Your fingerprint never leaves your phone. Deftar only receives yes or no.": {
     "ar": "البصمة كتبقى فتيليفونك. دفتر كيتوصل غير بالقبول ولا الرفض.",
-    "fr": "Votre empreinte reste sur votre téléphone. Dafter reçoit seulement oui ou non."
+    "fr": "Votre empreinte reste sur votre téléphone. Deftar reçoit seulement oui ou non."
   },
   "This device or connection can't do a fingerprint check (it needs HTTPS). Use your PIN.": {
     "ar": "هاد الجهاز ولا الاتصال ما كيقبلش البصمة، خاص HTTPS. استعمل الكود السري.",
     "fr": "L'empreinte nécessite un appareil compatible et HTTPS. Utilisez votre PIN."
   },
-  "SMS · DAFTER": {
+  "SMS · DEFTAR": {
     "ar": "رسالة من دفتر",
-    "fr": "SMS · DAFTER"
+    "fr": "SMS · DEFTAR"
   },
   "added": {
     "ar": "زاد",
@@ -937,9 +937,9 @@ export const DICT_SHARED: Dict = {
     "ar": "· صباح الخير،",
     "fr": "· Bonjour,"
   },
-  "Dafter Score": {
+  "Deftar Score": {
     "ar": "نقطة دفتر",
-    "fr": "Score Dafter"
+    "fr": "Score Deftar"
   },
   "Owed to you · {v0} neighbours": {
     "ar": "الكريدي اللي عند الزبناء · {v0} جيران",
@@ -989,9 +989,9 @@ export const DICT_SHARED: Dict = {
     "ar": "{v0}% رقمي",
     "fr": "{v0}% numérique"
   },
-  "Dafter wallet": {
+  "Deftar wallet": {
     "ar": "محفظة دفتر",
-    "fr": "Portefeuille Dafter"
+    "fr": "Portefeuille Deftar"
   },
   "Settled instantly": {
     "ar": "تخلّص فالحين",
@@ -1381,9 +1381,9 @@ export const DICT_SHARED: Dict = {
     "ar": "الكارني ديالك كيولّي تاريخ ديال الكريدي.",
     "fr": "Votre carnet devient un historique de crédit."
   },
-  "Dafter Score · financing opens at {v0}": {
+  "Deftar Score · financing opens at {v0}": {
     "ar": "نقطة دفتر · التمويل كيتحلّ فـ {v0}",
-    "fr": "Score Dafter · financement dès {v0}"
+    "fr": "Score Deftar · financement dès {v0}"
   },
   "Every co-signed line and every repayment moves this score. It updates live.": {
     "ar": "كل سطر موقّع وكل خلاص كيبدّل النقطة. كتتجدد فالحين.",
@@ -1857,9 +1857,9 @@ export const DICT_SHARED: Dict = {
     "ar": "فاطمة · الجارة",
     "fr": "Fatima · voisine"
   },
-  "Dafter · HPS operations": {
+  "Deftar · HPS operations": {
     "ar": "دفتر · عمليات HPS",
-    "fr": "Dafter · opérations HPS"
+    "fr": "Deftar · opérations HPS"
   },
   "Ahmed records a credit": {
     "ar": "أحمد كيقيّد الكريدي",
@@ -2081,9 +2081,9 @@ export const DICT_SHARED: Dict = {
     "ar": "سليم",
     "fr": "classé"
   },
-  "Paid from your Dafter wallet": {
+  "Paid from your Deftar wallet": {
     "ar": "تخلّص من محفظة دفتر ديالك",
-    "fr": "Payé depuis votre portefeuille Dafter"
+    "fr": "Payé depuis votre portefeuille Deftar"
   },
   "Queued: settles when you're back online": {
     "ar": "فالانتظار: يتأكد ملي يرجع الريزو",
@@ -2137,9 +2137,9 @@ export const DICT_SHARED: Dict = {
     "ar": "مراقبة غسل الأموال · قواعد بنك المغرب",
     "fr": "Contrôles antiblanchiment · règles BAM"
   },
-  "Hanouts on Dafter": {
+  "Hanouts on Deftar": {
     "ar": "الحوانت فدفتر",
-    "fr": "Commerces sur Dafter"
+    "fr": "Commerces sur Deftar"
   },
   "First-ever credit files": {
     "ar": "أول ملفات ديال الكريدي",
@@ -2437,9 +2437,9 @@ export const DICT_SHARED: Dict = {
     "ar": "مبلغ غير معتاد",
     "fr": "Montant inhabituel"
   },
-  "Dafter: your code is {code}. It is valid for 5 minutes. Never share it.": {
+  "Deftar: your code is {code}. It is valid for 5 minutes. Never share it.": {
     "ar": "دفتر: الكود ديالك هو {code}. صالح 5 دقايق. ما تعطيه لحتى واحد.",
-    "fr": "Dafter : votre code est {code}. Valable 5 minutes. Ne le partagez jamais."
+    "fr": "Deftar : votre code est {code}. Valable 5 minutes. Ne le partagez jamais."
   },
   "← Not": {
     "ar": "ماشي",
@@ -2481,9 +2481,9 @@ export const DICT_SHARED: Dict = {
     "ar": "أندرويد ماشي معروف · بان قبل 4 دقايق",
     "fr": "Android inconnu · aperçu il y a 4 min"
   },
-  "Dafter / HPS operations": {
+  "Deftar / HPS operations": {
     "ar": "عمليات دفتر / HPS",
-    "fr": "Opérations Dafter / HPS"
+    "fr": "Opérations Deftar / HPS"
   },
   "Darija": {
     "ar": "الدارجة",
@@ -2509,9 +2509,9 @@ export const DICT_SHARED: Dict = {
     "ar": "هاد الحساب ما عندوش الصلاحية",
     "fr": "Action non autorisée pour ce compte"
   },
-  "Your Dafter code is {code}. Valid 5 minutes. Never share it.": {
+  "Your Deftar code is {code}. Valid 5 minutes. Never share it.": {
     "ar": "كود دفتر ديالك هو {code}. صالح 5 دقايق. ما تعطيه لحتى واحد.",
-    "fr": "Votre code Dafter : {code}. Valable 5 minutes. Ne le partagez jamais."
+    "fr": "Votre code Deftar : {code}. Valable 5 minutes. Ne le partagez jamais."
   },
   "Signed · {method}": {
     "ar": "موقّع · {method}",
@@ -2550,10 +2550,10 @@ export const DICT_SHARED: Dict = {
     "fr": "thé"
   },
   "Balance {amount}": { "ar": "الرصيد {amount}", "fr": "Solde {amount}" },
-  "CIH BANK: Your verification code to add your card ••{last4} to Dafter is {code}. Never share it.": { "ar": "CIH BANK: الكود باش تزيد البطاقة ••{last4} لدفتر هو {code}. ما تعطيه لحتى واحد.", "fr": "CIH BANK : votre code pour ajouter la carte ••{last4} à Dafter est {code}. Ne le partagez jamais." },
-  "Your Dafter code is {code}, valid 5 minutes. Never share it with anyone, including the shop.": { "ar": "كود دفتر ديالك هو {code}، صالح 5 دقايق. ما تعطيه لحتى واحد، حتى مول الحانوت.", "fr": "Votre code Dafter : {code}, valable 5 minutes. Ne le partagez avec personne, même le commerçant." },
+  "CIH BANK: Your verification code to add your card ••{last4} to Deftar is {code}. Never share it.": { "ar": "CIH BANK: الكود باش تزيد البطاقة ••{last4} لدفتر هو {code}. ما تعطيه لحتى واحد.", "fr": "CIH BANK : votre code pour ajouter la carte ••{last4} à Deftar est {code}. Ne le partagez jamais." },
+  "Your Deftar code is {code}, valid 5 minutes. Never share it with anyone, including the shop.": { "ar": "كود دفتر ديالك هو {code}، صالح 5 دقايق. ما تعطيه لحتى واحد، حتى مول الحانوت.", "fr": "Votre code Deftar : {code}, valable 5 minutes. Ne le partagez avec personne, même le commerçant." },
   "Verified card · expires {date}": { "ar": "بطاقة مؤكدة · الصلاحية {date}", "fr": "Carte vérifiée · expiration {date}" },
-  "Salam {name}, this is {shop}. Your tab is {amount}. You can pay any time by scanning our Dafter QR code. Shukran!": { "ar": "السلام {name}، معاك {shop}. الكارني ديالك فيه {amount}. تقدر تخلّص فاش بغيتي بسكانّي كود QR ديال دفتر. شكرا!", "fr": "Bonjour {name}, c'est {shop}. Votre carnet est de {amount}. Vous pouvez le régler à tout moment en scannant notre QR Dafter. Merci !" },
+  "Salam {name}, this is {shop}. Your tab is {amount}. You can pay any time by scanning our Deftar QR code. Shukran!": { "ar": "السلام {name}، معاك {shop}. الكارني ديالك فيه {amount}. تقدر تخلّص فاش بغيتي بسكانّي كود QR ديال دفتر. شكرا!", "fr": "Bonjour {name}, c'est {shop}. Votre carnet est de {amount}. Vous pouvez le régler à tout moment en scannant notre QR Deftar. Merci !" },
   "Voice error: {error}": { "ar": "مشكل فالصوت: {error}", "fr": "Erreur vocale : {error}" },
   "Card not found": { "ar": "البطاقة ما تلقاتش", "fr": "Carte introuvable" },
   "Add and verify your phone number first, your bank sends the code there": { "ar": "زيد وأكد نمرتك أولا، البنك كيصيفط ليها الكود", "fr": "Ajoutez et vérifiez d'abord votre téléphone : votre banque y envoie le code" },

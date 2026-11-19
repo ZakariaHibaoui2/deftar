@@ -129,7 +129,7 @@ export function pipeline(x: Txn): Step[] {
   const steps: Step[] = [];
   steps.push({
     id: "init", title: "Initiated",
-    detail: x.type === "credit" ? "Shop picked the items" : x.type === "topup" ? "Customer funded the wallet from a card" : x.method === "tap" ? "Customer paid by NFC tap-on-phone" : x.method === "qr" ? "Customer paid by QR scan" : x.method === "wallet" ? "Customer paid with the Dafter wallet" : "Customer paid cash at the counter",
+    detail: x.type === "credit" ? "Shop picked the items" : x.type === "topup" ? "Customer funded the wallet from a card" : x.method === "tap" ? "Customer paid by NFC tap-on-phone" : x.method === "qr" ? "Customer paid by QR scan" : x.method === "wallet" ? "Customer paid with the Deftar wallet" : "Customer paid cash at the counter",
     state: "done", at: d(0),
   });
   if (x.type === "credit") {
@@ -158,7 +158,7 @@ export function pipeline(x: Txn): Step[] {
   steps.push({ id: "risk", title: "AI risk check", detail: "Score {score} · approved", vars: { score: x.risk.toFixed(2) }, state: "done", at: d(j("s", 120, 200) + x.latency + 12) });
   steps.push(
     x.status === "queued" ? { id: "settle", title: "Settlement", detail: "Queued in the offline vault, settles on sync", state: "active" }
-      : { id: "settle", title: "Settlement", detail: x.type === "topup" ? "Credited to the Dafter wallet" : "Settled to the shop's wallet, tab reduced", state: "done", at: d(j("s", 120, 200) + x.latency + 60 + (hash(`st:${x.id}`) % 400)) },
+      : { id: "settle", title: "Settlement", detail: x.type === "topup" ? "Credited to the Deftar wallet" : "Settled to the shop's wallet, tab reduced", state: "done", at: d(j("s", 120, 200) + x.latency + 60 + (hash(`st:${x.id}`) % 400)) },
   );
   steps.push(
     x.status === "queued" ? { id: "receipt", title: "Receipt", detail: "Offline receipt on both phones, final on sync", state: "waiting" }

@@ -1,4 +1,4 @@
-# Dafter continuation — 18 November 2026
+# Deftar continuation — 18 November 2026
 
 The current working branch is `hackathon-final`. Changes remain local; nothing was
 pushed to GitHub during this continuation. Collaborators need a reviewed commit

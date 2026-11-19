@@ -23,7 +23,7 @@ export function Wordmark({ className, tone = "light" }: { className?: string; to
   return (
     <span className={cn("inline-flex items-center gap-2", tone === "light" ? "text-ink-100" : "text-ink", className)}>
       <Mark className="size-7" />
-      <span className="keep-serif font-serif text-[1.65rem] leading-none tracking-[-0.01em]">dafter</span>
+      <span className="keep-serif font-serif text-[1.65rem] leading-none tracking-[-0.01em]">deftar</span>
       <span className="font-arabic text-[0.8rem] leading-none opacity-55">دفتر</span>
     </span>
   );

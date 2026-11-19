@@ -1,5 +1,5 @@
 /**
- * Dafter emails: one responsive HTML layout (tables + inline styles, so it holds up in Gmail web/iOS/Android)
+ * Deftar emails: one responsive HTML layout (tables + inline styles, so it holds up in Gmail web/iOS/Android)
  * in the app's design system: Majorelle header, paper background, Geist / IBM Plex Sans Arabic, 16px radii,
  * the Majorelle gradient button. Dark mode: `color-scheme` + prefers-color-scheme rules (Apple Mail, Gmail iOS
  * honour them); in clients that force-invert (Gmail Android) the colours are chosen to stay legible.
@@ -50,18 +50,18 @@ const t3 = (en: string, fr: string, ar: string): L3 => ({ en, fr, ar });
 
 const COPY: Record<EmailKind, Record<EmailLang, Copy>> = {
   login_code: {
-    en: { chip: "Sign-in code", subject: "{code} is your Dafter code", title: "Your sign-in code", intro: "Enter this code in Dafter to continue. It expires in 5 minutes. Never share it with anyone, not even the shop." },
-    fr: { chip: "Code de connexion", subject: "{code} est votre code Dafter", title: "Votre code de connexion", intro: "Saisissez ce code dans Dafter pour continuer. Il expire dans 5 minutes. Ne le partagez avec personne, même pas le magasin." },
+    en: { chip: "Sign-in code", subject: "{code} is your Deftar code", title: "Your sign-in code", intro: "Enter this code in Deftar to continue. It expires in 5 minutes. Never share it with anyone, not even the shop." },
+    fr: { chip: "Code de connexion", subject: "{code} est votre code Deftar", title: "Votre code de connexion", intro: "Saisissez ce code dans Deftar pour continuer. Il expire dans 5 minutes. Ne le partagez avec personne, même pas le magasin." },
     ar: { chip: "كود الدخول", subject: "{code} هو الكود ديالك فدفتر", title: "الكود ديال الدخول", intro: "دخّل هاد الكود فدفتر باش تكمّل. كيسالي من بعد 5 دقايق. ما تعطيه لحتى واحد، حتى للحانوت." },
   },
   welcome: {
-    en: { chip: "Welcome", subject: "Welcome to Dafter, {name}", title: "Marhba, {name}!", intro: "Your account is confirmed. Here are the details we saved for you. Every line a shop adds to your karné waits for your signature, and every payment is recorded on both sides.", cta: "Open my karné", path: "/c" },
-    fr: { chip: "Bienvenue", subject: "Bienvenue sur Dafter, {name}", title: "Marhba, {name} !", intro: "Votre compte est confirmé. Voici les informations enregistrées. Chaque ligne ajoutée à votre carnet attend votre signature, et chaque paiement est enregistré des deux côtés.", cta: "Ouvrir mon carnet", path: "/c" },
+    en: { chip: "Welcome", subject: "Welcome to Deftar, {name}", title: "Marhba, {name}!", intro: "Your account is confirmed. Here are the details we saved for you. Every line a shop adds to your karné waits for your signature, and every payment is recorded on both sides.", cta: "Open my karné", path: "/c" },
+    fr: { chip: "Bienvenue", subject: "Bienvenue sur Deftar, {name}", title: "Marhba, {name} !", intro: "Votre compte est confirmé. Voici les informations enregistrées. Chaque ligne ajoutée à votre carnet attend votre signature, et chaque paiement est enregistré des deux côtés.", cta: "Ouvrir mon carnet", path: "/c" },
     ar: { chip: "مرحبا", subject: "مرحبا بيك فدفتر، {name}", title: "مرحبا، {name}!", intro: "الحساب ديالك تأكّد. هادي المعلومات اللي سجّلنا. كل سطر كيزيدو الحانوت فالكارني ديالك كيتسنى التوقيع ديالك، وكل خلاص كيتسجّل عند جوج الجهات.", cta: "حلّ الكارني ديالي", path: "/c" },
   },
   shop_opened: {
-    en: { chip: "Your shop", subject: "{shop} is open on Dafter", title: "{shop} is open", intro: "Your customers can now sign their lines, pay by QR and see what you publish. Add your first items so they see what you sell.", cta: "Open my shop", path: "/m" },
-    fr: { chip: "Votre boutique", subject: "{shop} est ouverte sur Dafter", title: "{shop} est ouverte", intro: "Vos clients peuvent signer leurs lignes, payer par QR et voir ce que vous publiez. Ajoutez vos premiers articles.", cta: "Ouvrir ma boutique", path: "/m" },
+    en: { chip: "Your shop", subject: "{shop} is open on Deftar", title: "{shop} is open", intro: "Your customers can now sign their lines, pay by QR and see what you publish. Add your first items so they see what you sell.", cta: "Open my shop", path: "/m" },
+    fr: { chip: "Votre boutique", subject: "{shop} est ouverte sur Deftar", title: "{shop} est ouverte", intro: "Vos clients peuvent signer leurs lignes, payer par QR et voir ce que vous publiez. Ajoutez vos premiers articles.", cta: "Ouvrir ma boutique", path: "/m" },
     ar: { chip: "الحانوت ديالك", subject: "{shop} تحلّ فدفتر", title: "{shop} تحلّ", intro: "دابا الزبناء ديالك يقدرو يوقّعو السطور، يخلّصو بالQR ويشوفو داكشي اللي كتنشر. زيد السلعة الأولى ديالك.", cta: "حلّ الحانوت ديالي", path: "/m" },
   },
   credit_added: {
@@ -95,13 +95,13 @@ const COPY: Record<EmailKind, Record<EmailLang, Copy>> = {
     ar: { chip: "رفضتي", subject: "رفضتي سطر ديال {amount} عند {shop}", title: "السطر ترفض", intro: "رفضتي سطر ديال {amount} عند {shop}. ما كيتحسبش فالكارني ديالك. هضر مع الحانوت إلا كان شي غلط.", cta: "شوف الكارني ديالي", path: "/c" },
   },
   topup: {
-    en: { chip: "Wallet", subject: "Wallet topped up: {amount}", title: "Your wallet is topped up", intro: "You added {amount} to your Dafter wallet.", cta: "Open my wallet", path: "/c" },
-    fr: { chip: "Portefeuille", subject: "Portefeuille rechargé : {amount}", title: "Portefeuille rechargé", intro: "Vous avez ajouté {amount} à votre portefeuille Dafter.", cta: "Ouvrir mon portefeuille", path: "/c" },
+    en: { chip: "Wallet", subject: "Wallet topped up: {amount}", title: "Your wallet is topped up", intro: "You added {amount} to your Deftar wallet.", cta: "Open my wallet", path: "/c" },
+    fr: { chip: "Portefeuille", subject: "Portefeuille rechargé : {amount}", title: "Portefeuille rechargé", intro: "Vous avez ajouté {amount} à votre portefeuille Deftar.", cta: "Ouvrir mon portefeuille", path: "/c" },
     ar: { chip: "البزطام", subject: "عمّرتي البزطام: {amount}", title: "البزطام ديالك تعمّر", intro: "زدتي {amount} فالبزطام ديال دفتر.", cta: "حلّ البزطام ديالي", path: "/c" },
   },
   shop_joined: {
-    en: { chip: "New shop", subject: "{shop} added you as a customer", title: "You have a karné at {shop}", intro: "{shop} added you as a customer on Dafter. When they record a purchase or a credit, you'll see it in the app and confirm it before it counts.", cta: "Open my karné", path: "/c" },
-    fr: { chip: "Nouvelle boutique", subject: "{shop} vous a ajouté comme client", title: "Vous avez un carnet chez {shop}", intro: "{shop} vous a ajouté comme client sur Dafter. Quand la boutique enregistre un achat ou un crédit, vous le voyez dans l'app et le confirmez avant qu'il compte.", cta: "Ouvrir mon carnet", path: "/c" },
+    en: { chip: "New shop", subject: "{shop} added you as a customer", title: "You have a karné at {shop}", intro: "{shop} added you as a customer on Deftar. When they record a purchase or a credit, you'll see it in the app and confirm it before it counts.", cta: "Open my karné", path: "/c" },
+    fr: { chip: "Nouvelle boutique", subject: "{shop} vous a ajouté comme client", title: "Vous avez un carnet chez {shop}", intro: "{shop} vous a ajouté comme client sur Deftar. Quand la boutique enregistre un achat ou un crédit, vous le voyez dans l'app et le confirmez avant qu'il compte.", cta: "Ouvrir mon carnet", path: "/c" },
     ar: { chip: "حانوت جديد", subject: "{shop} زادك كزبون", title: "عندك كارني عند {shop}", intro: "{shop} زادك كزبون فدفتر. ملي يسجل شي شرية ولا كريدي، غادي تشوفها فالتطبيق وتأكدها قبل ما تتحسب.", cta: "حلّ الكارني ديالي", path: "/c" },
   },
   item_published: {
@@ -110,8 +110,8 @@ const COPY: Record<EmailKind, Record<EmailLang, Copy>> = {
     ar: { chip: "جديد", subject: "جديد عند {shop}: {item}", title: "جديد عند {shop}", intro: "{shop} نشر سلعة جديدة دابا.", cta: "شوفها فالتطبيق", path: "/c" },
   },
   security: {
-    en: { chip: "Security", subject: "Security alert: {what}", title: "{what}", intro: "This happened on your Dafter account. If it was you, there's nothing to do. If not, change your PIN and contact the shop.", cta: "Check my account", path: "/c" },
-    fr: { chip: "Sécurité", subject: "Alerte sécurité : {what}", title: "{what}", intro: "Ceci s'est produit sur votre compte Dafter. Si c'était vous, rien à faire. Sinon, changez votre PIN et contactez le magasin.", cta: "Vérifier mon compte", path: "/c" },
+    en: { chip: "Security", subject: "Security alert: {what}", title: "{what}", intro: "This happened on your Deftar account. If it was you, there's nothing to do. If not, change your PIN and contact the shop.", cta: "Check my account", path: "/c" },
+    fr: { chip: "Sécurité", subject: "Alerte sécurité : {what}", title: "{what}", intro: "Ceci s'est produit sur votre compte Deftar. Si c'était vous, rien à faire. Sinon, changez votre PIN et contactez le magasin.", cta: "Vérifier mon compte", path: "/c" },
     ar: { chip: "الأمان", subject: "تنبيه الأمان: {what}", title: "{what}", intro: "هادشي وقع فالحساب ديالك فدفتر. إلا كان هادشي منك، ما خاصك تدير والو. إلا لا، بدّل الكود السري وتاصل بالحانوت.", cta: "شوف الحساب ديالي", path: "/c" },
   },
   payment_request: {
@@ -159,8 +159,8 @@ const LBL = {
   items: t3("Items", "Articles", "السلعة"),
   total: t3("Total", "Total", "المجموع"),
   footer: t3(
-    "You get this email because you have a Dafter account. Account emails can't be switched off; WhatsApp and SMS messages are managed in the app (Pass → Messages from the shop).",
-    "Vous recevez cet e-mail car vous avez un compte Dafter. Les e-mails de compte ne peuvent pas être désactivés ; WhatsApp et SMS se gèrent dans l'app (Pass → Messages du magasin).",
+    "You get this email because you have a Deftar account. Account emails can't be switched off; WhatsApp and SMS messages are managed in the app (Pass → Messages from the shop).",
+    "Vous recevez cet e-mail car vous avez un compte Deftar. Les e-mails de compte ne peuvent pas être désactivés ; WhatsApp et SMS se gèrent dans l'app (Pass → Messages du magasin).",
     "كتوصلك هاد الرسالة حيت عندك حساب فدفتر. رسائل الحساب ما كتطفاش؛ الواتساب والSMS كتحكم فيهم من التطبيق (البطاقة ← رسائل من الحانوت).",
   ),
   tagline: t3("The hanout notebook, signed by both sides.", "Le carnet du hanout, signé des deux côtés.", "كارني الحانوت، موقّع من جوج الجهات."),
@@ -170,7 +170,7 @@ const METHOD: Record<string, L3> = {
   qr: t3("Bank card (QR)", "Carte bancaire (QR)", "بطاقة بنكية (QR)"),
   tap: t3("Tap to pay", "Sans contact", "بلا تماس"),
   cash: t3("Cash", "Espèces", "كاش"),
-  wallet: t3("Dafter wallet", "Portefeuille Dafter", "بزطام دفتر"),
+  wallet: t3("Deftar wallet", "Portefeuille Deftar", "بزطام دفتر"),
   fingerprint: t3("Fingerprint", "Empreinte", "البصمة"),
   pin: t3("PIN", "PIN", "الكود السري"),
   sms: t3("SMS", "SMS", "SMS"),
@@ -297,7 +297,7 @@ export function renderEmail(kind: EmailKind, lang: EmailLang, d: EmailData, base
   const amountLabel = d.lines?.length ? LBL.total[lang] : LBL.amount[lang];
   const receipt = showAmount ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="line" style="margin:0 0 20px;border-top:2px dashed #d9d2c2;border-bottom:2px dashed #d9d2c2;">
 <tr><td style="padding:14px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td class="ink" style="${cell}font-size:14px;line-height:20px;font-weight:700;color:${C.ink};text-align:${align};" dir="auto">${esc(d.shop ?? "Dafter")}</td>
+<td class="ink" style="${cell}font-size:14px;line-height:20px;font-weight:700;color:${C.ink};text-align:${align};" dir="auto">${esc(d.shop ?? "Deftar")}</td>
 <td class="soft" style="${cell}font-size:12px;line-height:20px;color:${C.soft};text-align:${opp};white-space:nowrap;">${d.at && kind !== "payment_request" ? esc(dateText(d.at, lang)) : ""}</td>
 </tr></table></td></tr>
 ${d.lines?.length ? `<tr><td style="padding:8px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -381,7 +381,7 @@ a{color:${C.majorelle};text-underline-offset:3px}
 <tr><td bgcolor="${C.majorelleDeep}" class="px" style="background:${C.majorelleDeep};background-image:linear-gradient(135deg,#6a5bff 0%,#3a2fc2 100%);padding:18px 26px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="ltr"><tr>
 <td style="padding:0;vertical-align:middle;width:44px;"><img src="${esc(src.logo)}" width="40" height="40" alt="" style="display:block;border:0;border-radius:11px;"></td>
-<td style="padding:0 0 0 10px;vertical-align:middle;font-family:${SERIF};font-size:28px;line-height:30px;color:#ffffff;">dafter <span style="font-family:${FONT_AR};font-size:13px;color:#d9d4ff;">دفتر</span></td>
+<td style="padding:0 0 0 10px;vertical-align:middle;font-family:${SERIF};font-size:28px;line-height:30px;color:#ffffff;">deftar <span style="font-family:${FONT_AR};font-size:13px;color:#d9d4ff;">دفتر</span></td>
 <td align="right" style="padding:0;vertical-align:middle;"><span style="display:inline-block;padding:6px 12px;border-radius:999px;${chipColors}font-family:${font};font-size:12px;line-height:14px;font-weight:700;letter-spacing:.02em;" dir="auto">${esc(copy.chip)}</span></td>
 </tr></table></td></tr>
 
@@ -429,7 +429,7 @@ ${(["flous", "dafti", "aman"] as Character[]).map((c) => `<td style="padding:0 4
     ...rows.map(([k, v]) => `${k}: ${v}`),
     ...(ctaUrl && copy.cta ? ["", `${copy.cta}: ${ctaUrl}`] : []),
     "", `${CHAR_NAME[character]}: ${SAYS[kind][lang]}`,
-    "", `Dafter · ${LBL.tagline[lang]}`, LBL.footer[lang],
+    "", `Deftar · ${LBL.tagline[lang]}`, LBL.footer[lang],
   ].join("\n");
 
   return { subject, preheader, html, text, character };

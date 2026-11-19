@@ -63,7 +63,7 @@ export function AppEntry() {
     <>
       <AnimatePresence>
         {splash && (
-          <motion.div key="splash" exit={{ opacity: 0, scale: 1.04, filter: "blur(8px)" }} transition={{ duration: 0.5, ease }} className="app-modern fixed inset-0 z-[70] grid place-items-center overflow-hidden" role="status" aria-label={tr("Opening Dafter")}>
+          <motion.div key="splash" exit={{ opacity: 0, scale: 1.04, filter: "blur(8px)" }} transition={{ duration: 0.5, ease }} className="app-modern fixed inset-0 z-[70] grid place-items-center overflow-hidden" role="status" aria-label={tr("Opening Deftar")}>
             <Symbiote className="opacity-90" />
             <div aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.05]" />
             <div className="relative flex flex-col items-center text-center">
@@ -71,7 +71,7 @@ export function AppEntry() {
                 <Mascot mood="wave" size={150} />
               </motion.div>
               <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.6, ease }} className="mt-6">
-                <DotMatrix text="DAFTER" dot={5} gap={1.5} color="#ffd28a" animate ariaLabel="Dafter" className="text-[40px] font-bold tracking-[0.2em]" />
+                <DotMatrix text="DEFTAR" dot={5} gap={1.5} color="#ffd28a" animate ariaLabel="Deftar" className="text-[40px] font-bold tracking-[0.2em]" />
               </motion.div>
               <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.6 }} className="mt-3 max-w-[280px] text-[15px] text-ink-soft">{tr("The hanout notebook, signed by both sides.")}</motion.p>
               <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }} className="mt-8 h-1 w-28 overflow-hidden rounded-full bg-white/10">
@@ -333,7 +333,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                       </button>
                     )}
                     {fp.available && fp.saved && err && <p role="alert" className="-mt-3 mb-4 text-center text-[13px] text-stamp">{tr(err)}</p>}
-                    <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.045em]">{tr("Welcome to Dafter")}</h1>
+                    <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.045em]">{tr("Welcome to Deftar")}</h1>
                     <p className="mt-1 text-[15px] text-ink-soft">{tr("Who is signing in?")}</p>
                     <ul className="mt-5 grid gap-3">
                       {ROLES.map((r, i) => (

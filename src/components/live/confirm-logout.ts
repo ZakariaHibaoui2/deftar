@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * "Log out of Dafter?" before any sign-out, so a mistaken tap on the header's log-out button
+ * "Log out of Deftar?" before any sign-out, so a mistaken tap on the header's log-out button
  * (it looks like a back arrow on phones) never signs anyone out. Plain DOM so every log-out button
  * gets it without wiring: Escape, a tap outside and "Stay" cancel; focus starts on "Stay".
  */

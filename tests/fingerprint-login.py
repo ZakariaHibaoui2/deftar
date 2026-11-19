@@ -33,7 +33,7 @@ with Server(port=3227) as srv, sync_playwright() as pw:
     c.get_by_role("button", name="Use my fingerprint").click(); c.wait_for_timeout(3000)
     ok("/c" in c.url, "fingerprint saved, the app opens")
     creds = cdp.send("WebAuthn.getCredentials", {"authenticatorId": auth["authenticatorId"]})["credentials"]
-    ok(len(creds) == 1, "the phone holds one Dafter key")
+    ok(len(creds) == 1, "the phone holds one Deftar key")
 
     # the phone's back button: asks first
     c.go_back(); c.wait_for_timeout(800)

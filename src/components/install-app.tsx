@@ -21,7 +21,7 @@ const standalone = () =>
   window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-/** How this device can install Dafter: Android/desktop Chrome prompt, iPhone "Add to Home Screen", already installed, or neither. */
+/** How this device can install Deftar: Android/desktop Chrome prompt, iPhone "Add to Home Screen", already installed, or neither. */
 export function useInstall() {
   const [mode, setMode] = useState<InstallMode>("other");
   useEffect(() => {
@@ -41,7 +41,7 @@ export function useInstall() {
   return { mode, install };
 }
 
-/** Registers the service worker that makes Dafter installable (production only). */
+/** Registers the service worker that makes Deftar installable (production only). */
 export function RegisterSW() {
   useEffect(() => {
     // after a deploy, a page that stayed open may ask for code that changed: reload once to get the new version
@@ -94,13 +94,13 @@ export function InstallApp({ className, compact = false }: { className?: string;
   return (
     <>
       <button type="button" className={cls} onClick={() => (mode === "prompt" ? install() : setSheet(true))}>
-        <Download className="size-4" />{tr("Install the Dafter app")}
+        <Download className="size-4" />{tr("Install the Deftar app")}
       </button>
       <AnimatePresence>
         {sheet && (
           <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSheet(false)}>
             <motion.div
-              role="dialog" aria-modal="true" aria-label={tr("Install the Dafter app")}
+              role="dialog" aria-modal="true" aria-label={tr("Install the Deftar app")}
               className="w-full max-w-sm rounded-[28px] border border-white/10 bg-[#11123a] p-6 text-white shadow-2xl"
               initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
               onClick={(e) => e.stopPropagation()}
@@ -109,7 +109,7 @@ export function InstallApp({ className, compact = false }: { className?: string;
                 <div className="flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/icons/icon-192.png" alt="" className="size-12 rounded-2xl" />
-                  <div><p className="text-[17px] font-semibold">Dafter</p><p className="text-[13px] text-white/60">{tr("On your home screen, like any app")}</p></div>
+                  <div><p className="text-[17px] font-semibold">Deftar</p><p className="text-[13px] text-white/60">{tr("On your home screen, like any app")}</p></div>
                 </div>
                 <button type="button" onClick={() => setSheet(false)} aria-label={tr("Close")} className="press grid size-9 place-items-center rounded-full bg-white/10"><X className="size-4" /></button>
               </div>

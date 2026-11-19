@@ -7,7 +7,7 @@ import { mail } from "@/lib/notify/hooks";
 import { sendSms } from "@/lib/notify/providers";
 
 /**
- * POST {contact, limit} → the shop owner adds a registered Dafter customer to their shop, found by the phone
+ * POST {contact, limit} → the shop owner adds a registered Deftar customer to their shop, found by the phone
  * or email of their account. The shop appears in the customer's app right away, and they're told by email or SMS.
  */
 export async function POST(req: Request) {
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   const target = channel ? normalizeTarget(channel, b.data.contact) : null;
   if (!channel || !target) return fail("Enter the customer's phone number or email");
   const user = findByTarget(await read(), channel, target);
-  if (!user || !user.customerId || !(user.emailVerified || user.phoneVerified)) return fail("No Dafter customer with this phone or email. Ask them to sign up on Dafter first.", 404);
+  if (!user || !user.customerId || !(user.emailVerified || user.phoneVerified)) return fail("No Deftar customer with this phone or email. Ask them to sign up on Deftar first.", 404);
   if (user.id === session.uid) return fail("You can't add yourself as a customer", 422);
 
   const limit = Number(b.data.limit);
@@ -37,9 +37,9 @@ export async function POST(req: Request) {
     if (user.email && user.emailVerified) mail({ uid: user.id }, "shop_joined", { shop, name: user.name, balance: 0 }, `shop_joined:${storeId}:${user.id}`, lang);
     else if (user.phone && user.phoneVerified) {
       const url = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
-      const text = lang === "fr" ? `Dafter : ${shop} t'a ajouté comme client. Ouvre l'app pour voir ton carnet. ${url}`
-        : lang === "en" ? `Dafter: ${shop} added you as a customer. Open the app to see your karné. ${url}`
-        : `Dafter: ${shop} زادك كزبون. حل التطبيق باش تشوف الكارني ديالك. ${url}`;
+      const text = lang === "fr" ? `Deftar : ${shop} t'a ajouté comme client. Ouvre l'app pour voir ton carnet. ${url}`
+        : lang === "en" ? `Deftar: ${shop} added you as a customer. Open the app to see your karné. ${url}`
+        : `Deftar: ${shop} زادك كزبون. حل التطبيق باش تشوف الكارني ديالك. ${url}`;
       void sendSms(user.phone, text.trim()).catch(() => {});
     }
   }

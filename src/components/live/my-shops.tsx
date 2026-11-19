@@ -124,7 +124,7 @@ export function GetStarted({ contact }: { contact?: string }) {
     try { await navigator.clipboard.writeText(contact); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { /* no clipboard */ }
   };
   const steps = [
-    tr("Give your shopkeeper the phone or email of your Dafter account:"),
+    tr("Give your shopkeeper the phone or email of your Deftar account:"),
     tr("They add you and record your first purchase or credit. You confirm it here."),
     tr("Or scan the shop's payment QR to pay for a purchase."),
   ];

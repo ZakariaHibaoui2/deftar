@@ -35,7 +35,7 @@ p.sub{{margin-top:18px;font-size:21px;line-height:1.45;color:rgba(246,241,230,.7
 .crew{{position:absolute;right:18px;bottom:-6px;display:flex;align-items:flex-end;gap:0}}
 .crew img{{filter:drop-shadow(0 30px 40px rgba(0,0,0,.6))}}
 </style></head><body><div class=wrap><div class=photo></div><div class=zel></div>
-<div class=left><div class=mark><img src="{u(ROOT/"public/email/mark.png")}"><b>Dafter</b><span class=ar>دفتر</span></div>
+<div class=left><div class=mark><img src="{u(ROOT/"public/email/mark.png")}"><b>Deftar</b><span class=ar>دفتر</span></div>
 <h1>The hanout credit notebook, <span>signed by both sides.</span></h1>
 <p class=sub>Moroccan neighbourhood shops record credit, customers co-sign every line on their phone, and pay back by QR, wallet or cash.</p>
 <div class=chips><span>Co-signed karné</span><span>Many shops, one app</span><span>QR & wallet</span><span>Fingerprint sign-in</span><span class=ar style="font-family:'Inter Tight'">Darija · FR · EN</span></div></div>

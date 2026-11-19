@@ -67,7 +67,7 @@ export function expiryError(exp: string, now = Date.now()): string | null {
   if (yr > cy + 20) return "Check the expiry date";
   return null;
 }
-export const brandName = (b: CardBrand) => ({ visa: "Visa", mastercard: "Mastercard", cmi: "CMI", other: "Dafter" })[b];
+export const brandName = (b: CardBrand) => ({ visa: "Visa", mastercard: "Mastercard", cmi: "CMI", other: "Deftar" })[b];
 
 /* ------------------------------------------------------------------ */
 /* Textures (computed once, cached as data URIs)                       */
@@ -173,10 +173,10 @@ export function BrandLogo({ brand, className = "" }: { brand: CardBrand; classNa
       </svg>
     );
   return (
-    <svg viewBox="0 0 70 24" className={className} role="img" aria-label="Dafter">
+    <svg viewBox="0 0 70 24" className={className} role="img" aria-label="Deftar">
       <rect x="1" y="3" width="16" height="18" rx="3.5" fill="none" stroke="#fff" strokeWidth="1.6" />
       <path d="M5 3v18M8.5 9h5M8.5 13h5" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
-      <text x="22" y="17" fill="#fff" style={{ font: "700 14px ui-sans-serif,system-ui,sans-serif", letterSpacing: "-.3px" }}>dafter</text>
+      <text x="22" y="17" fill="#fff" style={{ font: "700 14px ui-sans-serif,system-ui,sans-serif", letterSpacing: "-.3px" }}>deftar</text>
     </svg>
   );
 }
@@ -309,7 +309,7 @@ export function BankCard({ card, draft, flippable, flipped, className = "", comp
 
           <div className="absolute inset-x-[6.5cqw] top-[5.6cqw] flex items-start justify-between">
             <div className="flex items-baseline gap-[1.8cqw]">
-              <span className="font-[family-name:var(--font-instrument)] text-[7cqw] italic leading-none [letter-spacing:-0.01em]" style={emboss}>Dafter</span>
+              <span className="font-[family-name:var(--font-instrument)] text-[7cqw] italic leading-none [letter-spacing:-0.01em]" style={emboss}>Deftar</span>
               <span className="text-[2cqw] font-semibold [letter-spacing:0.24em] opacity-70">{t(th.tier)}</span>
             </div>
             <BrandLogo brand={brand} className={brand === "mastercard" ? "h-[8.6cqw] w-auto" : brand === "visa" ? "mt-[.8cqw] h-[6.2cqw] w-auto" : "h-[6.8cqw] w-auto"} />
@@ -367,7 +367,7 @@ export function BankCard({ card, draft, flippable, flipped, className = "", comp
             <div className="absolute inset-[34%] rounded-full border border-white/70 mix-blend-overlay" />
           </div>
           <p className="absolute start-[7cqw] top-[40.5cqw] w-[58cqw] text-[1.65cqw] leading-[1.4] opacity-55">
-            {t("This card remains the property of the issuing bank and is used subject to the cardholder agreement. Linked to Dafter for tab repayments only. If found, please return it to any branch.")}
+            {t("This card remains the property of the issuing bank and is used subject to the cardholder agreement. Linked to Deftar for tab repayments only. If found, please return it to any branch.")}
           </p>
           <div className="absolute inset-x-[7cqw] bottom-[5.5cqw] flex items-end justify-between">
             <span className="font-mono text-[2.8cqw] [letter-spacing:0.14em] opacity-75">•••• {last4 || "0000"}</span>

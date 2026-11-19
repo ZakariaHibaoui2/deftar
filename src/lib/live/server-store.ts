@@ -100,7 +100,7 @@ async function registeredOwners(): Promise<Set<string>> {
 /**
  * Shops in this customer's list, with the balance in each (what the customer's "My shops" shows).
  * A shop is listed once that shop added the customer (or the customer paid the shop's QR), and only if a
- * registered Dafter account owns it. Customers can't add shops themselves. `fresh` = no purchase or credit yet.
+ * registered Deftar account owns it. Customers can't add shops themselves. `fresh` = no purchase or credit yet.
  */
 export async function storesOfCustomer(customerId: string | undefined) {
   if (!customerId) return [];
@@ -112,7 +112,7 @@ export async function storesOfCustomer(customerId: string | undefined) {
     const c = s.state.customers.find((x) => x.id === customerId);
     if (!c) continue;
     if (!s.state.merchant.ownerUid || !owners.has(s.state.merchant.ownerUid)) continue;
-    out.push({ id: s.id, name: s.state.merchant.name || "Dafter", city: s.state.merchant.city, balance: balanceOf(s.state, customerId), limit: c.limit, wallet: c.wallet, pending: pendingOf(s.state, customerId).length, fresh: !s.state.entries.some((e) => e.customerId === customerId) });
+    out.push({ id: s.id, name: s.state.merchant.name || "Deftar", city: s.state.merchant.city, balance: balanceOf(s.state, customerId), limit: c.limit, wallet: c.wallet, pending: pendingOf(s.state, customerId).length, fresh: !s.state.entries.some((e) => e.customerId === customerId) });
   }
   return out;
 }

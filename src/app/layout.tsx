@@ -18,11 +18,11 @@ const plexAr = IBM_Plex_Sans_Arabic({ variable: "--font-plex-ar", subsets: ["ara
 const kufi = Noto_Kufi_Arabic({ variable: "--font-kufi", subsets: ["arabic"], weight: ["400", "600"] });
 
 export const metadata: Metadata = {
-  title: "Dafter",
-  applicationName: "Dafter",
+  title: "Deftar",
+  applicationName: "Deftar",
   description:
-    "Dafter turns the paper credit notebook every Moroccan hanout keeps into a co-signed digital ledger, with QR and tap-on-phone repayment, offline acceptance, AI fraud defence and stock financing.",
-  appleWebApp: { capable: true, title: "Dafter", statusBarStyle: "black-translucent" },
+    "Deftar turns the paper credit notebook every Moroccan hanout keeps into a co-signed digital ledger, with QR and tap-on-phone repayment, offline acceptance, AI fraud defence and stock financing.",
+  appleWebApp: { capable: true, title: "Deftar", statusBarStyle: "black-translucent" },
   // The app ships its own Darija, French and English. Browser auto-translate (Chrome/Google Translate)
   // would machine-translate the Darija back ("الجوج" → "the Gog"), so tell it not to.
   other: { google: "notranslate" },

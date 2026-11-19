@@ -1,6 +1,6 @@
 import { LoginPage } from "@/components/live/login";
 
-export const metadata = { title: "Dafter · Sign in" };
+export const metadata = { title: "Deftar · Sign in" };
 
 export default function Page() {
   return <LoginPage />;

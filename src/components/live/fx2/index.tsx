@@ -1,6 +1,6 @@
 "use client";
 /**
- * FX2 — the Dafter visual language (CONTRACT FILE).
+ * FX2 — the Deftar visual language (CONTRACT FILE).
  * Signatures here are the shared contract between the app screens and the effects.
  * Implementations live in sibling files; WebGL ones load lazily (ssr:false) behind a CSS fallback.
  *

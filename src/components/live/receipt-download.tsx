@@ -34,7 +34,7 @@ export function ReceiptDownload({ s, e, code }: { s: LiveState; e: Entry; code: 
       const blob = await createReceiptPdf(s, e, { t, rtl: dir === "rtl", locale: lang === "ar" ? "ar-MA" : lang === "fr" ? "fr-MA" : "en-GB", code });
       const url = URL.createObjectURL(blob);
       urls.current.push(url);
-      const name = `dafter-receipt-${code}.pdf`;
+      const name = `deftar-receipt-${code}.pdf`;
       setFile({ url, name });
       const link = document.createElement("a");
       link.href = url; link.download = name; link.rel = "noopener";

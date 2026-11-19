@@ -47,7 +47,7 @@ with Server(port=3222) as srv:
     cid = me["customerId"]
     check("a new customer starts with no shop", me.get("stores") == [], me.get("stores"))
     r = a.post("/api/stores/customers", {"contact": "0699999999", "limit": 500})
-    check("a shop can't add someone who isn't on Dafter", r["_status"] == 404, r)
+    check("a shop can't add someone who isn't on Deftar", r["_status"] == 404, r)
     r = a.post("/api/stores/customers", {"contact": "0661000102", "limit": 800})
     check("shop A adds the registered customer by phone", r.get("ok") and r.get("customerId") == cid, r)
     st0 = cust.get("/api/auth/me").get("stores")

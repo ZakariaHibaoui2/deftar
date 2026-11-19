@@ -1,6 +1,6 @@
 # WhatsApp and SMS notifications
 
-Dafter sends customers short messages when:
+Deftar sends customers short messages when:
 
 | Event | When | Default |
 |---|---|---|
@@ -47,7 +47,7 @@ The webhooks must be reachable over https. For a local test, a tunnel such as `c
 ### Meta (WhatsApp Cloud API)
 
 1. Go to [developers.facebook.com](https://developers.facebook.com) → **Create app** → type **Business** → add the **WhatsApp** product.
-2. **WhatsApp → API Setup**: copy the **Phone number ID** → `WHATSAPP_PHONE_NUMBER_ID`. Meta gives a free test number. With it you can message up to 5 numbers you add under "To" (other numbers get error 131030, and Dafter falls back to SMS).
+2. **WhatsApp → API Setup**: copy the **Phone number ID** → `WHATSAPP_PHONE_NUMBER_ID`. Meta gives a free test number. With it you can message up to 5 numbers you add under "To" (other numbers get error 131030, and Deftar falls back to SMS).
 3. **Permanent token**: Business Settings → **System users** → add one (Admin) → **Assign assets** (the app, plus the WhatsApp account with full control) → **Generate token** with `whatsapp_business_messaging` and `whatsapp_business_management` → `WHATSAPP_TOKEN`. The 24-hour token on the API Setup page works for a quick test.
 4. **App settings → Basic → App secret** → `WHATSAPP_APP_SECRET`. Every webhook is checked against it.
 5. **WhatsApp → Configuration → Webhook**: callback URL `https://<your-domain>/api/webhooks/whatsapp`, verify token = any random string, also put in `WHATSAPP_VERIFY_TOKEN`. Click **Verify and save**, then subscribe to the **messages** field.
@@ -68,7 +68,7 @@ Add the footer "Reply STOP to stop these messages" (the translated footers are i
 
 1. Create an account at [twilio.com](https://www.twilio.com). The trial gives free credit and can text the numbers you verify.
 2. Console → **Account Info**: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`.
-3. Sender: buy or use a number (`TWILIO_FROM=+1…`), or create a **Messaging Service** (`TWILIO_MESSAGING_SERVICE_SID`). For Morocco, an alphanumeric sender (`Dafter`) avoids replies, so use a number if you want STOP replies.
+3. Sender: buy or use a number (`TWILIO_FROM=+1…`), or create a **Messaging Service** (`TWILIO_MESSAGING_SERVICE_SID`). For Morocco, an alphanumeric sender (`Deftar`) avoids replies, so use a number if you want STOP replies.
 4. Messaging → Settings → **Geo permissions**: allow Morocco.
 5. On the number (or Messaging Service) → **A message comes in** → Webhook `https://<your-domain>/api/webhooks/sms` (HTTP POST). Delivery reports use the same URL automatically (`StatusCallback`).
 6. `SMS_PROVIDER=twilio`. Twilio signs every webhook (`X-Twilio-Signature`), and the URL it signs must equal `PUBLIC_BASE_URL` + `/api/webhooks/sms`.
@@ -77,7 +77,7 @@ Add the footer "Reply STOP to stop these messages" (the translated footers are i
 
 1. Create an account at [infobip.com](https://www.infobip.com) (free trial).
 2. Homepage → copy your **Base URL** (`xxxxx.api.infobip.com`) → `INFOBIP_BASE_URL=https://xxxxx.api.infobip.com`. Create an **API key** → `INFOBIP_API_KEY`.
-3. `SMS_PROVIDER=infobip`, `INFOBIP_FROM=Dafter` (or your registered sender).
+3. `SMS_PROVIDER=infobip`, `INFOBIP_FROM=Deftar` (or your registered sender).
 4. Pick a random `SMS_WEBHOOK_TOKEN`. Delivery reports are requested automatically at `https://<your-domain>/api/webhooks/sms?token=<SMS_WEBHOOK_TOKEN>`.
 5. For STOP replies: Channels and Numbers → your number → **Forward to HTTP** → that same URL with the token.
 

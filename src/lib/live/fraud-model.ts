@@ -1,5 +1,5 @@
 /**
- * Dafter fraud model: gradient-boosted decision stumps (depth-1 trees, logistic loss), trained in-process on
+ * Deftar fraud model: gradient-boosted decision stumps (depth-1 trees, logistic loss), trained in-process on
  * synthetic Moroccan wallet transfers. Each stump splits ONE feature, so a prediction decomposes exactly into
  * per-feature contributions (log-odds): that is the explanation shown to analysts. No external service, no cost.
  * Training is deterministic (seeded) and lazy: the first scoring call trains once (~100 ms), then it is cached.

@@ -3,7 +3,7 @@ import type { Dict } from "./index";
 /** English source -> Arabic (Moroccan Darija) + French. Admin console (/admin). */
 export const DICT_ADMIN: Dict = {
   // header & page
-  "Dafter Switch · operations console": { ar: "سويتش دفتر · لوحة العمليات", fr: "Dafter Switch · console des opérations" },
+  "Deftar Switch · operations console": { ar: "سويتش دفتر · لوحة العمليات", fr: "Deftar Switch · console des opérations" },
   "Operations console": { ar: "لوحة العمليات", fr: "Console des opérations" },
   "Live · HPS link up": { ar: "مباشر · الربط مع HPS خدام", fr: "En direct · lien HPS actif" },
   "Reconnecting…": { ar: "كنعاودو الاتصال…", fr: "Reconnexion…" },
@@ -117,7 +117,7 @@ export const DICT_ADMIN: Dict = {
   "Customer funded the wallet from a card": { ar: "الزبون عبّا المحفظة من الكارط", fr: "Le client a rechargé son portefeuille par carte" },
   "Customer paid by NFC tap-on-phone": { ar: "الزبون خلّص بـ NFC على التيليفون", fr: "Le client a payé par NFC sur téléphone" },
   "Customer paid by QR scan": { ar: "الزبون خلّص بسكان QR", fr: "Le client a payé par scan QR" },
-  "Customer paid with the Dafter wallet": { ar: "الزبون خلّص بمحفظة دفتر", fr: "Le client a payé avec le portefeuille Dafter" },
+  "Customer paid with the Deftar wallet": { ar: "الزبون خلّص بمحفظة دفتر", fr: "Le client a payé avec le portefeuille Deftar" },
   "Customer paid cash at the counter": { ar: "الزبون خلّص كاش فالكونطوار", fr: "Le client a payé en espèces au comptoir" },
   "Waiting for the customer to sign on their phone": { ar: "كنتسناو الزبون يوقّع فالتيليفون ديالو", fr: "En attente de la signature du client sur son téléphone" },
   "The customer refused this line": { ar: "الزبون رفض هاد السطر", fr: "Le client a refusé cette ligne" },
@@ -141,7 +141,7 @@ export const DICT_ADMIN: Dict = {
   "ISO 8583 0100 → 0110 approved · auth {code} · {ms} ms": { ar: "ISO 8583 0100 → 0110 مقبول · ترخيص {code} · {ms} ms", fr: "ISO 8583 0100 → 0110 approuvé · autorisation {code} · {ms} ms" },
   "Score {score} · approved": { ar: "النقطة {score} · مقبول", fr: "Score {score} · approuvé" },
   "Queued in the offline vault, settles on sync": { ar: "محطوط فالخزنة بلا ريزو، كيتخلّص ملي يتزامن", fr: "En file dans le coffre hors ligne, réglé à la synchro" },
-  "Credited to the Dafter wallet": { ar: "تزاد فمحفظة دفتر", fr: "Crédité sur le portefeuille Dafter" },
+  "Credited to the Deftar wallet": { ar: "تزاد فمحفظة دفتر", fr: "Crédité sur le portefeuille Deftar" },
   "Settled to the shop's wallet, tab reduced": { ar: "وصل لمحفظة الحانوت، والكريدي نقص", fr: "Réglé sur le portefeuille de la boutique, ardoise réduite" },
   "Offline receipt on both phones, final on sync": { ar: "وصل بلا ريزو فالتيليفونين، نهائي ملي يتزامن", fr: "Reçu hors ligne sur les deux téléphones, définitif à la synchro" },
   "Digital receipt sent to both phones": { ar: "وصل رقمي تصيفط للتيليفونين", fr: "Reçu numérique envoyé aux deux téléphones" },
@@ -188,7 +188,7 @@ export const DICT_ADMIN: Dict = {
   "Repayments that went digital": { ar: "الخلاصات اللي ولّاو رقميين", fr: "Remboursements passés au numérique" },
   "Itemised receipts issued": { ar: "وصولات مفصّلة تعطاو", fr: "Reçus détaillés émis" },
   "Demo figures · pilot projection": { ar: "أرقام تجريبية · توقعات البيلوت", fr: "Chiffres de démo · projection pilote" },
-  "Hanouts on Dafter (year 1)": { ar: "حوانت على دفتر (العام الأول)", fr: "Hanouts sur Dafter (année 1)" },
+  "Hanouts on Deftar (year 1)": { ar: "حوانت على دفتر (العام الأول)", fr: "Hanouts sur Deftar (année 1)" },
   "Customers with no bank account": { ar: "زبناء بلا حساب بنكي", fr: "Clients sans compte bancaire" },
   "Hanout Si Ahmed": { ar: "حانوت سي أحمد", fr: "Hanout Si Ahmed" },
 

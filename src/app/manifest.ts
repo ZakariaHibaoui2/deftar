@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Dafter · the hanout notebook, made bankable",
-    short_name: "Dafter",
+    name: "Deftar · the hanout notebook, made bankable",
+    short_name: "Deftar",
     description: "Co-signed shop credit, QR and tap payments, offline acceptance and fraud protection for neighbourhood shops.",
     id: "/",
     start_url: "/",

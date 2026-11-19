@@ -102,7 +102,7 @@ export async function createReceiptPdf(s: LiveState, e: Entry, options: ReceiptO
     }
   };
   const savePage = () => {
-    text(`dafter · ${code}`, PAD, H - 27, 10, muted);
+    text(`deftar · ${code}`, PAD, H - 27, 10, muted);
     text(String(pages.length + 1), W - PAD, H - 27, 10, muted, false, "right", "ltr");
     const raw = atob(canvas.toDataURL("image/jpeg", 0.94).split(",")[1]);
     pages.push(Uint8Array.from(raw, (ch) => ch.charCodeAt(0)));
@@ -110,7 +110,7 @@ export async function createReceiptPdf(s: LiveState, e: Entry, options: ReceiptO
   const newPage = () => {
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = ink; ctx.fillRect(0, 0, W, 68);
-    text("dafter", PAD, 14, 28, "#ffffff", true, "left", "ltr");
+    text("deftar", PAD, 14, 28, "#ffffff", true, "left", "ltr");
     text(t("Receipt"), W - PAD, 24, 15, "#ffffff", false, "right", rtl ? "rtl" : "ltr");
     y = 88;
   };

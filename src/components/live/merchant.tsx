@@ -148,7 +148,7 @@ function Today({ s, onAdd, onCheckout, onOpen, onGo }: { s: LiveState; onAdd: ()
   return (
     <div>
       <ScreenHead kicker={<>{date} · {tr("Sbah lkhir,")} {tr(s.merchant.first)}</>} title={<span className="text-gradient">{tr(s.merchant.name)}</span>}>
-        <button onClick={() => onGo("grow")} className="press flex items-center gap-1.5 rounded-full border border-majorelle-bright/30 bg-majorelle-soft px-3 py-2 text-[13px] font-semibold text-majorelle-bright"><ShieldCheck className="size-4" />{tr("Dafter Score")} <span className="tnum text-white">{score}</span></button>
+        <button onClick={() => onGo("grow")} className="press flex items-center gap-1.5 rounded-full border border-majorelle-bright/30 bg-majorelle-soft px-3 py-2 text-[13px] font-semibold text-majorelle-bright"><ShieldCheck className="size-4" />{tr("Deftar Score")} <span className="tnum text-white">{score}</span></button>
       </ScreenHead>
 
       <div className="mt-6 grid grid-cols-2 gap-3 @min-[640px]:grid-cols-6">
@@ -178,7 +178,7 @@ function Today({ s, onAdd, onCheckout, onOpen, onGo }: { s: LiveState; onAdd: ()
         </Rise>
         <div className="col-span-2 grid grid-cols-2 gap-3 @min-[640px]:col-span-2 @min-[640px]:grid-cols-1">
           <Rise i={1}><Kpi icon={<Banknote className="size-4" />} tone="text-[#ffcc6b] bg-saffron-soft" label={tr("Takings today")} value={takings} note={tr("{v0}% digital", { v0: takings ? Math.round((digital / takings) * 100) : 0 })} /></Rise>
-          <Rise i={2}><Kpi icon={<Wallet className="size-4" />} tone="text-[#5cf0c8] bg-mint-soft" label={tr("Dafter wallet")} value={walletBalance(s)} note={tr("Settled instantly")} /></Rise>
+          <Rise i={2}><Kpi icon={<Wallet className="size-4" />} tone="text-[#5cf0c8] bg-mint-soft" label={tr("Deftar wallet")} value={walletBalance(s)} note={tr("Settled instantly")} /></Rise>
         </div>
 
         <nav aria-label={tr("Quick actions")} className="col-span-2 grid grid-cols-4 gap-2 py-1 @min-[640px]:col-span-6">
@@ -240,7 +240,7 @@ function Attention({ s, now, onOpen }: { s: LiveState; now: number; onOpen: (id:
           })}
           {late.map((c) => {
             const b = balanceOf(s, c.id);
-            const msg = tr("Salam {name}, this is {shop}. Your tab is {amount}. You can pay any time by scanning our Dafter QR code. Shukran!", { name: c.name.split(" ")[0], shop: s.merchant.name, amount: dhs(b) });
+            const msg = tr("Salam {name}, this is {shop}. Your tab is {amount}. You can pay any time by scanning our Deftar QR code. Shukran!", { name: c.name.split(" ")[0], shop: s.merchant.name, amount: dhs(b) });
             return (
               <li key={c.id} className="flex items-center gap-3 rounded-2xl border border-stamp/25 bg-stamp-soft px-3 py-2.5">
                 <Clock className="size-4 shrink-0 text-stamp-deep" />
@@ -469,7 +469,7 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
   if (!c) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
   const b = balanceOf(s, c.id);
   const entries = s.entries.filter((e) => e.customerId === c.id && e.kind !== "topup").sort((x, y) => y.createdAt - x.createdAt);
-  const reminder = tr("Salam {name}, this is {shop}. Your tab is {amount}. You can pay any time by scanning our Dafter QR code. Shukran!", { name: c.name.split(" ")[0], shop: s.merchant.name, amount: dhs(b) });
+  const reminder = tr("Salam {name}, this is {shop}. Your tab is {amount}. You can pay any time by scanning our Deftar QR code. Shukran!", { name: c.name.split(" ")[0], shop: s.merchant.name, amount: dhs(b) });
   const recordCash = async () => {
     const amount = parseAmount(cash);
     const r = await live.send({ type: "pay", id: newId("p"), customerId: c.id, amount, method: "cash" });
@@ -521,7 +521,7 @@ function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const toast = useToast();
   const [f, setF] = useState({ contact: "", limit: "500" });
   const [busy, setBusy] = useState(false);
-  // only registered Dafter customers: found by the phone or email of their account
+  // only registered Deftar customers: found by the phone or email of their account
   const submit = async () => {
     setBusy(true);
     const r = await api<{ name?: string }>("/api/stores/customers", { contact: latinDigits(f.contact.trim()), limit: parseAmount(f.limit) });
@@ -532,8 +532,8 @@ function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <Sheet open={open} onClose={onClose} title={tr("New customer")}>
       <div className="space-y-3">
-        <p className="text-[13px] text-ink-soft">{tr("Add a customer who has a Dafter account. Your shop appears in their app after the first purchase or credit.")}</p>
-        <Field label={tr("Their phone or email on Dafter")}><input className={inputCls} dir="ltr" autoComplete="off" value={f.contact} onChange={(e) => setF({ ...f, contact: e.target.value })} placeholder={tr("06… or name@email.com")} /></Field>
+        <p className="text-[13px] text-ink-soft">{tr("Add a customer who has a Deftar account. Your shop appears in their app after the first purchase or credit.")}</p>
+        <Field label={tr("Their phone or email on Deftar")}><input className={inputCls} dir="ltr" autoComplete="off" value={f.contact} onChange={(e) => setF({ ...f, contact: e.target.value })} placeholder={tr("06… or name@email.com")} /></Field>
         <Field label={tr("Credit limit (DH)")}><input className={inputCls} inputMode="decimal" value={f.limit} onChange={(e) => setF({ ...f, limit: e.target.value })} /></Field>
         <PrimaryButton onClick={submit} disabled={busy || f.contact.trim().length < 6}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <UserPlus className="size-4" />}{tr("Add customer")}</PrimaryButton>
       </div>
@@ -809,7 +809,7 @@ function Grow({ s }: { s: LiveState }) {
               </svg>
               <div className="absolute inset-x-0 bottom-0 flex flex-col items-center text-center">
                 <DotMatrix text={String(score)} dot={4} gap={1.2} color="#ffffff" animate ariaLabel={String(score)} className="text-[44px] font-semibold" />
-                <p className="mt-1 text-[11px] text-ink-soft">{tr("Dafter Score · financing opens at {v0}", { v0: OFFER_THRESHOLD })}</p>
+                <p className="mt-1 text-[11px] text-ink-soft">{tr("Deftar Score · financing opens at {v0}", { v0: OFFER_THRESHOLD })}</p>
               </div>
             </div>
             <ul className="mt-5 space-y-3">
@@ -943,7 +943,7 @@ export function WhatsAppSend({ text, label }: { text: string; label: string }) {
 }
 
 
-/** How to raise the Dafter Score: each action with the exact points it would add (scoreCoach re-runs the score). */
+/** How to raise the Deftar Score: each action with the exact points it would add (scoreCoach re-runs the score). */
 function ScoreCoach({ s }: { s: LiveState }) {
   const tr = useT();
   const tips = scoreCoach(s);
