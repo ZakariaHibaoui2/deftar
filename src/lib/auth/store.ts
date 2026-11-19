@@ -18,6 +18,9 @@ export type User = {
   lang?: "ar" | "fr" | "en";
   pinHash: string;
   pinSalt: string;
+  /** the shop owner's own admin console code (scrypt hash), set in the shop app */
+  consoleCodeHash?: string;
+  consoleCodeSalt?: string;
   /** fingerprint / face sign-in keys (one per phone); public keys only */
   passkeys?: import("./passkey").Passkey[];
   cards: Card[];

@@ -19,7 +19,7 @@ For development: `npm run dev -- -p 3210`.
 | --- | --- | --- |
 | Customer | `/c` | Verified customer account |
 | Shop | `/m` | Verified store owner |
-| Admin | `/admin` or `/ops` | `DAFTER_ADMIN_CODE` (6+ characters) |
+| Admin console | `/admin` or `/ops` | Shop owners only: signed in to their shop + the console code they set in the shop app (Growth tab); shows their own shop |
 | Transactions | `/transactions` | Authorised account; role permissions apply |
 
 There are no seeded customers or demo sign-in shortcuts. Choose customer or shop

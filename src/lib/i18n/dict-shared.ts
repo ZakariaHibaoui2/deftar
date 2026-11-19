@@ -373,6 +373,78 @@ export const DICT_SHARED: Dict = {
     "ar": "هاد المفتاح تستعمل فبلاصة أخرى. دخل بالكود.",
     "fr": "Cette clé a été utilisée ailleurs. Connectez-vous avec votre code."
   },
+  "Only you, the shop owner, can open it, with your own code. It shows your shop's transactions, messages and audit.": {
+    "ar": "غير نتوما، مول الحانوت، اللي تقدرو تحلوها بالكود ديالكم. كتبين المعاملات والرسائل والمراجعة ديال الحانوت ديالكم.",
+    "fr": "Vous seul, le propriétaire, pouvez l'ouvrir, avec votre propre code. Elle montre les transactions, les messages et l'audit de votre boutique."
+  },
+  "Code set": {
+    "ar": "الكود محطوط",
+    "fr": "Code défini"
+  },
+  "Current console code": {
+    "ar": "الكود الحالي ديال الكونسول",
+    "fr": "Code actuel de la console"
+  },
+  "New console code": {
+    "ar": "كود جديد ديال الكونسول",
+    "fr": "Nouveau code de la console"
+  },
+  "Choose a console code": {
+    "ar": "ختار كود الكونسول",
+    "fr": "Choisissez un code de console"
+  },
+  "6 to 32 characters": {
+    "ar": "من 6 حتى 32 حرف",
+    "fr": "6 à 32 caractères"
+  },
+  "Repeat the code": {
+    "ar": "عاود الكود",
+    "fr": "Répétez le code"
+  },
+  "The two codes don't match": {
+    "ar": "الكودين ماشي بحال بحال",
+    "fr": "Les deux codes ne correspondent pas"
+  },
+  "Console code saved": {
+    "ar": "الكود تسجل",
+    "fr": "Code de console enregistré"
+  },
+  "Change my code": {
+    "ar": "بدّل الكود ديالي",
+    "fr": "Changer mon code"
+  },
+  "Save my code": {
+    "ar": "سجّل الكود ديالي",
+    "fr": "Enregistrer mon code"
+  },
+  "Open the admin console": {
+    "ar": "حلّ الكونسول",
+    "fr": "Ouvrir la console"
+  },
+  "Choose a code of 6 to 32 characters": {
+    "ar": "ختار كود من 6 حتى 32 حرف",
+    "fr": "Choisissez un code de 6 à 32 caractères"
+  },
+  "Your current console code is wrong": {
+    "ar": "الكود الحالي غالط",
+    "fr": "Votre code actuel est incorrect"
+  },
+  "Shop owners only": {
+    "ar": "غير لموالين الحوانت",
+    "fr": "Réservé aux propriétaires de boutique"
+  },
+  "Set your console code in the shop app first (Shop app → Admin console).": {
+    "ar": "حط الكود ديال الكونسول فتطبيق الحانوت الأول (تطبيق الحانوت ← الكونسول).",
+    "fr": "Définissez d'abord votre code dans l'app boutique (App boutique → Console)."
+  },
+  "The admin console is for shop owners. Sign in to your shop first, then open the console.": {
+    "ar": "الكونسول غير لموالين الحوانت. دخل للحانوت ديالك الأول، ومن بعد حل الكونسول.",
+    "fr": "La console est réservée aux propriétaires. Connectez-vous d'abord à votre boutique, puis ouvrez la console."
+  },
+  "Shop owners only: sign in to your shop, then enter the console code you set in the shop app (Growth tab).": {
+    "ar": "غير لموالين الحوانت: دخل للحانوت ديالك، ومن بعد دخل الكود اللي حطيتي فتطبيق الحانوت (خانة النمو).",
+    "fr": "Réservé aux propriétaires : connectez-vous à votre boutique, puis entrez le code défini dans l'app boutique (onglet Croissance)."
+  },
   "Forgot your PIN?": {
     "ar": "نسيتي الكود السري؟",
     "fr": "PIN oublié ?"

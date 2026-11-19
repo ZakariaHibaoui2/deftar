@@ -863,10 +863,63 @@ function Grow({ s }: { s: LiveState }) {
         <Rise i={3}><ScoreCoach s={s} /></Rise>
         <Rise i={4}><Restock s={s} /></Rise>
       </div>
+      <ConsoleCodeCard />
       <div className="mt-6 flex flex-wrap gap-2">
         <button onClick={() => logout("staff")} className="press flex items-center gap-2 rounded-2xl border border-stamp/40 bg-stamp-soft px-5 py-3.5 text-[14px] font-semibold text-stamp-deep"><LogOut className="size-4 rtl:rotate-180" />{tr("Log out")}</button>
       </div>
     </div>
+  );
+}
+
+/** The admin console is for shop owners only: each owner sets their own console code here, then opens the console. */
+function ConsoleCodeCard() {
+  const tr = useT();
+  const toast = useToast();
+  const [hasCode, setHasCode] = useState<boolean | null>(null);
+  const [f, setF] = useState({ current: "", code: "", again: "" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    fetch("/api/shop/console-code", { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()).then((j) => setHasCode(!!j.hasCode)).catch(() => setHasCode(false));
+  }, []);
+  const tooShort = f.code.trim().length < 6;
+  const mismatch = f.again.length > 0 && f.again !== f.code;
+  const save = async () => {
+    setErr("");
+    if (tooShort) return setErr(tr("Choose a code of 6 to 32 characters"));
+    if (f.again !== f.code) return setErr(tr("The two codes don't match"));
+    setBusy(true);
+    const r = await api("/api/shop/console-code", { code: f.code, current: f.current });
+    setBusy(false);
+    if (!r.ok) return setErr(tr(r.error ?? "Couldn't save"));
+    setHasCode(true); setF({ current: "", code: "", again: "" });
+    toast(tr("Console code saved"), "ok"); fx.burst("success");
+  };
+  return (
+    <section className="glass mt-6 rounded-[30px] p-5" aria-labelledby="console-h">
+      <div className="flex items-start gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-majorelle/15 text-majorelle-bright"><ShieldCheck className="size-5" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 id="console-h" className="text-[16px] font-semibold">{tr("Admin console")}</h2>
+          <p className="mt-1 text-[13px] text-ink-soft">{tr("Only you, the shop owner, can open it, with your own code. It shows your shop's transactions, messages and audit.")}</p>
+        </div>
+        {hasCode && <span className="shrink-0 rounded-full bg-mint/15 px-2.5 py-1 text-[12px] font-semibold text-mint-deep">{tr("Code set")}</span>}
+      </div>
+      {hasCode !== null && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {hasCode && <Field label={tr("Current console code")}><input className={inputCls} type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></Field>}
+          <Field label={hasCode ? tr("New console code") : tr("Choose a console code")} hint={tr("6 to 32 characters")}><input className={inputCls} type="password" autoComplete="new-password" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
+          <Field label={tr("Repeat the code")}><input className={cn(inputCls, mismatch && "border-stamp")} type="password" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} /></Field>
+        </div>
+      )}
+      {err && <p role="alert" className="mt-2 text-[13px] text-stamp">{err}</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={save} disabled={busy || hasCode === null} className="press flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[#7d6dff] to-[#4a39f2] px-5 py-3 text-[14px] font-semibold text-white disabled:opacity-50">
+          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}{hasCode ? tr("Change my code") : tr("Save my code")}
+        </button>
+        {hasCode && <a href="/login?role=admin" className="press flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-5 py-3 text-[14px] font-semibold">{tr("Open the admin console")}</a>}
+      </div>
+    </section>
   );
 }
 

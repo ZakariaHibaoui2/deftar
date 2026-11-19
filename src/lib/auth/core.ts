@@ -180,6 +180,11 @@ export function verifyPin(pin: unknown, hash: string, salt: string): boolean {
   return safeEqual(hashPin(pin, salt).hash, hash);
 }
 
+/** A shop owner's console code: 6 to 32 characters. */
+export const isConsoleCode = (c: unknown): c is string => typeof c === "string" && c.trim().length >= 6 && c.length <= 32;
+export const hashSecret = (secret: string, salt?: string) => hashPin(secret, salt);
+export const verifySecret = (secret: unknown, hash: string, salt: string) => typeof secret === "string" && safeEqual(hashPin(secret, salt).hash, hash);
+
 /** Constant-ish string compare for short secrets (demo PINs). */
 export const sameSecret = (a: unknown, b: string) => typeof a === "string" && safeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
 

@@ -440,8 +440,8 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                 {step === "admin" && (
                   <>
                     <span className="hero-zellige grid size-14 place-items-center rounded-2xl text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]"><ShieldCheck className="size-7" /></span>
-                    <h1 className="mt-4 text-[28px] font-semibold tracking-[-0.045em]">{tr("Dafter operations")}</h1>
-                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Enter the operations code set on this server.")}</p>
+                    <h1 className="mt-4 text-[28px] font-semibold tracking-[-0.045em]">{tr("Admin console")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Shop owners only: sign in to your shop, then enter the console code you set in the shop app (Growth tab).")}</p>
                     <input type="password" className={cn(inputCls, "mt-5")} placeholder={tr("Admin code")} value={adminCode} onChange={(e) => { setAdminCode(e.target.value); setErr(""); }} autoComplete="current-password" autoFocus onKeyDown={(e) => e.key === "Enter" && adminCode.length >= 6 && adminLogin()} />
                     {err && <ErrLine text={tr(err)} center />}
                     <PrimaryButton className="mt-4" disabled={adminCode.length < 6 || busy} onClick={adminLogin}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowRight className="size-4 rtl:rotate-180" />}{tr("Sign in")}</PrimaryButton>

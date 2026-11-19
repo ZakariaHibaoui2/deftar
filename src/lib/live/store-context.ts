@@ -12,6 +12,11 @@ export function requestedStore(req: Request): string | null {
  * else the first shop the customer belongs to, else the default shop. Authorization is checked separately.
  */
 export async function storeForRequest(req: Request, s: Session | null): Promise<string | undefined> {
+  // shop owners (and their admin console) are locked to their own shop
+  if (s?.shop && !s.customerId) {
+    const mine = await storeOfOwner(s.uid);
+    if (mine) return mine;
+  }
   const q = requestedStore(req);
   if (q && (await storeExists(q))) return q;
   const own = await storeOfOwner(s?.uid);
