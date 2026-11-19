@@ -64,6 +64,12 @@ export function commitStore(storeId: string, state: LiveState, events: LiveEvent
   } catch (error) { db.exec("ROLLBACK"); throw error; }
 }
 
+/** Removes demo transaction rows (ids starting with "demo-") of one shop. Real records are never touched. */
+export function deleteDemoTransactions(storeId: string, ids: string[]) {
+  const del = database().prepare("DELETE FROM transactions WHERE id=? AND store_id=? AND id LIKE 'demo-%'");
+  for (const id of ids) del.run(id, storeId);
+}
+
 /** Removes a closed shop's live ledger. Its transaction records and audit links are kept (financial records). */
 export function deleteStore(storeId: string) {
   database().prepare("DELETE FROM store_snapshots WHERE store_id=?").run(storeId);

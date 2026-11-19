@@ -27,16 +27,8 @@ if [ "$PHASE" = prepare ]; then
   chown root:dafter /etc/dafter/dafter.env && chmod 640 /etc/dafter/dafter.env
 
   # backup helper (online-safe SQLite backup + accounts file), last 10 kept
-  cat > /usr/local/bin/dafter-backup <<'SH'
-#!/usr/bin/env bash
-set -euo pipefail
-TS=$(date -u +%Y%m%dT%H%M%SZ); B=/var/backups/dafter
-[ -f /var/lib/dafter/dafter.sqlite ] && sudo -u dafter sqlite3 /var/lib/dafter/dafter.sqlite ".backup '$B/dafter-$TS.sqlite'"
-[ -f /var/lib/dafter/auth.json ] && cp /var/lib/dafter/auth.json "$B/auth-$TS.json" && chown dafter:dafter "$B/auth-$TS.json" && chmod 600 "$B/auth-$TS.json"
-ls -1t $B/dafter-*.sqlite 2>/dev/null | tail -n +11 | xargs -r rm
-ls -1t $B/auth-*.json 2>/dev/null | tail -n +11 | xargs -r rm
-echo "Backup $TS done"
-SH
+  # backups: local copies + encrypted off-server copy (see dafter-backup.sh)
+  install -m 755 "$(dirname "$0")/dafter-backup.sh" /usr/local/bin/dafter-backup
   chmod 755 /usr/local/bin/dafter-backup
 
   # rollback helper: back to the release that was live before the last deploy

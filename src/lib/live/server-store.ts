@@ -5,7 +5,8 @@ import { randomBytes } from "node:crypto";
 import { applyAction, balanceOf, pendingOf, seedState, MERCHANT_ID, type Action, type LiveState } from "./model";
 import { summarize, type LiveEvent, type Snapshot } from "./events";
 import { scoreTransfer } from "./fraud-model";
-import { commitStore, deleteStore, loadStores } from "./database";
+import { commitStore, deleteDemoTransactions, deleteStore, loadStores } from "./database";
+import { buildDemo, clearDemo, hasDemo } from "./demo.ts";
 import { onLedgerAction } from "@/lib/notify/hooks";
 import { read as readAuth } from "@/lib/auth/store";
 
@@ -324,4 +325,35 @@ export async function eraseFromLedgers(u: { id: string; customerId?: string }) {
     h.stores.delete(own);
     deleteStore(own);
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Demo data for the judges                                            */
+/* ------------------------------------------------------------------ */
+
+/** Fills the shop with a month of demo life, or removes it. Only "demo-" records are ever added or removed. */
+export async function shopDemo(storeId: string, action: "fill" | "clear" | "status"): Promise<{ ok: boolean; error?: string; active: boolean; counts?: { items: number; customers: number; lines: number } }> {
+  const s = await getStore(storeId);
+  if (!s) return { ok: false, error: "This shop doesn't exist", active: false };
+  if (action === "status") return { ok: true, active: hasDemo(s.state) };
+  let next: LiveState; let summary: string; let counts;
+  if (action === "fill") {
+    if (hasDemo(s.state)) return { ok: false, error: "The demo data is already there", active: true };
+    const r = buildDemo(s.state, Date.now());
+    next = r.state; counts = r.counts;
+    summary = `Demo data added: ${r.counts.customers} neighbours, ${r.counts.items} items, ${r.counts.lines} lines`;
+  } else {
+    if (!hasDemo(s.state)) return { ok: true, active: false };
+    const r = clearDemo(s.state);
+    deleteDemoTransactions(s.id, r.removedEntryIds);
+    next = r.state;
+    summary = "Demo data removed";
+  }
+  const ev: LiveEvent = { seq: s.seq + 1, at: Date.now(), type: "sync", ok: true, summary };
+  const events = [...s.events, ev].slice(-200);
+  commitStore(s.id, next, events, ev);
+  s.state = next; s.events = events; s.seq = ev.seq;
+  const snap = { state: redact(s.state), events: s.events.slice(-60) };
+  for (const l of s.listeners) { try { l(snap); } catch { /* listener gone */ } }
+  return { ok: true, active: action === "fill", counts };
 }

@@ -19,6 +19,7 @@ import { useBaseUrl } from "./use-base-url";
 import { useRequireRole } from "./login";
 import { logout, api, useBackButtonLogout } from "./auth-client";
 import { DeleteAccount } from "./delete-account";
+import { DemoCard } from "./demo-card";
 import { CheckoutQR } from "./checkout";
 import { TransactionDatabase } from "./transactions";
 import { DotMatrix, fx, SnowGlobe } from "./fx2";
@@ -764,6 +765,7 @@ function Grow({ s }: { s: LiveState }) {
         <Rise i={3}><ScoreCoach s={s} /></Rise>
         <Rise i={4}><Restock s={s} /></Rise>
       </div>
+      <DemoCard />
       <ConsoleCodeCard />
       <div className="glass mt-6 rounded-[30px] p-3"><DeleteAccount role="shop" /></div>
     </div>

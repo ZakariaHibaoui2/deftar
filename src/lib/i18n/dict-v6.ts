@@ -126,4 +126,13 @@ export const DICT_V6: Dict = {
   "Not enough stock for this item": { ar: "ما بقاش ستوك كافي فهاد السلعة", fr: "Stock insuffisant pour cet article" },
   "You haven't published any items yet. Add them in My items, then charge them here.": { ar: "مازال ما نشرتي حتى سلعة. زيدهم فسلعتي، ومن بعد قيّدهم هنا.", fr: "Vous n'avez encore publié aucun article. Ajoutez-les dans Mes articles, puis facturez-les ici." },
   "Shop owner": { ar: "مول الحانوت", fr: "Commerçant" },
+  // demo data for the judges
+  "Demo for the judges": { ar: "عرض للجنة التحكيم", fr: "Démo pour le jury" },
+  "Fill with demo data": { ar: "عمّر ببيانات العرض", fr: "Remplir avec des données de démo" },
+  "Remove demo data": { ar: "حيّد بيانات العرض", fr: "Retirer les données de démo" },
+  "Demo data removed": { ar: "بيانات العرض تحيّدات", fr: "Données de démo retirées" },
+  "The demo data is already there": { ar: "بيانات العرض راه كاينة", fr: "Les données de démo sont déjà là" },
+  "Demo ready: {c} neighbours, {i} items, {l} lines over 30 days": { ar: "العرض واجد: {c} جيران، {i} سلعة، {l} سطر ف30 يوم", fr: "Démo prête : {c} voisins, {i} articles, {l} lignes sur 30 jours" },
+  "One click fills your shop with a month of believable activity, so every screen has something to show. Your real data stays as it is.": { ar: "بضغطة وحدة الحانوت كيتعمّر بشهر ديال الحركة، باش كل شاشة يكون فيها ما يتشاف. البيانات الحقيقية ديالك كتبقى كيف ما هي.", fr: "En un clic, votre boutique se remplit d'un mois d'activité crédible : chaque écran a quelque chose à montrer. Vos vraies données restent intactes." },
+  "Your shop shows a month of demo life: neighbours, items, signed lines, payments and an overdue tab. Remove it when the pitch is over.": { ar: "الحانوت كيبيّن شهر ديال العرض: جيران، سلع، سطور موقّعة، خلّاصات وكريدي متأخر. حيّدو ملّي يسالي العرض.", fr: "Votre boutique affiche un mois de démo : voisins, articles, lignes signées, paiements et un carnet en retard. Retirez-la après le pitch." },
 };
