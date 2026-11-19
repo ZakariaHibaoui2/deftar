@@ -1,7 +1,7 @@
 # Off-server backups for Deftar: paste this whole block into Azure Cloud Shell (Bash) at https://shell.azure.com
 # It creates a private storage container in the same resource group (separate from the VM), deletes backups older
 # than 30 days, and installs a WRITE-ONLY upload key directly on the VM (the key never leaves Azure / the server).
-set -e
+set -e  # stops on the first error; run it as one block
 RG=dafter-spaincentral; LOC=spaincentral; VM=dafter
 SA=deftarbak$(date +%y%m%d)$RANDOM
 az provider register -n Microsoft.Storage --wait -o none

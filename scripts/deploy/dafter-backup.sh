@@ -20,8 +20,9 @@ log "local backup $TS done"
 
 # off-server copy (skipped, not failed, until it is configured)
 if [ -f /etc/dafter/backup.env ] && [ -f /etc/dafter/backup.key ]; then
-  # shellcheck disable=SC1091
-  . /etc/dafter/backup.env
+  # read the values literally (the SAS token contains "&", so the file must never be sourced by the shell)
+  BLOB_CONTAINER_URL=$(grep -m1 '^BLOB_CONTAINER_URL=' /etc/dafter/backup.env | cut -d= -f2-)
+  BLOB_SAS=$(grep -m1 '^BLOB_SAS=' /etc/dafter/backup.env | cut -d= -f2-)
   ARCHIVE="/tmp/deftar-$TS.tar.gz.enc"
   FILES=(); for f in "$B/dafter-$TS.sqlite" "$B/auth-$TS.json"; do [ -f "$f" ] && FILES+=("$(basename "$f")"); done
   tar -C "$B" -czf - "${FILES[@]}" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass file:/etc/dafter/backup.key -out "$ARCHIVE"
