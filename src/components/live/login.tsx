@@ -371,7 +371,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                       <span className="text-[13px] font-medium text-ink-soft">{channel === "phone" ? tr("Moroccan mobile number") : tr("Email address")}</span>
                       <div className="mt-1.5 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 transition-shadow focus-within:border-majorelle-bright/70 focus-within:ring-4 focus-within:ring-majorelle/25">
                         {channel === "phone" && <span dir="ltr" className="shrink-0 text-[16px] font-semibold text-ink-soft">🇲🇦 +212</span>}
-                        <input autoFocus dir="ltr" value={target} onChange={(e) => setTarget(e.target.value)} inputMode={channel === "phone" ? "tel" : "email"} autoComplete={channel === "phone" ? "tel" : "email"} placeholder={channel === "phone" ? "6 12 34 56 78" : tr("you@example.com")} className="w-full min-w-0 bg-transparent py-3.5 text-[17px] outline-none placeholder:text-ink-soft/50 rtl:text-end" onKeyDown={(e) => e.key === "Enter" && valid && sendCode()} />
+                        <input autoFocus dir="ltr" value={target} onChange={(e) => setTarget(e.target.value)} inputMode={channel === "phone" ? "tel" : "email"} autoComplete={channel === "phone" ? "tel" : "email"} placeholder={channel === "phone" ? "6 / 7 12 34 56 78" : tr("you@example.com")} className="w-full min-w-0 bg-transparent py-3.5 text-[17px] outline-none placeholder:text-ink-soft/50 rtl:text-end" onKeyDown={(e) => e.key === "Enter" && valid && sendCode()} />
                       </div>
                     </label>
                     {err && <ErrLine text={tr(err)} />}
