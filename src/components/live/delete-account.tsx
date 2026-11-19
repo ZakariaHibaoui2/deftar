@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LoaderCircle, Trash2, TriangleAlert } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { api } from "./auth-client";
+import { api, fetchMe } from "./auth-client";
 import { confirmDialog } from "./confirm-logout";
 import { forgetPasskey } from "./passkey-client";
 
@@ -40,11 +40,12 @@ export function DeleteAccount({ role, className }: { role: "customer" | "shop"; 
     setErr("");
     if (!(await confirmDialog(CONFIRM))) return;
     setBusy(true);
+    const uid = (await fetchMe().catch(() => null))?.user?.id;
     const r = await api<{ holds?: Hold[] }>("/api/account", { action: "delete", pin });
     setBusy(false);
     if (!r.ok) { if (r.holds) setHolds(r.holds); setPin(""); setErr(tr(r.error ?? "Couldn't delete the account")); return; }
-    forgetPasskey();
-    try { for (const k of Object.keys(localStorage)) if (k.startsWith("dafter-") && k !== "dafter-lang") localStorage.removeItem(k); } catch { /* ignore */ }
+    if (uid) forgetPasskey(uid); // only this account: others sharing the phone keep theirs
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith("dafter-") && !["dafter-lang", "dafter-passkeys", "dafter-fp-declined"].includes(k)) localStorage.removeItem(k); } catch { /* ignore */ }
     window.location.replace("/login?deleted=1");
   };
 

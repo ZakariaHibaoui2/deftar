@@ -191,6 +191,26 @@ export function seedState(now: number): LiveState {
 /** Items customers can see: published ones, newest first. */
 export const publishedItems = (s: LiveState) => (s.items ?? []).filter((x) => x.status === "published");
 
+/**
+ * A shop can only charge what it published in "My items": every line must be a published item, at its published
+ * price (the client's price is ignored), within the stock left. Returns the clean lines, or why not.
+ */
+export function shopLines(s: LiveState, lines: ReceiptLine[]): { lines: ReceiptLine[] } | { error: string } {
+  const pub = publishedItems(s);
+  const out: ReceiptLine[] = [];
+  for (const l of lines) {
+    const name = String(l.name ?? "").trim();
+    const qty = Math.round(Number(l.qty));
+    if (!name || !Number.isFinite(qty) || qty < 1 || qty > 999) return { error: "Check the item quantities and prices" };
+    const item = pub.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
+    if (!item) return { error: "Only items published in My items can be charged" };
+    const already = out.filter((x) => x.name === item.name).reduce((a, x) => a + x.qty, 0);
+    if (item.stock !== null && already + qty > item.stock) return { error: "Not enough stock for this item" };
+    out.push({ name: item.name, qty, price: round2(item.price) });
+  }
+  return { lines: out };
+}
+
 /* ------------------------------------------------------------------ */
 /* Derived values                                                      */
 /* ------------------------------------------------------------------ */
@@ -302,9 +322,11 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
     case "createCheckout": {
       if (!a.id || a.id.length > 100 || !Array.isArray(a.lines) || !a.lines.length || a.lines.length > 30) return fail(s, "Choose at least one item");
       if (a.customerId && !s.customers.some((c) => c.id === a.customerId)) return fail(s, "Unknown customer");
-      if (a.lines.some((l) => !l.name.trim() || l.name.length > 40 || !Number.isInteger(l.qty) || l.qty < 1 || l.qty > 999 || !money(l.price))) return fail(s, "Check the item quantities and prices");
+      if (a.lines.some((l) => !Number.isInteger(l.qty) || l.qty < 1 || l.qty > 999)) return fail(s, "Check the item quantities and prices");
       if ((s.checkouts ?? []).some((c) => c.id === a.id)) return { state: s };
-      const lines = a.lines.map((l) => ({ name: l.name.trim(), qty: l.qty, price: round2(l.price) }));
+      const shop = shopLines(s, a.lines);
+      if ("error" in shop) return fail(s, shop.error);
+      const lines = shop.lines;
       const amount = linesTotal(lines);
       if (!money(amount)) return fail(s, "Enter an amount above 0");
       const checkout: Checkout = { id: a.id, customerId: a.customerId, amount, lines, createdAt: now, expiresAt: now + (a.customerId ? CHECKOUT_REMOTE_MS : CHECKOUT_COUNTER_MS), status: "open" };
@@ -364,7 +386,12 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
     case "addCredit": {
       const c = s.customers.find((x) => x.id === a.customerId);
       if (!c) return fail(s, "Unknown customer");
-      const lines = a.lines?.filter((l) => l.qty > 0 && l.price > 0 && l.name.trim()).map((l) => ({ name: l.name.trim().slice(0, 40), qty: Math.round(l.qty), price: round2(l.price) }));
+      let lines: ReceiptLine[] | undefined;
+      if (a.lines?.length) {
+        const r = shopLines(s, a.lines);
+        if ("error" in r) return fail(s, r.error);
+        lines = r.lines;
+      }
       const amt = lines?.length ? linesTotal(lines) : a.amount;
       if (!money(amt)) return fail(s, "Enter an amount above 0");
       if (s.entries.some((x) => x.id === a.id)) return ok(s);

@@ -3,7 +3,7 @@ python -X utf8 tests/history.py"""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
-from harness import Server, sign_up, add_customer
+from harness import Server, sign_up, add_customer, publish
 
 n = 0
 def settle(loc, want, ms=4000):
@@ -27,6 +27,7 @@ with Server() as srv, sync_playwright() as pw:
     own = b.new_context(viewport={"width": 1366, "height": 900}); p = own.new_page(); p.on("pageerror", lambda e: errs.append(str(e)))
     sign_up(p, B, "shop", "6 61 00 00 51", "Hassan Owner")
     p.get_by_placeholder(re.compile("Hanout Al Baraka")).fill("Hanout Al Baraka"); p.get_by_role("button", name="Open my shop").click(); p.wait_for_timeout(3000)
+    publish(p, B, [("Bread", 1.5), ("Milk 1L", 7), ("Milk", 7), ("Olive oil 1L", 72.5), ("Tea 200g", 15)])
     ids = {}
     for name, ph in [("Salma Real", "6 61 00 00 52"), ("Youssef Real", "6 61 00 00 53")]:
         c = b.new_context(); q = c.new_page(); sign_up(q, B, "customer", ph, name)

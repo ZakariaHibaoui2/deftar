@@ -3,7 +3,7 @@ python -X utf8 tests/emails-e2e.py"""
 import json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
-from harness import Server, sign_up, add_customer
+from harness import Server, sign_up, add_customer, publish
 
 n = 0
 def ok(c, what):
@@ -17,6 +17,7 @@ with Server() as srv, sync_playwright() as pw:
     own = b.new_context(); p = own.new_page()
     sign_up(p, B, "shop", "6 61 00 00 11", "Hassan Owner", email="owner@example.test")
     p.get_by_placeholder(re.compile("Hanout Al Baraka")).fill("Hanout Al Baraka"); p.get_by_role("button", name="Open my shop").click(); p.wait_for_timeout(3000)
+    publish(p, B, [("Bread", 1.5), ("Milk 1L", 7), ("Milk", 7), ("Olive oil 1L", 72.5), ("Tea 200g", 15)])
     cu = b.new_context(); q = cu.new_page()
     sign_up(q, B, "customer", "", "Salma Real", email="salma@example.test")
     add_customer(p, B, "salma@example.test")  # the shop adds its registered customer

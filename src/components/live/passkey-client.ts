@@ -2,17 +2,35 @@
 
 import { api } from "./auth-client";
 
-/** What this phone remembers about its fingerprint sign-in (no secret: just which account and its key id). */
+/**
+ * What this phone remembers about fingerprint sign-in, one entry per account (no secret: which account and its key
+ * id). Two people sharing a phone (the owner and a friend) each get their own passkey and their own button.
+ */
 export type SavedPasskey = { id: string; uid: string; name: string; role: "customer" | "shop" };
-const KEY = "dafter-passkey";
+const KEY = "dafter-passkeys";
+const OLD_KEY = "dafter-passkey"; // before: a single account per phone
 
 const toBytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
 const toB64u = (b: ArrayBuffer | null) => (b ? btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "");
 
-export function savedPasskey(): SavedPasskey | null {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); return v && v.id && v.uid ? v : null; } catch { return null; }
+const valid = (v: unknown): v is SavedPasskey => !!v && typeof v === "object" && typeof (v as SavedPasskey).id === "string" && typeof (v as SavedPasskey).uid === "string";
+/** Every account that turned fingerprint sign-in on, on this phone (most recent first). */
+export function savedPasskeys(): SavedPasskey[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(KEY) || "[]");
+    const out: SavedPasskey[] = Array.isArray(list) ? list.filter(valid) : [];
+    const old = JSON.parse(localStorage.getItem(OLD_KEY) || "null");
+    if (valid(old) && !out.some((x) => x.uid === old.uid)) { out.push(old); localStorage.setItem(KEY, JSON.stringify(out)); }
+    if (old) localStorage.removeItem(OLD_KEY);
+    return out;
+  } catch { return []; }
 }
-export function forgetPasskey() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+function store(list: SavedPasskey[]) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* ignore */ } }
+/** Forget one account's fingerprint on this phone (or every account's, with no uid). */
+export function forgetPasskey(uid?: string) {
+  if (!uid) { try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); } catch { /* ignore */ } return; }
+  store(savedPasskeys().filter((x) => x.uid !== uid));
+}
 
 /** The phone has a fingerprint / face sensor the browser can use (needs https, or localhost). */
 export async function fingerprintAvailable(): Promise<boolean> {
@@ -48,13 +66,12 @@ export async function registerFingerprint(who: { uid: string; name: string; role
     clientDataJSON: toB64u(res.clientDataJSON), authenticatorData: toB64u(res.getAuthenticatorData()),
     publicKey: toB64u(res.getPublicKey()), alg: res.getPublicKeyAlgorithm(),
   });
-  if (r.ok) { try { localStorage.setItem(KEY, JSON.stringify({ id: cred.id, ...who })); } catch { /* ignore */ } }
+  if (r.ok) store([{ id: cred.id, ...who }, ...savedPasskeys().filter((x) => x.uid !== who.uid)]);
   return r;
 }
 
-/** Sign in with the fingerprint: the phone signs a fresh challenge; no phone code, no PIN. */
-export async function signInWithFingerprint(): Promise<{ ok: boolean; error?: string; shop?: boolean; customerId?: string | null }> {
-  const saved = savedPasskey();
+/** Sign in with the fingerprint as this account: the phone signs a fresh challenge with that account's key only. */
+export async function signInWithFingerprint(saved?: SavedPasskey): Promise<{ ok: boolean; error?: string; shop?: boolean; customerId?: string | null }> {
   const o = await api<{ token: string; options: { challenge: string; rpId: string } }>("/api/auth/passkey", { action: "login-options" });
   if (!o.ok) return { ok: false, error: o.error };
   let cred: PublicKeyCredential | null;
@@ -72,6 +89,6 @@ export async function signInWithFingerprint(): Promise<{ ok: boolean; error?: st
     action: "login", token: o.token, id: cred.id,
     clientDataJSON: toB64u(res.clientDataJSON), authenticatorData: toB64u(res.authenticatorData), signature: toB64u(res.signature),
   });
-  if (!r.ok && /isn't linked/.test(r.error ?? "")) forgetPasskey();
+  if (!r.ok && /isn't linked/.test(r.error ?? "")) forgetPasskey(saved?.uid);
   return r;
 }

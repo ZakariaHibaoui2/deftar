@@ -13,7 +13,7 @@ import { useLive } from "@/lib/live/client";
 import { inputCls, PrimaryButton, useNow } from "./kit";
 import { PinPad } from "./customer";
 import { api, fetchMe, type Me, type Preview } from "./auth-client";
-import { fingerprintAvailable, registerFingerprint, savedPasskey, signInWithFingerprint, type SavedPasskey } from "./passkey-client";
+import { fingerprintAvailable, registerFingerprint, savedPasskeys, signInWithFingerprint, type SavedPasskey } from "./passkey-client";
 import { ClickFxLayer, Companion, DotMatrix, fx, Mascot, Symbiote, type MascotMood } from "./fx2";
 import { LoopVideo, MEDIA } from "./media";
 
@@ -95,6 +95,27 @@ const ROLES: { id: Role; title: string; sub: string; icon: typeof Store; hero: s
   { id: "shop", title: "I run a shop", sub: "Record credit, collect, get financing", icon: Store, hero: "hero-saffron", ink: "text-[#2a1200]" },
 ];
 
+/** "Not now" for fingerprint, remembered per account on this phone ("*" = never ask, used by tests). */
+const FP_NO = "dafter-fp-declined";
+function declinedFp(uid: string): boolean {
+  try {
+    const v = localStorage.getItem(FP_NO);
+    if (!v) return false;
+    if (v === "*" || v === uid) return true;
+    const list = JSON.parse(v);
+    return Array.isArray(list) && list.includes(uid);
+  } catch { return false; }
+}
+function declineFp(uid: string) {
+  try {
+    const v = localStorage.getItem(FP_NO);
+    if (v === "*") return;
+    let list: string[] = [];
+    try { const p = JSON.parse(v ?? "[]"); list = Array.isArray(p) ? p : v ? [v] : []; } catch { list = v ? [v] : []; }
+    localStorage.setItem(FP_NO, JSON.stringify([...new Set([...list, uid])]));
+  } catch { /* ignore */ }
+}
+
 export function LoginPage({ me }: { me?: Me | null } = {}) {
   const tr = useT();
   const { lang } = useLang();
@@ -149,16 +170,18 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   const fail = (e?: string) => { setErr(e || "Something went wrong"); setBusy(false); fx.react("sad"); };
 
   // fingerprint sign-in: after the first sign-in, one touch replaces the phone code and the PIN
-  const [fp, setFp] = useState<{ available: boolean; saved: SavedPasskey | null }>({ available: false, saved: null });
+  const [fp, setFp] = useState<{ available: boolean; saved: SavedPasskey[] }>({ available: false, saved: [] });
+  const [fpBusy, setFpBusy] = useState<string | null>(null);
   const [fpDest, setFpDest] = useState<{ dest: string; uid: string; name: string; role: "customer" | "shop" } | null>(null);
-  useEffect(() => { fingerprintAvailable().then((available) => setFp({ available, saved: savedPasskey() })); }, []);
+  useEffect(() => { fingerprintAvailable().then((available) => setFp({ available, saved: savedPasskeys() })); }, []);
   const finish = async (dest: string) => {
     if (!fp.available) return done(dest);
     const m = await fetchMe().catch(() => null);
     const uid = m?.user?.id;
-    if (!uid || fp.saved?.uid === uid) return done(dest);
-    // "Not now" is remembered on this phone: ask once, never nag
-    try { const no = localStorage.getItem("dafter-fp-declined"); if (no === uid || no === "*") return done(dest); } catch { /* ignore */ }
+    // this account already has its own fingerprint on this phone
+    if (!uid || savedPasskeys().some((x) => x.uid === uid)) return done(dest);
+    // "Not now" is remembered per account on this phone: ask each account once, never nag
+    if (declinedFp(uid)) return done(dest);
     setFpDest({ dest, uid, name: m?.user?.name ?? "", role: dest === "/m" ? "shop" : "customer" });
     setStep("fp-offer"); setBusy(false);
   };
@@ -169,10 +192,11 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     if (!r.ok) { setBusy(false); setErr(r.error ?? "Fingerprint wasn't set up"); return; }
     done(fpDest.dest);
   };
-  const fingerprintLogin = async () => {
-    setBusy(true); setErr("");
-    const r = await signInWithFingerprint();
-    if (!r.ok) { setFp((v) => ({ ...v, saved: savedPasskey() })); return fail(r.error ?? "Fingerprint not recognised"); }
+  const fingerprintLogin = async (acc: SavedPasskey) => {
+    setBusy(true); setFpBusy(acc.uid); setErr("");
+    const r = await signInWithFingerprint(acc);
+    setFpBusy(null);
+    if (!r.ok) { setFp((v) => ({ ...v, saved: savedPasskeys() })); return fail(r.error ?? "Fingerprint not recognised"); }
     done(r.shop && !r.customerId ? "/m" : "/c");
   };
 
@@ -325,16 +349,20 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                 {step === "roles" && (
                   <>
                     {continueAs}
-                    {fp.available && fp.saved && (
-                      <button type="button" onClick={fingerprintLogin} disabled={busy} className="press mb-5 flex w-full items-center gap-4 rounded-[24px] border border-[#5cf0c8]/35 bg-[#5cf0c8]/10 p-4 text-start transition-colors hover:bg-[#5cf0c8]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5cf0c8] disabled:opacity-60">
-                        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#5cf0c8]/20 text-[#5cf0c8]">{busy ? <LoaderCircle className="size-7 animate-spin" /> : <Fingerprint className="size-8" />}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[17px] font-semibold">{tr("Continue as {v}", { v: fp.saved.name.split(" ")[0] })}</span>
-                          <span className="block text-[13px] text-ink-soft">{tr("Touch the fingerprint sensor")}</span>
-                        </span>
-                      </button>
+                    {fp.available && fp.saved.length > 0 && (
+                      <div className="mb-5 space-y-2">
+                        {fp.saved.map((acc) => (
+                          <button key={acc.uid} type="button" onClick={() => fingerprintLogin(acc)} disabled={busy} className="press flex w-full items-center gap-4 rounded-[24px] border border-[#5cf0c8]/35 bg-[#5cf0c8]/10 p-4 text-start transition-colors hover:bg-[#5cf0c8]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5cf0c8] disabled:opacity-60">
+                            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#5cf0c8]/20 text-[#5cf0c8]">{fpBusy === acc.uid ? <LoaderCircle className="size-7 animate-spin" /> : <Fingerprint className="size-8" />}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[17px] font-semibold">{tr("Continue as {v}", { v: acc.name.split(" ")[0] || tr(acc.role === "shop" ? "Shop owner" : "Customer") })}</span>
+                              <span className="block text-[13px] text-ink-soft">{tr(acc.role === "shop" ? "Shop owner" : "Customer")} · {tr("Touch the fingerprint sensor")}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     )}
-                    {fp.available && fp.saved && err && <p role="alert" className="-mt-3 mb-4 text-center text-[13px] text-stamp">{tr(err)}</p>}
+                    {fp.available && fp.saved.length > 0 && err && <p role="alert" className="-mt-3 mb-4 text-center text-[13px] text-stamp">{tr(err)}</p>}
                     {deleted && <p role="status" className="mb-4 rounded-xl bg-white/[0.07] px-3 py-2 text-center text-[13.5px] font-medium">{tr("Your account was deleted.")}</p>}
                     <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.045em]">{tr("Welcome to Deftar")}</h1>
                     <p className="mt-1 text-[15px] text-ink-soft">{tr("Who is signing in?")}</p>
@@ -436,7 +464,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     <p className="mx-auto mt-2 max-w-sm text-[15px] text-ink-soft">{tr("One touch instead of a code and your PIN. Your fingerprint never leaves this phone.")}</p>
                     {err && <p role="alert" className="mt-3 text-[13px] text-stamp">{tr(err)}</p>}
                     <PrimaryButton className="mt-6" disabled={busy} onClick={turnOnFingerprint}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}{tr("Use my fingerprint")}</PrimaryButton>
-                    <button type="button" onClick={() => { try { localStorage.setItem("dafter-fp-declined", fpDest.uid); } catch { /* ignore */ } done(fpDest.dest); }} disabled={busy} className="press mt-3 w-full rounded-2xl py-3 text-[15px] font-semibold text-ink-soft hover:text-ink">{tr("Not now")}</button>
+                    <button type="button" onClick={() => { declineFp(fpDest.uid); done(fpDest.dest); }} disabled={busy} className="press mt-3 w-full rounded-2xl py-3 text-[15px] font-semibold text-ink-soft hover:text-ink">{tr("Not now")}</button>
                   </div>
                 )}
 

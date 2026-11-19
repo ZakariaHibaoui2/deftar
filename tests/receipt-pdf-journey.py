@@ -31,6 +31,7 @@ with Server(port=3221) as server, sync_playwright() as pw:
     user = signup(customer, server.base, "+212600001002", "Isolated customer", "customer")["user"]
     # the shop adds its registered customer (how customers reach a shop)
     post(owner, server.base, "/api/stores/customers", {"contact": "+212600001002", "limit": 500})
+    post(owner, server.base, "/api/live/action", {"action": {"type": "saveItem", "id": "it-olive", "name": "Olive oil", "price": 7, "description": "", "stock": None, "status": "published"}})
     post(owner, server.base, "/api/live/action", {"action": {"type": "addCredit", "id": "receipt-journey-only", "customerId": user["customerId"], "amount": 14, "lines": [{"name": "Olive oil", "qty": 2, "price": 7}], "source": "manual"}})
     post(customer, server.base, "/api/live/action", {"action": {"type": "sign", "entryId": "receipt-journey-only", "method": "pin", "pin": "2580"}})
     page = customer.new_page()

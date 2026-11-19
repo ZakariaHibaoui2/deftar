@@ -4,7 +4,7 @@
 - a wrong PIN is refused; once everything is settled, both can delete, and the account is really gone."""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from harness import Server, sign_up, add_customer
+from harness import Server, sign_up, add_customer, publish
 from playwright.sync_api import sync_playwright
 
 OUT = os.path.join(os.path.dirname(__file__), "shots", "delete")
@@ -24,6 +24,7 @@ with Server(port=3227) as srv, sync_playwright() as pw:
     oc = b.new_context(**phone); o = oc.new_page(); o.on("pageerror", lambda e: errs.append(str(e)))
     sign_up(o, B, "shop", "6 61 00 00 91", "Delete Owner")
     o.get_by_placeholder(re.compile("Hanout Al Baraka")).fill("Hanout Test"); o.get_by_role("button", name=re.compile("Ouvrir ma boutique|Open my shop")).click(); o.wait_for_timeout(3000)
+    publish(o, B, [("Bread", 1.5), ("Milk 1L", 7), ("Milk", 7), ("Olive oil 1L", 72.5), ("Tea 200g", 15)])
     cc = b.new_context(**phone); c = cc.new_page(); c.on("pageerror", lambda e: errs.append(str(e)))
     sign_up(c, B, "customer", "7 61 00 00 92", "Delete Customer")
     c.wait_for_timeout(1500)

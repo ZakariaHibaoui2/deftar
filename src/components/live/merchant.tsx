@@ -11,7 +11,7 @@ import { fmtNum, money } from "@/lib/money";
 import { Avatar } from "@/components/dafter/ui";
 import { newId, useLive } from "@/lib/live/client";
 import {
-  balanceOf, CATALOG, digitalToday, linesTotal, oldestOpenDays, OFFER_THRESHOLD, pendingOf, scoreCoach, scoreOf, totalOwed, walletBalance,
+  balanceOf, digitalToday, linesTotal, oldestOpenDays, OFFER_THRESHOLD, pendingOf, scoreCoach, scoreOf, totalOwed, walletBalance,
   type Entry, type LiveState, type ReceiptLine, type Checkout,
 } from "@/lib/live/model";
 import { AppShell, ConnectionPill, DotMoney, Tilt3D, ease, Field, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useToast } from "./kit";
@@ -460,13 +460,13 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
   const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [customerId, setCustomerId] = useState<string | undefined>(preset);
   const [lines, setLines] = useState<ReceiptLine[]>([]);
-  const [other, setOther] = useState({ name: "", price: "" });
   const [busy, setBusy] = useState(false);
   const [itemQuery, setItemQuery] = useState("");
   const shopItems = (s.items ?? []).filter((i) => i.status === "published" && (i.stock === null || i.stock > 0)).map((i) => ({ name: i.name, price: i.price, emoji: "🛍️", image: i.image }));
-  const items = [...shopItems, ...CATALOG.map((c) => ({ ...c, image: undefined as string | undefined }))].filter((p) => !itemQuery || `${p.name} ${tr(p.name)}`.toLowerCase().includes(itemQuery.trim().toLowerCase()));
+  // only what the shop published in My items (the server refuses anything else)
+  const items = shopItems.filter((p) => !itemQuery || `${p.name} ${tr(p.name)}`.toLowerCase().includes(itemQuery.trim().toLowerCase()));
 
-  useEffect(() => { if (open) { setPurchase(!!instant); setSearch(""); setCheckout(null); setCustomerId(preset); setLines([]); setOther({ name: "", price: "" }); setItemQuery(""); } }, [open, preset, instant]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setPurchase(!!instant); setSearch(""); setCheckout(null); setCustomerId(preset); setLines([]); setItemQuery(""); } }, [open, preset, instant]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (name: string, price: number) => setLines((ls) => {
     const i = ls.findIndex((l) => l.name === name && l.price === price);
@@ -523,7 +523,7 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
       <>
         <label className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5"><Search className="size-4 text-ink-soft" /><input value={itemQuery} onChange={(e) => setItemQuery(e.target.value)} placeholder={tr("Find an item")} aria-label={tr("Find an item")} className="w-full bg-transparent text-[16px] outline-none" />{itemQuery && <button onClick={() => setItemQuery("")} aria-label={tr("Clear search")}><X className="size-4 text-ink-soft" /></button>}</label>
         <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {items.length === 0 && <p className="col-span-full p-4 text-center text-[13px] text-ink-soft">{tr("No items found")}</p>}
+          {items.length === 0 && <p className="col-span-full p-4 text-center text-[13px] text-ink-soft">{shopItems.length ? tr("No items found") : tr("You haven't published any items yet. Add them in My items, then charge them here.")}</p>}
           {items.map((p) => {
             const q = qtyOf(p.name);
             return (
@@ -538,13 +538,6 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
         </div>
       </>
 
-      {(
-        <div className="mt-3 flex gap-2">
-          <input className={cn(inputCls, "py-2.5 text-[14px]")} placeholder={tr("Other item")} value={other.name} onChange={(e) => setOther({ ...other, name: e.target.value })} />
-          <input className={cn(inputCls, "w-28 py-2.5 text-[14px]")} placeholder={tr("Price")} inputMode="decimal" value={other.price} onChange={(e) => setOther({ ...other, price: e.target.value })} />
-          <button onClick={() => { const pr = parseAmount(other.price); if (other.name.trim() && pr > 0) { add(other.name.trim(), pr); setOther({ name: "", price: "" }); } }} aria-label={tr("Add other item")} className="press grid shrink-0 place-items-center rounded-2xl bg-white/10 px-4 text-ink"><Plus className="size-4" /></button>
-        </div>
-      )}
 
       {lines.length > 0 && (
         <ul className="mt-4 divide-y divide-dashed divide-white/10 rounded-[20px] border border-dashed border-white/15 bg-[#fdf8ec]/[0.04] px-3">

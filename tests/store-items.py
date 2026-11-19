@@ -25,11 +25,13 @@ with Server() as srv, sync_playwright() as pw:
     p.get_by_placeholder(re.compile("Hanout Al Baraka")).fill("Hanout Al Baraka"); p.get_by_role("button", name="Open my shop").click(); p.wait_for_timeout(3000)
     cu = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True); q = cu.new_page(); q.on("pageerror", lambda e: errs.append(str(e)))
     sign_up(q, B, "customer", "", "Salma Real", email="salma@example.test")
-    add_customer(p, B, "salma@example.test"); first_credit(p, q, B)  # the shop shows in her app after a first purchase
-
-    print("Owner adds and publishes (desktop)")
     p.get_by_role("button", name=re.compile("^My items")).first.click(); p.wait_for_timeout(1200)
     ok(p.get_by_text("No items yet").count() == 1, "empty state for a new shop")
+    add_customer(p, B, "salma@example.test"); first_credit(p, q, B)  # the shop shows in her app after a first purchase
+    p.reload(); p.wait_for_timeout(2500)
+    p.get_by_role("button", name=re.compile("^My items")).first.click(); p.wait_for_timeout(1200)
+
+    print("Owner adds and publishes (desktop)")
     p.get_by_role("button", name=re.compile("^Add item")).first.click(); p.wait_for_timeout(800)
     sh = p.get_by_role("dialog")
     sh.locator("input[type=file]").set_input_files(photo); p.wait_for_timeout(2500)
@@ -50,8 +52,8 @@ with Server() as srv, sync_playwright() as pw:
     q.wait_for_timeout(2500)
     shelf = q.locator("section", has_text="At Hanout Al Baraka")
     shelf.scroll_into_view_if_needed(); q.wait_for_timeout(500)
-    ok(shelf.get_by_text("Argan oil 250ml").count() == 1 and shelf.get_by_text("New").count() >= 1, "published item on the customer's shelf, marked New, next to the everyday items")
-    ok(shelf.get_by_text("Bread").count() == 1, "same shelf still shows the existing items")
+    ok(shelf.get_by_text("Argan oil 250ml").count() == 1 and shelf.get_by_text("New").count() >= 1, "published item on the customer's shelf, marked New")
+    ok(shelf.get_by_text("Bread").count() == 0 and shelf.get_by_text("Sugar 2kg").count() == 0, "the shelf only shows what the shop published (no built-in list)")
     q.screenshot(path="tests/shots/real/customer-shelf-mobile.png", full_page=False)
     log = json.loads(own.request.get(B + "/api/notify/log").text())["items"]
     ok(any(m["event"] == "item_published" and m["channel"] == "email" for m in log), "customers with an email were told about the new item")
@@ -59,7 +61,11 @@ with Server() as srv, sync_playwright() as pw:
     print("Owner sells it from the picker")
     p.get_by_role("button", name=re.compile("^Karné")).first.click(); p.wait_for_timeout(900)
     p.get_by_role("button", name=re.compile("^(Add credit|Add to the karné)$")).locator("visible=true").first.click(); p.wait_for_timeout(1000)
-    ok(p.get_by_role("dialog").get_by_role("button", name=re.compile("^Argan oil 250ml")).count() == 1, "the new item is in the sale picker next to the catalog")
+    dlg = p.get_by_role("dialog")
+    ok(dlg.get_by_role("button", name=re.compile("^Argan oil 250ml")).count() == 1, "the published item is in the charge picker")
+    ok(dlg.get_by_role("button", name=re.compile("^(Bread|Sugar 2kg|Milk 1L),")).count() == 0, "the picker has no unpublished / built-in items")
+    ok(dlg.get_by_placeholder("Other item").count() == 0, "no free-text item: only published items can be charged")
+    p.screenshot(path="tests/shots/real/owner-picker-published-only.png")
     p.keyboard.press("Escape"); p.wait_for_timeout(500)
 
     print("Only the owner manages items")
@@ -86,7 +92,7 @@ with Server() as srv, sync_playwright() as pw:
     mp.get_by_role("button", name="Edit Argan oil 250ml").click(); mp.wait_for_timeout(800)
     d = mp.get_by_role("dialog"); d.get_by_role("button", name="Delete item").click(); d.get_by_role("button", name=re.compile("^Delete$")).click(); mp.wait_for_timeout(2000)
     st = json.loads(m.request.get(B + "/api/live/state").text())["state"]
-    ok(not st["items"], "owner deletes the item")
+    ok(not any(i["name"] == "Argan oil 250ml" for i in st["items"]), "owner deletes the item")
     time.sleep(0.5)
     ok(m.request.get(B + it["image"]).status == 404, "its photo is deleted too")
     mp.screenshot(path="tests/shots/real/owner-items-mobile.png")

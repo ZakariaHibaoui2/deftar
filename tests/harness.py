@@ -69,12 +69,23 @@ def add_customer(owner_page, base, contact, limit=500):
     return r.json()["customerId"]
 
 
+# items the tests charge: a shop can only charge what it published in "My items"
+STANDARD_ITEMS = [("Bread", 1.5), ("Milk 1L", 7), ("Olive oil 1L", 72.5), ("Tea 200g", 15)]
+
+def publish(owner_page, base, items=STANDARD_ITEMS):
+    """Publishes items in the owner's shop (like 'My items' does), so they can be charged."""
+    for name, price in items:
+        slug = "".join(ch if ch.isalnum() else "-" for ch in name.lower())
+        r = owner_page.request.post(f"{base}/api/live/action", data={"action": {"type": "saveItem", "id": f"it-{slug}", "name": name, "price": price, "description": "", "stock": None, "status": "published"}}, headers={"Origin": base})
+        assert r.json().get("ok"), r.text()
+
 def first_credit(owner_page, customer_page, base, pin="2580", amount=7):
     """A first small credit line, signed by the customer: after it, the shop appears in the customer's app."""
     import json as _json
     cid = _json.loads(customer_page.request.get(f"{base}/api/auth/me").text())["customerId"]
     eid = f"e-first-{cid[-6:]}"
-    r = owner_page.request.post(f"{base}/api/live/action", data={"action": {"type": "addCredit", "id": eid, "customerId": cid, "amount": 0, "source": "manual", "lines": [{"name": "Bread", "qty": 1, "price": amount}]}}, headers={"Origin": base})
+    publish(owner_page, base, [("Groceries", amount)])
+    r = owner_page.request.post(f"{base}/api/live/action", data={"action": {"type": "addCredit", "id": eid, "customerId": cid, "amount": 0, "source": "manual", "lines": [{"name": "Groceries", "qty": 1, "price": amount}]}}, headers={"Origin": base})
     assert r.json().get("ok"), r.text()
     r = customer_page.request.post(f"{base}/api/live/action", data={"action": {"type": "sign", "entryId": eid, "method": "pin", "pin": pin}}, headers={"Origin": base})
     assert r.json().get("ok"), r.text()

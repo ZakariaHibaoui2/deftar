@@ -67,7 +67,9 @@ with Server(port=3222) as srv:
     r = b.post("/api/stores/customers", {"contact": "0661000102"})
     check("shop B adds the same customer", r.get("ok") and r.get("customerId") == cid, r)
 
-    # each owner lends on credit in their own shop
+    # each owner lends on credit in their own shop, charging items they published
+    a.act({"type": "saveItem", "id": "it-milk", "name": "Milk", "price": 25, "description": "", "stock": None, "status": "published"})
+    b.act({"type": "saveItem", "id": "it-oil", "name": "Oil", "price": 120, "description": "", "stock": None, "status": "published"})
     r1 = a.act({"type": "addCredit", "id": "e-a1", "customerId": cid, "amount": 50, "source": "manual", "lines": [{"name": "Milk", "qty": 2, "price": 25}]})
     r2 = b.act({"type": "addCredit", "id": "e-b1", "customerId": cid, "amount": 120, "source": "manual", "lines": [{"name": "Oil", "qty": 1, "price": 120}]})
     check("both shops add a credit line", r1.get("ok") and r2.get("ok"), (r1, r2))

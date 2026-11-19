@@ -88,6 +88,7 @@ try {
   const v1 = await cu.post("/api/notify/otp/verify", { channel: "sms", phone: "0612345611", code: codeTo("+212612345611"), consent: true, lang: "ar" });
   ok(v1.ok && v1.prefs.sms, "SMS notifications switched on");
 
+  await shop.post("/api/live/action", { action: { type: "saveItem", id: "it-bread", name: "Bread", price: 1.5, description: "", stock: null, status: "published" } });
   await shop.post("/api/live/action", { action: { type: "addCredit", id: "e-1", customerId: cu.id, amount: 0, source: "manual", lines: [{ name: "Bread", qty: 2, price: 1.5 }] } });
   let n;
   for (let i = 0; i < 40; i++) { n = (await shop.get("/api/notify/log")).items.find((m) => m.key === "credit_added:e-1"); if (n?.status === "delivered") break; await sleep(250); }

@@ -3,7 +3,7 @@ first sign-up offers the fingerprint; after logging out, one touch signs back in
 the phone's back button asks "Are you sure you want to log out?"; a receipt PDF downloads."""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from harness import Server, sign_up, add_customer
+from harness import Server, sign_up, add_customer, publish
 from playwright.sync_api import sync_playwright
 
 OUT = os.path.join(os.path.dirname(__file__), "shots", "multi")
@@ -21,6 +21,7 @@ with Server(port=3227) as srv, sync_playwright() as pw:
     oc = b.new_context(**phone); o = oc.new_page()
     sign_up(o, B, "shop", "6 61 00 00 95", "Haroun Owner")
     o.get_by_placeholder(re.compile("Hanout Al Baraka")).fill("Haroun shop"); o.get_by_role("button", name="Open my shop").click(); o.wait_for_timeout(2500)
+    publish(o, B, [("Bread", 1.5), ("Milk 1L", 7), ("Milk", 7), ("Olive oil 1L", 72.5), ("Tea 200g", 15)])
 
     cc = b.new_context(**phone); c = cc.new_page(); c.on("pageerror", lambda e: errs.append(str(e)))
     cdp = cc.new_cdp_session(c)

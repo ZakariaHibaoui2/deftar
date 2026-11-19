@@ -121,4 +121,9 @@ export const DICT_V6: Dict = {
   "Your wallet at {shop} still holds {amount} DH": { ar: "المحفظة ديالك عند {shop} فيها مازال {amount} درهم", fr: "Votre portefeuille chez {shop} contient encore {amount} DH" },
   "A payment at {shop} hasn't synced yet": { ar: "خلاص عند {shop} مازال ما تزامنش", fr: "Un paiement chez {shop} n'est pas encore synchronisé" },
   "The SMS phone is offline right now": { ar: "التيليفون اللي كيصيفط SMS ما متّاصلش دابا", fr: "Le téléphone d'envoi des SMS est hors ligne" },
+  // only published items can be charged
+  "Only items published in My items can be charged": { ar: "غير السلع اللي منشورة فسلعتي اللي تقدر تقيّد", fr: "Seuls les articles publiés dans Mes articles peuvent être facturés" },
+  "Not enough stock for this item": { ar: "ما بقاش ستوك كافي فهاد السلعة", fr: "Stock insuffisant pour cet article" },
+  "You haven't published any items yet. Add them in My items, then charge them here.": { ar: "مازال ما نشرتي حتى سلعة. زيدهم فسلعتي، ومن بعد قيّدهم هنا.", fr: "Vous n'avez encore publié aucun article. Ajoutez-les dans Mes articles, puis facturez-les ici." },
+  "Shop owner": { ar: "مول الحانوت", fr: "Commerçant" },
 };

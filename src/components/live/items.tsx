@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { parseAmount } from "@/lib/digits";
 import { newId, useLive } from "@/lib/live/client";
-import { CATALOG, publishedItems, type LiveState, type StoreItem } from "@/lib/live/model";
+import { publishedItems, type LiveState, type StoreItem } from "@/lib/live/model";
 import { fmtNum } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { Field, inputCls, PrimaryButton, Rise, ScreenHead, Sheet, useToast } from "./kit";
@@ -207,9 +207,9 @@ export function ShopShelf({ s }: { s: LiveState }) {
   const mine = publishedItems(s);
   const shelf = useMemo(() => [
     ...mine.map((i) => ({ key: i.id, name: i.name, price: i.price, image: i.image, emoji: undefined as string | undefined, isNew: true, out: !inStock(i), description: i.description })),
-    ...CATALOG.map((c) => ({ key: c.name, name: c.name, price: c.price, image: undefined, emoji: c.emoji, isNew: false, out: false, description: "" })),
   ], [mine]);
-  const shown = all ? shelf : shelf.slice(0, Math.max(6, mine.length));
+  const shown = all ? shelf : shelf.slice(0, 6);
+  if (!shelf.length) return null; // nothing published yet: no empty shelf
   return (
     <section className="mt-6" aria-labelledby="shelf-h">
       <div className="flex items-end justify-between gap-3">
