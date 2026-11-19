@@ -1,5 +1,7 @@
 "use client";
 
+import { DeleteAccount } from "./delete-account";
+
 import { useT, LangSwitch } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
@@ -99,6 +101,7 @@ export function ProfileSheet({ open, onClose, me, refresh }: { open: boolean; on
               <div className="flex items-center justify-between rounded-2xl bg-paper-3/60 p-3"><span className="text-[14px] font-medium">{tr("Language")}</span><LangSwitch /></div>
               <button onClick={() => logout("customer")} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-stamp/40 bg-stamp-soft py-4 text-[15px] font-semibold text-stamp-deep transition-colors hover:bg-stamp/20">
                 <LogOut className="size-5" />  {tr("Log out")}</button>
+              <DeleteAccount role="customer" />
             </div>
           )}
         </motion.div>

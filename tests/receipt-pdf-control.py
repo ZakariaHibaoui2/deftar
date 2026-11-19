@@ -51,7 +51,7 @@ with ExitStack() as stack, sync_playwright() as pw:
             ("ar", 390, "حمّل الوصل PDF", "سجّل ولا حلّ PDF"),
         ]:
             device = pw.devices["iPhone 13"] if engine == "webkit" and width == 390 else {}
-            page = browser.new_page(**{**device, "viewport": {"width": width, "height": 844}, "accept_downloads": True})
+            page = browser.new_page(**{**device, "viewport": {"width": width, "height": 844}, "accept_downloads": True, "service_workers": "block"})
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             def fixture_route(route):
@@ -68,7 +68,7 @@ with ExitStack() as stack, sync_playwright() as pw:
             pending.value.save_as(path)
             expect(page.get_by_role("link", name=save, exact=True)).to_be_visible()
             expect(button).to_be_enabled()
-            assert pending.value.suggested_filename == "dafter-receipt-TEST123.pdf"
+            assert pending.value.suggested_filename == "deftar-receipt-TEST123.pdf"
             doc = pymupdf.open(path)
             assert len(doc) == 1, len(doc)
             assert not errors, errors

@@ -166,9 +166,28 @@ async function sendAndroid(to: string, text: string): Promise<SendResult> {
  * textbee.dev: the textbee Android app sends from the phone's SIM. POST {base}/api/v1/gateway/send-sms,
  * header x-api-key (dashboard), body { recipients: [e164], message }. 200 = queued for the phone ({ data: { smsBatchId } }).
  */
+const gt = globalThis as unknown as { __textbeeHealth?: { at: number; online: boolean } };
+/** Is the Android phone that sends the SMS online? (enabled, and checked in within 15 minutes; cached 60 s) */
+export async function textbeeOnline(): Promise<boolean> {
+  const c = notifyConfig().sms;
+  const now = Date.now();
+  if (gt.__textbeeHealth && now - gt.__textbeeHealth.at < 60_000) return gt.__textbeeHealth.online;
+  try {
+    const r = await fetch(`${c.textbeeBase}/api/v1/gateway/devices`, { headers: { "x-api-key": c.textbeeKey }, signal: AbortSignal.timeout(6000) });
+    const j = (await r.json()) as { data?: { enabled?: boolean; lastHeartbeat?: string }[] };
+    const online = (j.data ?? []).some((d) => d.enabled !== false && (!d.lastHeartbeat || now - Date.parse(d.lastHeartbeat) < 15 * 60_000));
+    gt.__textbeeHealth = { at: now, online };
+    return online;
+  } catch {
+    return true; // can't tell: try to send, textbee queues it for the phone
+  }
+}
+
 async function sendTextbee(to: string, text: string): Promise<SendResult> {
   const c = notifyConfig().sms;
   if (!c.textbeeKey) return { ok: false, provider: "textbee", error: "textbee is not configured (TEXTBEE_API_KEY)", retryable: false };
+  if (!c.textbeeBase.includes("127.0.0.1") && !c.textbeeBase.includes("localhost") && !(await textbeeOnline()))
+    return { ok: false, provider: "textbee", error: "The SMS phone is offline right now", retryable: true };
   const r = await post(`${c.textbeeBase}/api/v1/gateway/send-sms`, {
     method: "POST",
     headers: { "x-api-key": c.textbeeKey, "Content-Type": "application/json" },
@@ -259,14 +278,16 @@ async function smtp(): Promise<Mailer> {
     const nodemailer = (await import("nodemailer")).default;
     const port = Number(process.env.SMTP_PORT || 465);
     gm.__dafterSmtp = nodemailer.createTransport({
-      host: process.env.SMTP_HOST || "smtp.gmail.com", port, secure: port === 465, pool: true, maxConnections: 2,
+      host: process.env.SMTP_HOST || "smtp.gmail.com", port, secure: port === 465, pool: true, maxConnections: 3, maxMessages: 100,
+      // a sign-in code must never wait forever on a stalled connection
+      connectionTimeout: 10_000, greetingTimeout: 8_000, socketTimeout: 20_000,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
     }) as unknown as Mailer;
   }
   return gm.__dafterSmtp;
 }
 
-async function sendSmtp(to: string, subject: string, html: string, text: string, inline: InlineImage[]): Promise<SendResult> {
+async function sendSmtp(to: string, subject: string, html: string, text: string, inline: InlineImage[], retried = false): Promise<SendResult> {
   try {
     const from = process.env.DAFTER_EMAIL_FROM || `Deftar <${process.env.SMTP_USER}>`;
     const info = await (await smtp()).sendMail({
@@ -276,6 +297,11 @@ async function sendSmtp(to: string, subject: string, html: string, text: string,
     return { ok: true, provider: "smtp", providerId: String(info.messageId ?? `smtp_${Date.now()}`), dryRun: false };
   } catch (e) {
     const err = e as { responseCode?: number; code?: string; message?: string };
+    // the pooled connection died (Gmail closes idle ones): open a fresh one and try once more right away
+    if (!retried && !err.responseCode && ["ECONNECTION", "ESOCKET", "ETIMEDOUT", "EPIPE", "ECONNRESET"].includes(err.code ?? "")) {
+      gm.__dafterSmtp = undefined;
+      return sendSmtp(to, subject, html, text, inline, true);
+    }
     // 4xx SMTP replies and network errors are temporary (Gmail rate limit 421/454); 5xx (bad login, refused address) are not
     const temporary = !err.responseCode || (err.responseCode >= 400 && err.responseCode < 500) || ["ETIMEDOUT", "ECONNECTION", "ESOCKET"].includes(err.code ?? "");
     return { ok: false, provider: "smtp", error: `SMTP ${err.responseCode ?? err.code ?? ""}: ${err.message ?? "refused"}`.slice(0, 300), retryable: temporary };

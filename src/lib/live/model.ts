@@ -157,6 +157,7 @@ export type Action =
   | { type: "addCustomer"; id: string; name: string; phone: string; limit: number; pin: string }
   | { type: "setLimit"; customerId: string; limit: number }
   | { type: "setCustomerPin"; customerId: string; pin: string } // server only (PIN reset)
+  | { type: "anonymizeCustomer"; customerId: string } // server only (account deleted)
   | { type: "simulateFraud"; id: string; customerId: string; amount: number; verdict?: { score: number; factors: { label: string; weight: number }[]; model?: FraudAlert["model"] } }
   | { type: "resolveFraud"; alertId: string; status: "confirmed" | "cleared" }
   | { type: "acceptOffer" }
@@ -429,6 +430,10 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
       return ok({ ...s, entries: s.entries.map((x) => (x.status === "queued" ? { ...x, status: "settled" } : x)) });
     }
 
+    case "anonymizeCustomer": {
+      // the shop keeps its (settled) records; the person's name, phone and PIN are gone
+      return ok({ ...s, customers: s.customers.map((x) => (x.id === a.customerId ? { ...x, name: "Deleted account", phone: "—", pin: "", limit: 0 } : x)) });
+    }
     case "setCustomerPin": {
       if (!/^\d{4}$/.test(a.pin)) return fail(s, "PIN must be 4 digits");
       if (!s.customers.some((x) => x.id === a.customerId)) return ok(s);

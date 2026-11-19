@@ -76,7 +76,32 @@ export function Statement() {
             {rows.lines.map(({ e, balance }) => (
               <tr key={e.id} className="border-b border-black/10 align-top">
                 <td className="whitespace-nowrap py-2 pe-3 tabular-nums">{date(e.createdAt)}</td>
-                <td className="py-2 pe-3">{t(e.items ?? (e.kind === "credit" ? "On credit" : "Payment"))}{e.kind === "credit" && <span className="ms-1 text-[11px] text-emerald-700">✓ {t("co-signed")}</span>}</td>
+                <td className="py-2 pe-3">
+                  {e.lines?.length ? (
+                    <>
+                      <span className="font-medium">{t(e.kind === "credit" ? "On credit" : "Payment")}</span>
+                      {e.kind === "credit" && <span className="ms-1 text-[11px] text-emerald-700">✓ {t("co-signed")}</span>}
+                      {/* every item with its quantity, unit price and amount, then the line's total */}
+                      <table className="mt-1.5 w-full border-collapse text-[12px]">
+                        <tbody>
+                          {e.lines.map((l, i) => (
+                            <tr key={i} className="border-b border-dashed border-black/10 last:border-0">
+                              <td className="py-1 pe-2">{t(l.name)}</td>
+                              <td className="tnum whitespace-nowrap py-1 pe-2 text-end text-black/60" dir="ltr">{l.qty} × {money(l.price)}</td>
+                              <td className="tnum whitespace-nowrap py-1 text-end font-medium" dir="ltr">{money(l.qty * l.price)}</td>
+                            </tr>
+                          ))}
+                          <tr className="border-t border-black/30">
+                            <td colSpan={2} className="py-1 font-semibold">{t("Total")}</td>
+                            <td className="tnum whitespace-nowrap py-1 text-end font-semibold" dir="ltr">{money(e.amount)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </>
+                  ) : (
+                    <>{t(e.items ?? (e.kind === "credit" ? "On credit" : "Payment"))}{e.kind === "credit" && <span className="ms-1 text-[11px] text-emerald-700">✓ {t("co-signed")}</span>}</>
+                  )}
+                </td>
                 <td className="tnum py-2 text-end">{e.kind === "credit" ? money(e.amount) : ""}</td>
                 <td className="tnum py-2 text-end text-emerald-700">{e.kind !== "credit" ? money(e.amount) : ""}</td>
                 <td className="tnum py-2 text-end font-semibold">{money(balance)}</td>

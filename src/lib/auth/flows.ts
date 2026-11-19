@@ -1,10 +1,10 @@
 import "server-only";
 import { PIN_LOCK_MS, PIN_MAX_FAILS, canSend, checkCode, createCodeRecord, generateCode, maskTarget, type Channel } from "./core";
 import { deliverCode, type ClientPreview } from "./delivery";
-import { mutate, read, type AuthData, type User } from "./store";
+import { findByTarget, mutate, read, type AuthData, type User } from "./store";
 import { getSession, type Session } from "./session";
 
-export type Issued = { ok: true; sentTo: string; preview?: ClientPreview } | { ok: false; error: string; retryAfter?: number; status?: number };
+export type Issued = { ok: true; sentTo: string; preview?: ClientPreview; via?: "email" } | { ok: false; error: string; retryAfter?: number; status?: number };
 
 /** Throttles, stores a hashed code under `key`, and delivers it. */
 export async function issueCode(key: string, channel: Channel, target: string, lang: "ar" | "fr" | "en" = "ar"): Promise<Issued> {
@@ -24,6 +24,17 @@ export async function issueCode(key: string, channel: Channel, target: string, l
     // really delivered: remember it, so /verify may sign an existing user in with this code alone
     await mutate((x) => { const rec = x.codes[key]; if (rec) rec.delivered = true; });
     return { ok: true, sentTo: maskTarget(channel, target) };
+  }
+  // SMS couldn't go out (the SMS phone is offline…): a known account with a verified email gets the same code by email
+  if (channel === "phone") {
+    const u = findByTarget(await read(), "phone", target);
+    if (u?.email && u.emailVerified) {
+      const e = await deliverCode("email", u.email, code, lang);
+      if (e.delivered) {
+        await mutate((x) => { const rec = x.codes[key]; if (rec) rec.delivered = true; });
+        return { ok: true, sentTo: maskTarget("email", u.email), via: "email" };
+      }
+    }
   }
   if (d.preview) return { ok: true, sentTo: maskTarget(channel, target), preview: d.preview }; // development machines only
   // nothing was sent: forget the code and this attempt, so the person can try again right away

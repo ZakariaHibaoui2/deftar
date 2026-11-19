@@ -104,6 +104,29 @@ export function savePrefs(p: Prefs) {
     .run(p.customerId, p.phone, p.whatsapp ? 1 : 0, p.sms ? 1 : 0, p.whatsappVerifiedAt, p.smsVerifiedAt, p.preferred, p.fallbackSms ? 1 : 0, JSON.stringify(p.types), p.lang, p.consentAt, p.consentText, p.whatsappOptOutAt, p.smsOptOutAt, Date.now());
 }
 
+/**
+ * Accounts verified by phone get their karné messages by SMS, the way email accounts get emails: switched on once,
+ * at sign-up / sign-in, unless the person already chose (on or off) or replied STOP. They can turn it off in the app.
+ */
+export function enableSmsForPhoneAccount(customerId: string | undefined, phoneE164: string | undefined, lang: NotifyLang = "ar") {
+  if (!customerId || !phoneE164) return;
+  try {
+    const p = getPrefs(customerId);
+    if (p.consentAt || p.smsOptOutAt || p.updatedAt) return;
+    const now = Date.now();
+    savePrefs({ ...p, phone: phoneE164, sms: true, smsVerifiedAt: now, preferred: "sms", lang, consentAt: now,
+      consentText: "Signed up with this phone number: Deftar texts karné updates (new lines, payments, reminders). Reply STOP or switch it off in the app." });
+  } catch (e) { console.error("[notify] could not switch SMS on", e); }
+}
+
+/** Account deleted: message settings and anything still waiting to be sent are removed. */
+export function forgetNotifications(ids: string[]) {
+  for (const id of ids.filter(Boolean)) {
+    db().prepare("DELETE FROM notification_prefs WHERE customer_id=?").run(id);
+    db().prepare("DELETE FROM notifications WHERE customer_id=? AND status IN ('queued','retrying')").run(id);
+  }
+}
+
 /** What the owner sees (their own number in full). */
 export const publicPrefs = (p: Prefs) => ({
   ...p,

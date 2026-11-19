@@ -1,4 +1,5 @@
 import { mail } from "@/lib/notify/hooks";
+import { enableSmsForPhoneAccount } from "@/lib/notify/service";
 import { hashPin, isPin, randomId, verifyToken, type Channel } from "@/lib/auth/core";
 import { staffFlags } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
@@ -50,6 +51,8 @@ export async function POST(req: Request) {
 
   // a new customer starts with no shop: a shop appears in their list after their first purchase or credit with it
   // (the shop adds them by phone or email, or they pay the shop's QR)
+  // signed up with a phone: karné updates arrive by SMS (an email account gets emails)
+  if (tok.channel === "phone") enableSmsForPhoneAccount(customerId, tok.target, lang);
   // welcome email confirming the details saved on the account (sent when the account has a verified email)
   mail({ uid: reserved.id }, "welcome", { name, account: { contact: tok.target, contactKind: tok.channel === "phone" ? "phone" : "email", role: asOwner ? "shop" : "customer", lang, since: reserved.createdAt } }, `welcome:${reserved.id}`, lang);
   const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: reserved.id, customerId });

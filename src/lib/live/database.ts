@@ -64,6 +64,11 @@ export function commitStore(storeId: string, state: LiveState, events: LiveEvent
   } catch (error) { db.exec("ROLLBACK"); throw error; }
 }
 
+/** Removes a closed shop's live ledger. Its transaction records and audit links are kept (financial records). */
+export function deleteStore(storeId: string) {
+  database().prepare("DELETE FROM store_snapshots WHERE store_id=?").run(storeId);
+}
+
 /** Transaction records of one shop (rows saved before shops existed belong to the first shop, "store-1"). */
 export function readDatabase(storeId?: string) {
   const db = database();

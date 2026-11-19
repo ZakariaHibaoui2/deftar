@@ -18,6 +18,7 @@ import { AppShell, ConnectionPill, DotMoney, Tilt3D, ease, Field, inputCls, Prim
 import { useBaseUrl } from "./use-base-url";
 import { useRequireRole } from "./login";
 import { logout, api, useBackButtonLogout } from "./auth-client";
+import { DeleteAccount } from "./delete-account";
 import { CheckoutQR } from "./checkout";
 import { TransactionDatabase } from "./transactions";
 import { DotMatrix, fx, SnowGlobe } from "./fx2";
@@ -864,6 +865,7 @@ function Grow({ s }: { s: LiveState }) {
         <Rise i={4}><Restock s={s} /></Rise>
       </div>
       <ConsoleCodeCard />
+      <div className="glass mt-6 rounded-[30px] p-3"><DeleteAccount role="shop" /></div>
       <div className="mt-6 flex flex-wrap gap-2">
         <button onClick={() => logout("staff")} className="press flex items-center gap-2 rounded-2xl border border-stamp/40 bg-stamp-soft px-5 py-3.5 text-[14px] font-semibold text-stamp-deep"><LogOut className="size-4 rtl:rotate-180" />{tr("Log out")}</button>
       </div>

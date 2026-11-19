@@ -130,6 +130,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   const [err, setErr] = useState("");
   const [ok, setOk] = useState(false);
   const [next, setNext] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -137,6 +138,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     if (r === "customer" || r === "shop") { setRole(r); setStep("enter"); }
     if (r === "admin") { setRole(r); setStep("admin"); }
     setNext(q.get("next"));
+    if (q.get("deleted") === "1") setDeleted(true);
   }, []);
 
   const done = (fallback: string) => {
@@ -333,6 +335,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                       </button>
                     )}
                     {fp.available && fp.saved && err && <p role="alert" className="-mt-3 mb-4 text-center text-[13px] text-stamp">{tr(err)}</p>}
+                    {deleted && <p role="status" className="mb-4 rounded-xl bg-white/[0.07] px-3 py-2 text-center text-[13.5px] font-medium">{tr("Your account was deleted.")}</p>}
                     <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.045em]">{tr("Welcome to Deftar")}</h1>
                     <p className="mt-1 text-[15px] text-ink-soft">{tr("Who is signing in?")}</p>
                     <ul className="mt-5 grid gap-3">

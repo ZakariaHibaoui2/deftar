@@ -13,18 +13,25 @@ const COPY = {
 
 let open: Promise<boolean> | null = null;
 
+type Copy = { title: string; body: string; stay: string; out: string };
+
 export function confirmLogout(): Promise<boolean> {
+  return confirmDialog(COPY);
+}
+
+/** The same Yes / No dialog for any serious step (e.g. deleting an account), in the page's language. */
+export function confirmDialog(copy: Record<"ar" | "fr" | "en", Copy>): Promise<boolean> {
   if (typeof document === "undefined") return Promise.resolve(true);
   if (open) return open;
   const langAttr = document.documentElement.lang;
   const lang = langAttr === "fr" || langAttr === "en" ? langAttr : "ar";
-  const t = COPY[lang];
+  const t = copy[lang];
   const rtl = lang === "ar";
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   open = new Promise<boolean>((resolve) => {
     const back = document.createElement("div");
-    back.setAttribute("style", "position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:rgb(3 4 18 / .62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);" + (reduce ? "" : "animation:dfFade .18s ease-out;"));
+    back.setAttribute("style", "position:fixed;inset:0;z-index:2147483000;pointer-events:auto;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:rgb(3 4 18 / .62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);" + (reduce ? "" : "animation:dfFade .18s ease-out;"));
     const box = document.createElement("div");
     box.setAttribute("role", "alertdialog");
     box.setAttribute("aria-modal", "true");
@@ -46,6 +53,9 @@ export function confirmLogout(): Promise<boolean> {
     stay.textContent = t.stay;
     out.textContent = t.out;
     back.appendChild(box);
+    // opened over a sheet (Radix/vaul): that sheet makes the page unclickable and closes on outside taps, so this
+    // dialog takes pointer events back and keeps its own taps and focus from reaching the sheet underneath
+    for (const ev of ["pointerdown", "mousedown", "touchstart", "focusin"]) back.addEventListener(ev, (e) => e.stopPropagation());
     document.body.appendChild(back);
     const prev = document.activeElement as HTMLElement | null;
     stay.focus();

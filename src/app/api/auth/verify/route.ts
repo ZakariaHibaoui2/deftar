@@ -1,3 +1,4 @@
+import { enableSmsForPhoneAccount } from "@/lib/notify/service";
 import { mail } from "@/lib/notify/hooks";
 import { ensureCustomer } from "@/lib/live/server-store";
 import { SIGNUP_TOKEN_TTL_MS, normalizeTarget, signToken, type Channel } from "@/lib/auth/core";
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
     if (!res.delivered) return json({ ok: true, isNew: false, needPin: true });
     await ensureCustomer(user);
     mail({ uid: user.id }, "security", { what: "signin", detail: `${channel === "email" ? "email" : "SMS"} code`, at: Date.now() }, `signin:${user.id}:${Date.now()}`);
+    if (user.phoneVerified) enableSmsForPhoneAccount(user.customerId, user.phone, user.lang ?? "ar");
     const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
     // proof of owning the email/phone also allows choosing a new PIN for the next 10 minutes
     const resetToken = signToken({ purpose: "pin_reset", uid: user.id, exp: Date.now() + 10 * 60_000 }, await secret());

@@ -1,3 +1,4 @@
+import { enableSmsForPhoneAccount } from "@/lib/notify/service";
 import { signToken, verifyToken } from "@/lib/auth/core";
 import { currentUser, staffFlags } from "@/lib/auth/flows";
 import { body, fail, json, sameOrigin } from "@/lib/auth/http";
@@ -76,6 +77,7 @@ export async function POST(req: Request) {
       if (p) { p.counter = r.counter; p.lastUsedAt = now; }
     });
     mail({ uid: user.id }, "security", { what: "signin", detail: "fingerprint", at: Date.now() }, `signin:${user.id}:${Date.now()}`);
+    if (user.phoneVerified) enableSmsForPhoneAccount(user.customerId, user.phone, user.lang ?? "ar");
     const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
     return json({ ok: true, user: toPublic(user), shop: !!(await storeOfOwner(user.id)), customerId: user.customerId ?? null }, 200, cookie);
   }

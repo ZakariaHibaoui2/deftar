@@ -1,3 +1,4 @@
+import { enableSmsForPhoneAccount } from "@/lib/notify/service";
 import { mail } from "@/lib/notify/hooks";
 import { ensureCustomer } from "@/lib/live/server-store";
 import { detectChannel, hashPin, normalizeTarget, verifyPin } from "@/lib/auth/core";
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
   await mutate((x) => clearFails(x, lockKey));
   await ensureCustomer(user, String(b.data.pin));
   mail({ uid: user.id }, "security", { what: "signin", detail: "PIN", at: Date.now() }, `signin:${user.id}:${Date.now()}`);
+  if (user.phoneVerified) enableSmsForPhoneAccount(user.customerId, user.phone, user.lang ?? "ar");
   const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
   return json({ ok: true, user: toPublic(user) }, 200, cookie);
 }

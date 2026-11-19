@@ -47,7 +47,7 @@ with Server(port=3221) as server, sync_playwright() as pw:
     with page.expect_download() as pending: download.click()
     path = OUT / "app-receipt.pdf"
     pending.value.save_as(path)
-    assert pending.value.suggested_filename.startswith("dafter-receipt-")
+    assert pending.value.suggested_filename.startswith("deftar-receipt-")
     assert len(pymupdf.open(path)) == 1
     expect(page.get_by_role("link", name="Save or open PDF")).to_be_visible()
     page.screenshot(path=str(OUT / "app-receipt-mobile.png"))

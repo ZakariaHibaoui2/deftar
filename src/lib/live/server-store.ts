@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { applyAction, balanceOf, pendingOf, seedState, MERCHANT_ID, type Action, type LiveState } from "./model";
 import { summarize, type LiveEvent, type Snapshot } from "./events";
 import { scoreTransfer } from "./fraud-model";
-import { commitStore, loadStores } from "./database";
+import { commitStore, deleteStore, loadStores } from "./database";
 import { onLedgerAction } from "@/lib/notify/hooks";
 import { read as readAuth } from "@/lib/auth/store";
 
@@ -270,4 +270,58 @@ export async function subscribe(storeId: string, l: Listener) {
   if (!s) return () => {};
   s.listeners.add(l);
   return () => { s.listeners.delete(l); };
+}
+
+/* ------------------------------------------------------------------ */
+/* Account deletion                                                    */
+/* ------------------------------------------------------------------ */
+
+export type Hold = { text: string; vars?: Record<string, string | number> };
+
+/** Why this account can't be deleted yet: money owed, lines to sign, money held in a wallet. Empty = free to delete. */
+export async function accountHolds(u: { id: string; customerId?: string }): Promise<Hold[]> {
+  const h = hub();
+  await h.loaded;
+  const holds: Hold[] = [];
+  const own = await storeOfOwner(u.id);
+  if (own) {
+    const s = h.stores.get(own)!.state;
+    const owed = round(s.customers.reduce((a, c) => a + balanceOf(s, c.id), 0));
+    const pending = s.entries.filter((e) => e.kind === "credit" && e.status === "pending").length;
+    const wallets = round(s.customers.reduce((a, c) => a + (c.wallet || 0), 0));
+    const queued = s.entries.filter((e) => e.status === "queued").length;
+    if (owed > 0) holds.push({ text: "Your customers still owe your shop {amount} DH", vars: { amount: owed } });
+    if (pending) holds.push({ text: "{n} lines are waiting for a customer's signature", vars: { n: pending } });
+    if (wallets > 0) holds.push({ text: "Customers hold {amount} DH in their wallets at your shop", vars: { amount: wallets } });
+    if (queued) holds.push({ text: "{n} offline payments haven't synced yet", vars: { n: queued } });
+  }
+  if (u.customerId) {
+    for (const st of h.stores.values()) {
+      const c = st.state.customers.find((x) => x.id === u.customerId);
+      if (!c) continue;
+      const shop = st.state.merchant.name || "a shop";
+      const owe = balanceOf(st.state, c.id);
+      const pend = pendingOf(st.state, c.id).length;
+      if (owe > 0) holds.push({ text: "You still owe {amount} DH at {shop}", vars: { amount: owe, shop } });
+      if (pend) holds.push({ text: "{n} lines at {shop} are waiting for your signature", vars: { n: pend, shop } });
+      if ((c.wallet || 0) > 0) holds.push({ text: "Your wallet at {shop} still holds {amount} DH", vars: { amount: c.wallet, shop } });
+      if (st.state.entries.some((e) => e.customerId === c.id && e.status === "queued")) holds.push({ text: "A payment at {shop} hasn't synced yet", vars: { shop } });
+    }
+  }
+  return holds;
+}
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** Deletes the account's footprint in the ledgers: the karnés are anonymised, an owner's shop is closed. */
+export async function eraseFromLedgers(u: { id: string; customerId?: string }) {
+  const h = hub();
+  await h.loaded;
+  if (u.customerId) {
+    for (const st of [...h.stores.values()]) if (st.state.customers.some((c) => c.id === u.customerId)) await dispatch(st.id, { type: "anonymizeCustomer", customerId: u.customerId });
+  }
+  const own = await storeOfOwner(u.id);
+  if (own) {
+    h.stores.delete(own);
+    deleteStore(own);
+  }
 }

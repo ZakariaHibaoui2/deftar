@@ -10,7 +10,7 @@ export type EmailLang = "ar" | "fr" | "en";
 export type EmailKind =
   | "welcome" | "shop_opened" | "credit_added" | "purchase" | "payment_received" | "refund"
   | "line_signed" | "line_rejected" | "topup" | "item_published" | "security" | "fraud_blocked" | "payment_request" | "login_code" | "shop_joined";
-export type SecurityWhat = "signin" | "card_added" | "card_removed" | "email_added" | "phone_added" | "pass_shared" | "pass_revoked" | "pin_changed";
+export type SecurityWhat = "signin" | "card_added" | "card_removed" | "email_added" | "phone_added" | "pass_shared" | "pass_revoked" | "pin_changed" | "account_deleted";
 
 export type EmailData = {
   name?: string;
@@ -135,6 +135,7 @@ const WHAT: Record<SecurityWhat, L3> = {
   pass_shared: t3("Your Pass was shared", "Votre Pass a été partagé", "البطاقة ديالك تبارطاجات"),
   pass_revoked: t3("Pass access was revoked", "L'accès à votre Pass a été retiré", "تحيّد الوصول للبطاقة ديالك"),
   pin_changed: t3("Your PIN was changed", "Votre PIN a été modifié", "الكود السري تبدّل"),
+  account_deleted: t3("Your Deftar account was deleted", "Votre compte Deftar a été supprimé", "الحساب ديالك فديفتار تمسح"),
 };
 
 const LBL = {
