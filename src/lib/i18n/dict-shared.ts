@@ -625,9 +625,9 @@ export const DICT_SHARED: Dict = {
     "ar": "السلام،",
     "fr": "Bonjour,"
   },
-  "Profile, cards and log out": {
-    "ar": "الحساب والبطاقات والخروج",
-    "fr": "Profil, cartes et déconnexion"
+  "Profile and cards": {
+    "ar": "الحساب والبطاقات",
+    "fr": "Profil et cartes"
   },
   "You owe Hanout Si Ahmed": {
     "ar": "الكريدي ديالك عند حانوت سي أحمد",

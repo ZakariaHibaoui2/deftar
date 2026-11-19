@@ -31,6 +31,7 @@ with Server() as srv, sync_playwright() as pw:
     q.goto(B + "/c?lang=en"); q.wait_for_timeout(2500)
 
     print("Owner makes a QR for Salma (desktop)")
+    p.get_by_role("button", name=re.compile("^Collect")).first.click(); p.wait_for_timeout(900)
     p.get_by_role("button", name=re.compile("Instant QR")).first.click(); p.wait_for_timeout(1200)
     d = p.get_by_role("dialog")
     d.get_by_role("button", name=re.compile("Salma")).first.click()

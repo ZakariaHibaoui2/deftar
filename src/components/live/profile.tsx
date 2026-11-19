@@ -2,15 +2,15 @@
 
 import { DeleteAccount } from "./delete-account";
 
-import { useT, LangSwitch } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, BadgeCheck, CircleCheck, CreditCard, LoaderCircle, Lock, LogOut, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CircleCheck, CreditCard, LoaderCircle, Lock, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { inputCls, PrimaryButton, Sheet, useToast } from "./kit";
 import { OtpInput, PreviewBubble } from "./login";
-import { api, logout, type Card, type Me, type Preview, type PublicUser } from "./auth-client";
+import { api, type Card, type Me, type Preview, type PublicUser } from "./auth-client";
 import { BankCard, BrandLogo, CardStack, detectBrand, expiryError, formatCardNumber, formatExpiry, luhnValid, onlyDigits } from "./cards";
 import { fx } from "./fx2";
 
@@ -98,9 +98,6 @@ export function ProfileSheet({ open, onClose, me, refresh }: { open: boolean; on
                   </div>
                 </>
               )}
-              <div className="flex items-center justify-between rounded-2xl bg-paper-3/60 p-3"><span className="text-[14px] font-medium">{tr("Language")}</span><LangSwitch /></div>
-              <button onClick={() => logout("customer")} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-stamp/40 bg-stamp-soft py-4 text-[15px] font-semibold text-stamp-deep transition-colors hover:bg-stamp/20">
-                <LogOut className="size-5" />  {tr("Log out")}</button>
               <DeleteAccount role="customer" />
             </div>
           )}

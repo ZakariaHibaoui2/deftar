@@ -1,14 +1,14 @@
 "use client";
 
 import { parseAmount } from "@/lib/digits";
-import { useLang, useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
 import { Receipt } from "./receipt";
 import { api, brandLabel, fetchMe, logout, useBackButtonLogout, useMe, type Card, type Preview } from "./auth-client";
 import { ProfileSheet } from "./profile";
 import { PreviewBubble } from "./login";
-import { ArrowDownLeft, ArrowUpRight, BadgeCheck, Check, ChevronRight, CreditCard, Delete, Fingerprint, KeyRound, LoaderCircle, LogOut, Mail, MessageSquareText, Plus, QrCode, ReceiptText, Settings, ShieldCheck, Sparkles, Store, Users, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, BadgeCheck, Check, CreditCard, Delete, Fingerprint, KeyRound, LoaderCircle, Mail, MessageSquareText, Plus, QrCode, ReceiptText, Settings, ShieldCheck, Sparkles, Store, Users, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/money";
@@ -17,7 +17,6 @@ import { newId, useLive } from "@/lib/live/client";
 import { balanceOf, pendingOf, type Entry, type LiveState, type SignMethod } from "@/lib/live/model";
 import { Tilt3D, AppShell, biometricAvailable, ConnectionPill, DotMoney, ease, GhostButton, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useToast, verifyBiometric } from "./kit";
 import { initials } from "./merchant";
-import { CardStack } from "./cards";
 import { Companion, DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
 import { ShopPhoto } from "./shop-photo";
 import { NotifySettings } from "./notify-settings";
@@ -49,7 +48,6 @@ function Customer() {
   const [topUp, setTopUp] = useState(false);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [profile, setProfile] = useState(false);
-  const [newCard, setNewCard] = useState<string | undefined>();
   const { me: meFull, refresh: refreshMe } = useMe();
   const s = live.state;
   // one karné per shop: the shops I belong to, with my balance in each
@@ -100,15 +98,9 @@ function Customer() {
     if (cardIds.current) {
       const added = cards.find((c) => !cardIds.current!.has(c.id));
       if (added) {
-        setNewCard(added.id);
-        setProfile(false);
-        setTab("tab");
-        window.setTimeout(() => {
-          document.getElementById("my-cards")?.scrollIntoView({ behavior: "smooth", block: "center" });
-          fx.burst("card");
-          fx.react("happy", tr("Your new card is in your wallet"));
-        }, 450);
-        window.setTimeout(() => setNewCard(undefined), 6000);
+        // cards live in the profile sheet, which shows the new card itself
+        fx.burst("card");
+        fx.react("happy", tr("Your new card is in your wallet"));
       }
     }
     cardIds.current = ids;
@@ -128,7 +120,7 @@ function Customer() {
         status={<ConnectionPill connected={live.connected} offline={live.offline} queued={live.queued} />}
       >
         <ScreenHead kicker={tr("Salam,")} title={<span className="text-gradient">{name.split(" ")[0]}</span>}>
-          <button onClick={() => setProfile(true)} aria-label={tr("Profile, cards and log out")} className="press relative rounded-full ring-2 ring-majorelle-bright/60 ring-offset-2 ring-offset-[#070820]">
+          <button onClick={() => setProfile(true)} aria-label={tr("Profile and cards")} className="press relative rounded-full ring-2 ring-majorelle-bright/60 ring-offset-2 ring-offset-[#070820]">
             <Avatar short={initials(name || "?")} hue={250} size={48} />
             <span className="absolute -bottom-0.5 -end-0.5 grid size-5 place-items-center rounded-full bg-majorelle text-white ring-2 ring-[#070820]"><Settings className="size-3" /></span>
           </button>
@@ -169,9 +161,9 @@ function Customer() {
       )}
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={tab} initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -6, filter: "blur(6px)" }} transition={{ duration: 0.26, ease }}>
-          {tab === "tab" && <MyTab s={s} id={customer.id} cards={cards} newCard={newCard} signedIn={!!meFull?.user} onSign={setSigning} onPay={() => setTab("pay")} onTopUp={() => setTopUp(true)} onReceipt={setReceipt} onProfile={() => setProfile(true)} />}
+          {tab === "tab" && <MyTab s={s} id={customer.id} onSign={setSigning} onTopUp={() => setTopUp(true)} onReceipt={setReceipt} onProfile={() => setProfile(true)} />}
           {tab === "pay" && <Pay s={s} id={customer.id} locked={!!alert} offline={live.offline} cards={cards} onAddCard={() => setProfile(true)} />}
-          {tab === "pass" && <Pass s={s} id={customer.id} onProfile={() => setProfile(true)} onLogout={() => logout("customer")} />}
+          {tab === "pass" && <Pass s={s} id={customer.id} />}
         </motion.div>
       </AnimatePresence>
       <SignSheet s={s} entryId={signing} onClose={() => setSigning(null)} />
@@ -224,7 +216,7 @@ export function PinPad({ value, onChange, disabled, error }: { value: string; on
 
 /* ------------------------------ My tab ----------------------------- */
 
-function MyTab({ s, id, cards, newCard, signedIn, onSign, onPay, onTopUp, onReceipt, onProfile }: { s: LiveState; id: string; cards: Card[]; newCard?: string; signedIn: boolean; onSign: (id: string) => void; onPay: () => void; onTopUp: () => void; onReceipt: (id: string) => void; onProfile: () => void }) {
+function MyTab({ s, id, onSign, onTopUp, onReceipt, onProfile }: { s: LiveState; id: string; onSign: (id: string) => void; onTopUp: () => void; onReceipt: (id: string) => void; onProfile: () => void }) {
   const tr = useT();
   const relTime = useRelTime();
   const now = useNow();
@@ -238,7 +230,7 @@ function MyTab({ s, id, cards, newCard, signedIn, onSign, onPay, onTopUp, onRece
   return (
     <div>
       <ScreenHead kicker={tr("Salam,")} title={<span className="text-gradient">{tr(c.name.split(" ")[0])}</span>}>
-        <button onClick={onProfile} aria-label={tr("Profile, cards and log out")} className="press relative rounded-full ring-2 ring-majorelle-bright/60 ring-offset-2 ring-offset-[#070820]">
+        <button onClick={onProfile} aria-label={tr("Profile and cards")} className="press relative rounded-full ring-2 ring-majorelle-bright/60 ring-offset-2 ring-offset-[#070820]">
           <Avatar short={initials(c.name)} hue={c.hue} size={48} />
           <span className="absolute -bottom-0.5 -end-0.5 grid size-5 place-items-center rounded-full bg-majorelle text-white ring-2 ring-[#070820]"><Settings className="size-3" /></span>
         </button>
@@ -259,9 +251,6 @@ function MyTab({ s, id, cards, newCard, signedIn, onSign, onPay, onTopUp, onRece
                 <motion.div initial={{ width: 0 }} animate={{ width: `${used * 100}%` }} transition={{ duration: 0.9, ease }} className={cn("h-full rounded-full", used > 0.85 ? "bg-[#ffb020]" : "bg-gradient-to-r from-[#5cf0c8] to-[#ffffff]")} />
               </div>
               <p className="relative mt-2 text-[12px] text-white/75">{owed > 0 ? tr("{v0} left of your {v1} limit · no interest", { v0: dhs(Math.max(0, c.limit - owed)), v1: dhs(c.limit) }) : tr("All settled. Shukran!")}</p>
-              <button onClick={onPay} disabled={owed <= 0} className="press relative mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-[15px] font-semibold text-[#2a1fa8] shadow-[0_14px_30px_-14px_rgb(0_0_0/0.6)] disabled:opacity-50">
-                <QrCode className="size-4" />{tr("Pay my tab")}
-              </button>
             </section>
           </Tilt3D>
         </Rise>
@@ -298,27 +287,6 @@ function MyTab({ s, id, cards, newCard, signedIn, onSign, onPay, onTopUp, onRece
       {/* the store's items: published by the owner, next to the everyday catalog */}
       <Rise i={2}><ShopShelf s={s} /></Rise>
 
-      {/* cards */}
-      <Rise i={2}>
-        <section id="my-cards" className="mt-7">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-[17px] font-semibold tracking-[-0.02em]">{tr("My cards")}</h2>
-            <button onClick={onProfile} className="press flex items-center gap-1 text-[13px] font-semibold text-majorelle-bright"><Plus className="size-4" />{tr("Add a bank card")}</button>
-          </div>
-          {cards.length > 0 ? (
-            <div className="mx-auto mt-3 max-w-[420px]"><CardStack cards={cards} highlightId={newCard} onAdd={onProfile} /></div>
-          ) : (
-            <button onClick={onProfile} className="press mt-3 flex w-full items-center gap-4 rounded-[24px] border-2 border-dashed border-white/15 p-4 text-start hover:border-majorelle-bright/60">
-              <span className="grid h-14 w-[88px] shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#2b2350] to-[#0b0c2c] shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]"><CreditCard className="size-6 text-majorelle-bright" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold">{tr("Add a bank card")}</span>
-                <span className="block text-[12.5px] text-ink-soft">{signedIn ? tr("Verified by your bank, then it appears right here.") : tr("Sign in with your phone to save cards.")}</span>
-              </span>
-              <ChevronRight className="size-5 text-ink-soft rtl:rotate-180" />
-            </button>
-          )}
-        </section>
-      </Rise>
 
       <Rise i={3}>
         <div className="mt-7 flex items-baseline justify-between"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{tr("My receipts")}</h2><span className="text-[12px] text-ink-soft">{tr("Tap to see items")}</span></div>
@@ -639,9 +607,8 @@ function Pay({ s, id, locked, offline, cards, onAddCard }: { s: LiveState; id: s
 
 /* ------------------------------- Pass ------------------------------ */
 
-function Pass({ s, id, onProfile, onLogout }: { s: LiveState; id: string; onProfile: () => void; onLogout: () => void }) {
+function Pass({ s, id }: { s: LiveState; id: string }) {
   const tr = useT();
-  const { lang } = useLang();
   const c = s.customers.find((x) => x.id === id)!;
   const mine = s.entries.filter((e) => e.customerId === id);
   const signed = mine.filter((e) => e.kind === "credit" && e.status === "signed").length;
@@ -706,10 +673,6 @@ function Pass({ s, id, onProfile, onLogout }: { s: LiveState; id: string; onProf
         </a>
       </Rise>
       <Rise i={4}>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <GhostButton onClick={onProfile}><Settings className="size-4" />{tr("Profile & security")}</GhostButton>
-          <button onClick={onLogout} className="press flex items-center justify-center gap-2 rounded-2xl border border-stamp/40 bg-stamp-soft px-4 py-4 text-[15px] font-semibold text-stamp-deep"><LogOut className={cn("size-4", lang === "ar" && "rotate-180")} />{tr("Log out")}</button>
-        </div>
         <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-ink-soft"><Sparkles className="size-3.5 text-saffron" />{tr("Pay on time and sign every line to grow your score.")}</p>
       </Rise>
     </div>

@@ -7,7 +7,7 @@
  */
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Banknote, Check, CircleDashed, Clock3, Fingerprint, HardDrive, QrCode, ReceiptText, RefreshCw, Search, Send, ShieldAlert, ShieldCheck, Smartphone, Wallet, Wrench, X } from "lucide-react";
+import { ArrowLeft, Banknote, Check, CircleDashed, Clock3, Fingerprint, HardDrive, QrCode, ReceiptText, RefreshCw, Search, Send, ShieldCheck, Smartphone, Wallet, X } from "lucide-react";
 import { LangSwitch, useLang } from "@/lib/i18n";
 import { useLive } from "@/lib/live/client";
 import type { Entry } from "@/lib/live/model";
@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils";
 import { DotMoney, localeOf, Sheet, tServer, useNow } from "./kit";
 import { BasketLines } from "./checkout";
 import { useMe } from "./auth-client";
-import { fx } from "./fx2";
 import { MEDIA } from "./media";
 import { isoPair } from "@/lib/live/iso8583";
 import { MessagesLog } from "./notify-settings";
@@ -215,10 +214,7 @@ export function TransactionDatabase({ embedded = false }: { embedded?: boolean }
       {data && !rows.length && <div className="p-10 text-center"><p className="text-[15px] font-semibold">{filtered ? t("No transactions found") : t("No purchases yet")}</p><p className="mt-1 text-[13px] text-ink-soft">{filtered ? t("Try another filter or search.") : t("Lines and payments appear here as soon as they happen.")}</p></div>}
     </section>
 
-    <div className="mt-5 grid gap-5 lg:grid-cols-2">
-      <AuditPanel refreshKey={live.state?.version ?? 0} />
-      <MessagesLog />
-    </div>
+    <div className="mt-5"><MessagesLog /></div>
 
     <Sheet open={!!chosen} onClose={() => setSelected(null)} title={t("Transaction details")} wide>
       {chosen && <TxDetails r={chosen} name={t(nameOf(chosen.customer_id))} date={date} events={(data?.events ?? []).filter((e) => e.customer_id === chosen.customer_id && Math.abs(e.at - chosen.created_at) < 6 * 3600_000)} />}
@@ -291,63 +287,6 @@ export function TransactionsPage() {
   const { me } = useMe();
   useEffect(() => { if (me && !me.shop && !me.admin) window.location.replace("/login?role=shop&next=/transactions"); }, [me]);
   return <div className="app-modern min-h-dvh px-4 py-5 text-ink sm:px-6"><header className="mx-auto mb-7 flex max-w-6xl items-center justify-between"><a href={me?.admin ? "/admin" : "/m"} className="flex items-center gap-2 text-[14px] font-medium"><ArrowLeft className="size-4 rtl:rotate-180" />{t("Back")}</a><LangSwitch /></header>{me && (me.shop || me.admin) && <TransactionDatabase />}</div>;
-}
-
-/* ------------------------------------------------------------------ */
-/* Tamper-evident audit chain                                          */
-/* ------------------------------------------------------------------ */
-type ChainReport = { ok: boolean; links: number; lines: number; head: string; checkedAt: number; broken?: { kind: "link" | "record"; entryId: string; seq?: number; expected: string; found: string } };
-
-/** SHA-256 hash chain over every ledger line. Verify recomputes it; the admin can tamper with a row to show detection. */
-function AuditPanel({ refreshKey }: { refreshKey: number }) {
-  const { t } = useLang();
-  const { me } = useMe();
-  const [r, setR] = useState<ChainReport | null>(null);
-  const [busy, setBusy] = useState(false);
-  const verify = async () => {
-    setBusy(true);
-    const j = await fetch("/api/audit", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
-    setBusy(false);
-    if (j?.ok) { setR(j.report); if (!j.report.ok) { fx.burst("error"); fx.react("sad"); } }
-  };
-  const act = async (action: "tamper" | "repair") => {
-    setBusy(true);
-    const j = await fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) }).then((x) => x.json()).catch(() => null);
-    setBusy(false);
-    if (j?.ok) { setR(j.report); if (j.report.ok) { fx.burst("success"); fx.react("happy"); } else { fx.burst("error"); fx.react("wow"); } }
-  };
-  useEffect(() => { verify(); }, [refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ok = r?.ok;
-  return (
-    <section className={cn("mb-5 rounded-[24px] border p-4 transition-colors duration-500 sm:p-5", !r ? "border-white/10 bg-white/[0.03]" : ok ? "border-mint/30 bg-mint/[0.07]" : "border-stamp/50 bg-stamp-soft")}>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className={cn("grid size-11 shrink-0 place-items-center rounded-2xl", ok === false ? "bg-stamp text-white" : "bg-mint/20 text-mint")}>{ok === false ? <ShieldAlert className="size-5" /> : <ShieldCheck className="size-5" />}</span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold">{!r ? t("Checking the audit chain…") : ok ? t("Audit chain intact: no record was edited") : t("Tampering detected")}</p>
-          <p className="mt-0.5 text-[12px] text-ink-soft">
-            {r ? t("{n} links · {m} ledger lines · SHA-256", { n: r.links, m: r.lines }) : "SHA-256"}
-            {r && <> · <span dir="ltr" className="font-mono">{r.head.slice(0, 12)}…</span></>}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={verify} disabled={busy} className="press rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-[13px] font-semibold disabled:opacity-50">{t("Verify integrity")}</button>
-          {me?.admin && (ok === false
-            ? <button onClick={() => act("repair")} disabled={busy} className="press flex items-center gap-1.5 rounded-full bg-mint px-3.5 py-2 text-[13px] font-semibold text-[#052e25] disabled:opacity-50"><Wrench className="size-4" />{t("Restore from the ledger")}</button>
-            : <button onClick={() => act("tamper")} disabled={busy} className="press rounded-full border border-stamp/40 px-3.5 py-2 text-[13px] font-semibold text-stamp-deep disabled:opacity-50">{t("Try to tamper (demo)")}</button>)}
-        </div>
-      </div>
-      {r?.broken && (
-        <div className="mt-3 rounded-2xl bg-black/25 p-3 text-[12px]">
-          <p className="font-semibold text-stamp-deep">{r.broken.kind === "record" ? t("A stored record no longer matches its signed hash") : t("A link in the chain was rewritten")}</p>
-          <dl className="mt-2 grid gap-1 font-mono text-[11px]" dir="ltr">
-            <div className="flex gap-2"><dt className="text-ink-soft">record</dt><dd className="break-all">{r.broken.entryId}</dd></div>
-            <div className="flex gap-2"><dt className="text-ink-soft">expected</dt><dd className="break-all text-mint">{r.broken.expected.slice(0, 32)}…</dd></div>
-            <div className="flex gap-2"><dt className="text-ink-soft">found</dt><dd className="break-all text-stamp-deep">{r.broken.found.slice(0, 32)}…</dd></div>
-          </dl>
-        </div>
-      )}
-    </section>
-  );
 }
 
 /** The two ISO 8583 messages behind a card / QR / tap payment, field by field. */

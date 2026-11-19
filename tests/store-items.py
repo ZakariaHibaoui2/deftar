@@ -57,8 +57,8 @@ with Server() as srv, sync_playwright() as pw:
     ok(any(m["event"] == "item_published" and m["channel"] == "email" for m in log), "customers with an email were told about the new item")
 
     print("Owner sells it from the picker")
-    p.get_by_role("button", name=re.compile("^Today")).first.click(); p.wait_for_timeout(900)
-    p.get_by_role("button", name=re.compile("Add to the karné")).first.click(); p.wait_for_timeout(1000)
+    p.get_by_role("button", name=re.compile("^Karné")).first.click(); p.wait_for_timeout(900)
+    p.get_by_role("button", name=re.compile("^(Add credit|Add to the karné)$")).locator("visible=true").first.click(); p.wait_for_timeout(1000)
     ok(p.get_by_role("dialog").get_by_role("button", name=re.compile("^Argan oil 250ml")).count() == 1, "the new item is in the sale picker next to the catalog")
     p.keyboard.press("Escape"); p.wait_for_timeout(500)
 

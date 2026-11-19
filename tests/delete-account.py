@@ -56,7 +56,7 @@ with Server(port=3227) as srv, sync_playwright() as pw:
 
     # the hold is listed in the customer's profile, translated
     c.goto(B + "/c?lang=en"); c.wait_for_timeout(2500)
-    c.get_by_role("button", name="Profile, cards and log out").first.click(); c.wait_for_timeout(900)
+    c.get_by_role("button", name="Profile and cards").first.click(); c.wait_for_timeout(900)
     c.get_by_role("button", name="Delete my account").first.click(); c.wait_for_timeout(1500)
     ok(c.get_by_text(re.compile("You still owe 10 DH at Hanout Test")).count() == 1, "profile lists 'You still owe 10 DH at Hanout Test'")
     c.screenshot(path=os.path.join(OUT, "2-customer-hold.png"))
@@ -71,7 +71,7 @@ with Server(port=3227) as srv, sync_playwright() as pw:
 
     # customer deletes through the UI: PIN, then Yes
     c.goto(B + "/c?lang=en"); c.wait_for_timeout(2500)
-    c.get_by_role("button", name="Profile, cards and log out").first.click(); c.wait_for_timeout(900)
+    c.get_by_role("button", name="Profile and cards").first.click(); c.wait_for_timeout(900)
     c.get_by_role("button", name="Delete my account").first.click(); c.wait_for_timeout(1500)
     c.get_by_label("Your 4-digit PIN").fill("2580")
     c.screenshot(path=os.path.join(OUT, "3-customer-pin.png"))

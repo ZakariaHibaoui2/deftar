@@ -4,7 +4,7 @@ import { digitsOnly, latinDigits, parseAmount } from "@/lib/digits";
 import { useT, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Check, Clock, House, LoaderCircle, LogOut, Plus, QrCode, Search, Send, ShieldCheck, Smartphone, Sprout, Truck, UserPlus, Wallet, X, Banknote, TrendingUp, ReceiptText, ShoppingBasket } from "lucide-react";
+import { BookOpen, Check, Clock, House, LoaderCircle, Plus, QrCode, Search, Send, ShieldCheck, Smartphone, Sprout, Truck, UserPlus, Wallet, X, Banknote, TrendingUp, ReceiptText, ShoppingBasket } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fmtNum, money } from "@/lib/money";
@@ -26,7 +26,6 @@ import { AutoRemind } from "./notify-settings";
 import { ProductPhoto, ShopPhoto } from "./shop-photo";
 import { OwnerItems } from "./items";
 import { LoopVideo, MEDIA } from "./media";
-import { CommandMenu } from "./command-menu";
 
 type TabId = "today" | "book" | "items" | "collect" | "grow" | "transactions";
 const dhs = (n: number) => money(n);
@@ -82,15 +81,13 @@ function Merchant() {
     <AppShell
       tabs={tabs} tab={tab} onTab={setTab} title={`${tr("Shop app")}${s?.merchant.name ? ` · ${s.merchant.name}` : ""}`} onLogout={() => logout("staff")}
       status={<ConnectionPill connected={live.connected} offline={live.offline} queued={live.queued} onToggle={() => live.setForcedOffline(!live.forcedOffline)} />}
-      // the transactions tab is the full history: no second list beside it
-      aside={s && tab !== "book" && tab !== "transactions" && tab !== "items" ? <ActivityPanel s={s} onOpen={setOpenCustomer} /> : undefined}
     >
       {!s ? (
         <Loading />
       ) : (
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={tab} initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -6, filter: "blur(6px)" }} transition={{ duration: 0.26, ease }}>
-            {tab === "today" && <Today s={s} onAdd={() => setAdding({})} onCheckout={() => setAdding({ instant: true })} onOpen={setOpenCustomer} onGo={setTab} />}
+            {tab === "today" && <Today s={s} onOpen={setOpenCustomer} />}
             {tab === "book" && <Book s={s} onOpen={setOpenCustomer} onAdd={(id) => setAdding({ customerId: id })} />}
             {tab === "collect" && <Collect s={s} offline={live.offline} onCheckout={() => setAdding({ instant: true })} />}
             {tab === "items" && <OwnerItems s={s} />}
@@ -101,7 +98,6 @@ function Merchant() {
       )}
       {s && <AddCreditSheet s={s} open={!!adding} instant={adding?.instant} preset={adding?.customerId} onClose={() => setAdding(null)} />}
       {s && <CustomerSheet s={s} id={openCustomer} onClose={() => setOpenCustomer(null)} onAdd={(id) => { setOpenCustomer(null); setAdding({ customerId: id }); }} />}
-      {s && <CommandMenu s={s} onTab={setTab} onAdd={(id) => setAdding({ customerId: id })} onInstant={() => setAdding({ instant: true })} onCustomer={setOpenCustomer} />}
     </AppShell>
   );
 }
@@ -125,7 +121,7 @@ function Loading() {
 
 /* ------------------------------ Today ------------------------------ */
 
-function Today({ s, onAdd, onCheckout, onOpen, onGo }: { s: LiveState; onAdd: () => void; onCheckout: () => void; onOpen: (id: string) => void; onGo: (t: TabId) => void }) {
+function Today({ s, onOpen }: { s: LiveState; onOpen: (id: string) => void }) {
   const tr = useT();
   const now = useNow();
   const { lang: uiLang } = useLang();
@@ -138,19 +134,10 @@ function Today({ s, onAdd, onCheckout, onOpen, onGo }: { s: LiveState; onAdd: ()
   });
   const digital = digitalToday(s, now);
   const takings = s.merchant.cashToday + digital;
-  const score = scoreOf(s).score;
   const date = new Date(now).toLocaleDateString(uiLang === "ar" ? "ar-MA-u-nu-latn" : uiLang === "fr" ? "fr-MA" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
-  const actions = [
-    { key: "add", label: "Add credit", aria: "Add to the karné", Icon: ShoppingBasket, go: onAdd, tone: "from-[#8a7bff] to-[#4433f0]", glow: "rgb(91_75_255/0.9)" },
-    { key: "collect", label: "Collect", aria: "Collect", Icon: QrCode, go: () => onGo("collect"), tone: "from-[#2fe0d0] to-[#0b7f86]", glow: "rgb(20_184_176/0.8)" },
-    { key: "remind", label: "Remind", aria: "Remind", Icon: Send, go: () => onGo("book"), tone: "from-[#ffcf5a] to-[#ff8a3d]", glow: "rgb(255_176_32/0.8)" },
-    { key: "book", label: "Karné", aria: "Karné", Icon: BookOpen, go: () => onGo("book"), tone: "from-[#d18bff] to-[#8a3df0]", glow: "rgb(178_92_255/0.8)" },
-  ];
   return (
     <div>
-      <ScreenHead kicker={<>{date} · {tr("Sbah lkhir,")} {tr(s.merchant.first)}</>} title={<span className="text-gradient">{tr(s.merchant.name)}</span>}>
-        <button onClick={() => onGo("grow")} className="press flex items-center gap-1.5 rounded-full border border-majorelle-bright/30 bg-majorelle-soft px-3 py-2 text-[13px] font-semibold text-majorelle-bright"><ShieldCheck className="size-4" />{tr("Deftar Score")} <span className="tnum text-white">{score}</span></button>
-      </ScreenHead>
+      <ScreenHead kicker={<>{date} · {tr("Sbah lkhir,")} {tr(s.merchant.first)}</>} title={<span className="text-gradient">{tr(s.merchant.name)}</span>} />
 
       <div className="mt-6 grid grid-cols-2 gap-3 @min-[640px]:grid-cols-6">
         <Rise i={0} className="col-span-2 @min-[640px]:col-span-4">
@@ -182,24 +169,10 @@ function Today({ s, onAdd, onCheckout, onOpen, onGo }: { s: LiveState; onAdd: ()
           <Rise i={2}><Kpi icon={<Wallet className="size-4" />} tone="text-[#5cf0c8] bg-mint-soft" label={tr("Deftar wallet")} value={walletBalance(s)} note={tr("Settled instantly")} /></Rise>
         </div>
 
-        <nav aria-label={tr("Quick actions")} className="col-span-2 grid grid-cols-4 gap-2 py-1 @min-[640px]:col-span-6">
-          {actions.map((a, i) => (
-            <motion.button key={a.key} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 + i * 0.05, duration: 0.4, ease }}
-              onClick={() => { a.go(); fx.react(a.key === "add" ? "think" : "happy"); }} aria-label={tr(a.aria)} className="group flex flex-col items-center gap-2 rounded-[22px] py-2 transition-colors hover:bg-white/[0.04]">
-              <span className={cn("grid size-[60px] place-items-center rounded-[22px] bg-gradient-to-br text-white transition-transform duration-200 ease-out group-hover:-translate-y-0.5 group-active:scale-[0.92] sm:size-16", a.tone)} style={{ boxShadow: `0 16px 30px -14px ${a.glow.replace(/_/g, " ")}, inset 0 1px 0 rgb(255 255 255 / 0.35)` }}>
-                <a.Icon className="size-[24px]" strokeWidth={2} />
-              </span>
-              <span className="text-center text-[12px] font-semibold leading-tight">{tr(a.label)}</span>
-            </motion.button>
-          ))}
-        </nav>
-
-        <div className="col-span-full"><InstantQrCard onClick={onCheckout} /></div>
         <Attention s={s} now={now} onOpen={onOpen} />
         <WeekFlow s={s} now={now} />
       </div>
 
-      <div className="glass mt-6 rounded-[26px] p-5 xl:hidden"><ActivityList s={s} onOpen={onOpen} limit={8} /></div>
     </div>
   );
 }
@@ -293,72 +266,6 @@ function WeekFlow({ s, now }: { s: LiveState; now: number }) {
         ))}
       </div>
     </section>
-  );
-}
-
-function ActivityPanel({ s, onOpen }: { s: LiveState; onOpen: (id: string) => void }) {
-  return (
-    <div className="glass sticky top-0 rounded-[26px] p-5">
-      <ActivityList s={s} onOpen={onOpen} limit={10} />
-    </div>
-  );
-}
-
-const dayLabel = (t: number, now: number, locale: string) => {
-  const d = new Date(t).toDateString();
-  if (d === new Date(now).toDateString()) return "Today";
-  if (d === new Date(now - 86400e3).toDateString()) return "Yesterday";
-  return new Date(t).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "short" });
-};
-
-function ActivityList({ s, onOpen, limit = 8 }: { s: LiveState; onOpen?: (id: string) => void; limit?: number }) {
-  const tr = useT();
-  const relTime = useRelTime();
-  const now = useNow(20000);
-  const { lang } = useLang();
-  const locale = lang === "ar" ? "ar-MA-u-nu-latn" : lang === "fr" ? "fr-MA" : "en-GB";
-  const list = s.entries.filter((e) => e.kind !== "topup").sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
-  const labels = list.map((e, i) => {
-    const dl = dayLabel(e.createdAt, now, locale);
-    return i === 0 || dayLabel(list[i - 1].createdAt, now, locale) !== dl ? dl : null;
-  });
-  return (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-[15px] font-semibold">{tr("Activity")}</h2>
-        <span className="flex items-center gap-1.5 text-[12px] text-ink-soft"><span className="size-1.5 animate-pulse rounded-full bg-mint" />{tr("Live")}</span>
-      </div>
-      <ul className="mt-1">
-        <AnimatePresence initial={false}>
-          {list.map((e, i) => {
-            const c = s.customers.find((x) => x.id === e.customerId)!;
-            const head = labels[i];
-            const credit = e.kind === "credit";
-            return (
-              <motion.li key={e.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease }} className="overflow-hidden">
-                {head && <p className="pb-1 pt-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-soft">{tr(head)}</p>}
-                <button onClick={() => onOpen?.(c.id)} className="-mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-2xl px-2 py-2.5 text-start transition-colors duration-150 hover:bg-white/[0.05]">
-                  <span className="relative shrink-0">
-                    <Avatar short={initials(c.name)} hue={c.hue} size={40} />
-                    <span className={cn("absolute -bottom-0.5 -end-0.5 grid size-[18px] place-items-center rounded-full ring-2 ring-[#11133a]", credit ? "bg-saffron text-[#2a1a00]" : "bg-mint text-[#03302a]")}>
-                      {credit ? <Plus className="size-3" strokeWidth={3} /> : <Check className="size-3" strokeWidth={3} />}
-                    </span>
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-medium">{tr(c.name)}</span>
-                    <span className="block truncate text-[12px] text-ink-soft">{credit ? tr(e.items || "On credit") : tr("Repaid by {v0}", { v0: tr(SOURCE[e.source]) })} · {relTime(e.createdAt, now)}</span>
-                  </span>
-                  <span className="shrink-0 text-end">
-                    <span className={cn("tnum block text-[14px] font-semibold", credit ? "text-ink" : "text-mint-deep", e.status === "rejected" && "line-through opacity-50")}>{money(credit ? e.amount : -e.amount, 2, undefined, true)}</span>
-                    <StatusChip e={e} />
-                  </span>
-                </button>
-              </motion.li>
-            );
-          })}
-        </AnimatePresence>
-      </ul>
-    </div>
   );
 }
 
@@ -866,9 +773,6 @@ function Grow({ s }: { s: LiveState }) {
       </div>
       <ConsoleCodeCard />
       <div className="glass mt-6 rounded-[30px] p-3"><DeleteAccount role="shop" /></div>
-      <div className="mt-6 flex flex-wrap gap-2">
-        <button onClick={() => logout("staff")} className="press flex items-center gap-2 rounded-2xl border border-stamp/40 bg-stamp-soft px-5 py-3.5 text-[14px] font-semibold text-stamp-deep"><LogOut className="size-4 rtl:rotate-180" />{tr("Log out")}</button>
-      </div>
     </div>
   );
 }
