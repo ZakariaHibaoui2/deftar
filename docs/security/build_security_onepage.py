@@ -45,9 +45,9 @@ def page(c, doc):
     c.saveState()
     c.setFillColor(NAVY); c.roundRect(M, H - M - HEAD_H + 2 * mm, W - 2 * M, HEAD_H - 2 * mm, 7, fill=1, stroke=0)
     c.setFillColor(colors.white); c.setFont("UI-I", 19); c.drawString(M + 6 * mm, H - M - 10.5 * mm, "deftar")
-    c.setFont("UI-B", 12.5); c.drawString(M + 33 * mm, H - M - 10 * mm, "Security & Architecture on one page")
+    c.setFont("UI-B", 12.5); c.drawString(M + 33 * mm, H - M - 10 * mm, "Security & Architecture, simply explained")
     c.setFont("UI", 7.3); c.setFillColor(colors.HexColor("#C9C7FF"))
-    c.drawString(M + 33 * mm, H - M - 15.2 * mm, "Credit counts only when both sides sign. Every money rule runs on the server, is tamper-evident, and is tested before each release.")
+    c.drawString(M + 33 * mm, H - M - 15.2 * mm, "A debt counts only when both sides sign. The server checks every rule, nothing can be changed in secret, and everything is tested.")
     c.setFillColor(colors.HexColor("#5CF0C8")); c.setFont("UI-SB", 6.8)
     c.drawRightString(W - M - 5 * mm, H - M - 6.6 * mm, "deftar-aui.duckdns.org  ·  20 Nov 2026")
     c.setFont("UI", 6.2); c.setFillColor(MUTED)
@@ -59,89 +59,91 @@ doc.addPageTemplates([PageTemplate(id="one", frames=frames, onPage=page)])
 S = []
 
 # ---------------- column 1
-S += [h("Architecture"),
-      Paragraph("Installable web app (phones and laptops) → <b>Caddy HTTPS</b> → <b>Next.js server</b> (Node 24, listens on localhost only) → "
-                "<b>SQLite ledger</b> + audit chain, accounts file → queue → SMS (Android gateway) / email (Gmail). Azure VM, Ubuntu 24.04, EU (Spain Central).", st["p"]),
-      h("Sign-in and sessions"),
-      *b("<b>No passwords.</b> Codes by email/SMS: 6 digits, secure random, 5 min, 5 tries, 30 s resend, 6/hour; stored only as salted hashes; never shown on screen.",
-         "<b>PIN</b>: scrypt hash (N=16384) + unique salt; 5 wrong tries lock 10 min; same answer for unknown accounts.",
-         "<b>Fingerprint / Face ID</b> (WebAuthn passkeys): the biometric never leaves the phone; server stores the public key and verifies challenge, site, origin and counter. One passkey per account, even on a shared phone.",
-         "<b>Session</b>: HMAC-SHA256 signed cookie, HttpOnly, Secure, SameSite; checked every request. Customers 60 days, <b>shop owners 7 days</b>.",
-         "<b>Devices</b>: each sign-in listed; sign out one or all other devices instantly; email alert on every new sign-in.",
-         "<b>PIN re-check</b> (10 min) after fingerprint/code sign-in for: wallet top-up and payments, credit limits, financing, cards, new email/phone, console code."),
-      h("Money and ledger integrity"),
-      *b("Server enforces every rule; phones are only views.",
-         "<b>Two signatures</b>: unsigned or refused lines never count.",
-         "<b>Only published items, at server prices</b>; stock and credit limits checked.",
-         "<b>Tamper-evident chain</b>: SHA-256 link per line; any later change or deletion is detected.",
-         "Shop isolation (owners act only on their shop); customers can't self-join; offline payments capped at 500 DH.",
-         "Fraud scoring on the server (gradient-boosted model) freezes wallet transfers on attack.",
-         "Card numbers and CVC <b>never stored</b> (brand, last 4, expiry only)."),
+S += [h("How it works"),
+      Paragraph("The app runs on the phone (or laptop). It talks to <b>one server</b> over a secure HTTPS connection. "
+                "The server checks every rule and keeps the notebook (the <b>ledger</b>) in a database. It sends SMS through an Android phone "
+                "and emails through Gmail. The server is on Microsoft Azure, in Europe.", st["p"]),
+      h("Signing in"),
+      *b("<b>No passwords to steal.</b> You sign in with a code sent by SMS or email, a 4-digit PIN, or your fingerprint / face.",
+         "<b>Codes</b>: 6 random digits, valid 5 minutes, 5 tries max. Never shown on screen, only sent.",
+         "<b>PIN</b>: we never store the PIN itself, only a scrambled version (a hash). 5 wrong tries lock the account for 10 minutes.",
+         "<b>Fingerprint / face</b> (passkeys): your fingerprint never leaves your phone. Each person on a shared phone has their own.",
+         "<b>Staying signed in</b>: customers 60 days, shop owners 7 days (they handle money).",
+         "<b>Your devices</b>: you see every phone signed in to your account and can sign them out in one tap. You get an email at every new sign-in.",
+         "<b>Extra PIN check</b> before moving money or changing the account, if you signed in with a fingerprint or a code."),
+      h("Protecting the money"),
+      *b("<b>Two signatures</b>: a debt counts only after the customer approves it on their own phone.",
+         "<b>Real items, real prices</b>: the shop can only charge items it published, at the published price. The server sets the price, not the phone.",
+         "<b>No secret changes</b>: every line is locked with a digital seal (SHA-256). If anyone changes or deletes an old line, we see it.",
+         "Each shop sees only its own customers. Customers can not add themselves to a shop.",
+         "Suspicious transfers are blocked by a fraud check on the server.",
+         "<b>We never store card numbers or CVC</b>, only the last 4 digits."),
       FrameBreak()]
 
 # ---------------- column 2
-S += [h("Web and API"),
-      *b("<b>Content-Security-Policy</b>: only this site's code and data; no framing; no plug-ins. <b>HSTS</b> 1 year, nosniff, strict referrer, permissions off, COOP, no X-Powered-By.",
-         "<b>Subresource Integrity</b>: SHA-256 fingerprint on every script file.",
-         "Same-origin check on every state-changing request (CSRF).",
-         "<b>Rate limits</b> per address (e.g. 30/min on sign-in) and <b>per account</b> per hour: 30 customers, 60 items, 40 payment requests, 200 credit lines, 40 reminders, 10 receipt emails.",
-         "Input validation on every action; photos re-encoded to WebP server-side; webhooks need valid signatures; PINs stripped from all live updates."),
-      h("Data and privacy"),
-      *b("Minimal data: phone or email, name, PIN. Secrets only as hashes; contacts masked in logs.",
-         "No third-party trackers or analytics.",
-         "Consent for messages, STOP opt-out; consent manager for credit-pass sharing (Law 09-08 principles).",
-         "Deletion when nothing is owed: personal data erased, settled records kept anonymised."),
-      h("Messaging"),
-      *b("Queue first (SQLite, idempotency keys), worker every 2 s, retries 5 s → 15 min, max 5.",
-         "Email: pooled, timeouts, one reconnect retry. SMS: gateway-online check; sign-in code falls back to verified email."),
-      h("Server hardening"),
-      *b("Only ports 22 / 80 / 443 open; app on 127.0.0.1 as an unprivileged user (systemd).",
-         "SSH keys only, root off, 3 tries; <b>fail2ban</b> bans after 4 fails (1 h → 1 week).",
-         "Automatic security updates; secrets root-only, never in Git."),
+S += [h("Protecting the website"),
+      *b("The browser is told to load code <b>only from our own site</b> and never show our pages inside other sites.",
+         "Every script file has a fingerprint: if someone changes it on the way, the browser refuses it.",
+         "Always HTTPS (encrypted). Requests coming from other websites are refused.",
+         "<b>Limits</b> stop abuse: for example max 30 sign-in attempts per minute, and per shop per hour 30 new customers, 60 items, 40 payment requests.",
+         "Uploaded photos are rebuilt by the server, so no harmful file is kept."),
+      h("Protecting personal data"),
+      *b("We ask only for a phone or email, a name and a PIN.",
+         "No ads and no tracking tools.",
+         "People choose which messages they get; replying STOP turns SMS off.",
+         "Anyone can delete their account when they owe nothing. Their name and contact are erased; the shop keeps its paid records, without the name."),
+      h("SMS and emails"),
+      *b("Messages wait in a queue, so nothing is lost if a service is down. They are retried up to 5 times.",
+         "If an SMS can not be sent, the sign-in code goes to the person's email instead."),
+      h("Protecting the server"),
+      *b("Only 3 doors are open: the website (HTTP and HTTPS) and a locked admin door (SSH).",
+         "The admin door opens only with a digital key, never a password. Anyone who keeps guessing is banned automatically.",
+         "Security updates install by themselves. Secret keys are readable only by the server admin, never put in the code."),
       FrameBreak()]
 
 # ---------------- column 3
-S += [h("CI/CD pipeline"),
-      Paragraph("<b>Push to main</b> → GitHub Actions: install, type-check, 42 unit tests, build → package → deploy over a <b>pinned SSH host key</b> as a limited "
-                "<b>deploy</b> user → activate (backup, atomic switch, restart) → <b>health check → automatic rollback</b> if it fails. "
-                "One-click manual rollback. <b>Dependabot</b> + GitHub alerts; 0 known production vulnerabilities.", st["p"]),
-      h("Backups and monitoring"),
-      *b("Daily (03:30) and before every deploy; last 10 kept locally (root-only).",
-         "<b>AES-256</b> encrypted (PBKDF2, 200k iterations) → private <b>Azure Blob</b>, 30-day retention.",
-         "Upload key is <b>write-only</b>: cannot list, read or delete (tested).",
-         "<b>Monthly restore drill</b> decrypts and checks the uploaded archive (passed).",
-         "Watcher every 5 min emails: site down, SMS phone offline, backup failure, attack wave, disk. Outside uptime check on GitHub every 15 min."),
+S += [h("How updates go live"),
+      Paragraph("When we save code to <b>GitHub</b>, it is automatically checked (42 tests), built and sent to the server. A backup is taken first. "
+                "The server then checks the site works; <b>if not, it goes back to the previous version by itself</b>. "
+                "GitHub also warns us when a library we use has a security problem (today: 0 in the live app).", st["p"]),
+      h("Backups and alerts"),
+      *b("A backup every night and before every update.",
+         "Backups are <b>encrypted</b> and copied to a separate place (Azure storage), kept 30 days.",
+         "The server can add backups but <b>can not read or delete them</b>, so a hacker could not erase them either.",
+         "Once a month, a backup is opened automatically to prove it really works.",
+         "We get an <b>email</b> if the site goes down, the SMS phone is off, a backup fails, attackers are blocked, or the disk is full. "
+         "GitHub also checks the site every 15 minutes from the outside."),
       h("Testing"),
-      *b("42 unit tests + 24 end-to-end browser test files (real Chrome / Safari engine, phone and laptop): sign-in locks, devices and sign-out, PIN re-check, "
-         "published-only prices, shop isolation, deletion rules, security headers, no blocked resources."),
-      h("Honest limits → next step"),
-      *b("Inline scripts allowed (Next.js page data) → nonce-based policy.",
-         "SSH reachable (keys + fail2ban) → private deploy path.",
-         "One VM + SQLite → managed DB, two instances.",
-         "SMS via one Android phone → commercial provider (supported).",
-         "Payments simulated; fraud model on synthetic data; no external pen-test yet."),
+      *b("Before release: 42 small tests and 24 full tests that use the app like a real person, on phone and laptop. "
+         "They check sign-in locks, device sign-out, the extra PIN check, prices, shop privacy, account deletion and the security settings."),
+      h("Not perfect yet (and the next step)"),
+      *b("Payments are simulated for the hackathon: next, connect to the real HPS system.",
+         "The fraud check learned from made-up data: next, retrain it on real data.",
+         "One server and one simple database: next, two servers and a bigger database.",
+         "SMS go through one Android phone: next, a paid SMS service.",
+         "No outside security audit yet: next, hire one before launch."),
       FrameBreak()]
 
 # ---------------- file map (full width)
 rows = [
-    ["", "Front-end (browser)", "Back-end (server only)", "Shared / infrastructure"],
-    ["Screens & APIs", "src/app/*/page.tsx: / , /login, /c (customer), /m (shop), /admin, /ops, /pay/[id], /statement, /transactions, /download",
-     "src/app/api/auth/* (codes, PIN, passkeys, step-up, devices, logout), live/* (action gate, state, stream), account, cards/*, stores/*, shop/*, checkouts/*, receipts, transactions, audit, items, notify/*, webhooks/*",
-     "src/lib/live/model.ts (ledger rules: authoritative on the server, preview offline on phones), events.ts, iso8583.ts"],
-    ["Logic", "src/components/live/: customer, merchant, login, items, checkout, receipt*, statement, profile, security-card, pin-check, delete-account, auth-client, passkey-client",
-     "src/lib/auth/ (core crypto, session, flows, store, passkey, devices, http), src/lib/live/ (server-store, database + audit chain, store-context, fraud-model, demo)",
-     "src/lib/i18n/, money.ts, utils.ts, launch-script.ts; next.config.ts (headers, CSP, SRI)"],
-    ["Support", "kit.tsx (design system, motion, haptics), fx/ fx2/ (3D), charts/, ui/, lib/live/client.ts (live + offline queue), contact-check.ts, receipt-pdf.ts, public/ (service worker)",
-     "src/lib/notify/ (queue, worker, Gmail + SMS providers, templates), lib/items/storage.ts (photo re-encoding), lib/rate-limit.ts. Files marked server-only can't reach a browser.",
-     ".github/workflows/ci-cd.yml, uptime.yml, dependabot.yml; scripts/deploy/ (server-setup, activate, dafter-backup, restore-backup, dafter-watch); tests/ (unit + e2e)"],
+    ["", "Front-end: runs on the phone", "Back-end: runs only on the server", "Shared and tools"],
+    ["Pages and server doors", "Pages in src/app/: sign-in (/login), customer app (/c), shop app (/m), admin, payment link (/pay), statement, history, download",
+     "Server doors in src/app/api/: sign-in, PIN and fingerprint, devices, the ledger gate (live/action), accounts, cards, shops, payments, receipts, messages",
+     "src/lib/live/model.ts: the notebook rules (the server copy is the one that counts)"],
+    ["Main code", "src/components/live/: customer and shop screens, sign-in, items, payments, receipts, profile, devices, PIN check",
+     "src/lib/auth/: sign-in, sessions, devices, locks. src/lib/live/: database, digital seals, shop privacy, fraud check",
+     "Translations (Arabic, French, English), money format; next.config.ts: website security settings"],
+    ["Helpers", "Design, animations and 3D (kit.tsx, fx/), live updates and offline mode (client.ts), receipt PDF",
+     "src/lib/notify/: SMS and email queue. Photo cleaner, usage limits. Marked server-only: can never be sent to a phone.",
+     "GitHub automation (.github/), server scripts for setup, backups and alerts (scripts/deploy/), tests (tests/)"],
 ]
 data = [[Paragraph(c, st["head"] if i == 0 else (st["cellb"] if j == 0 else st["cell"])) for j, c in enumerate(r)] for i, r in enumerate(rows)]
 cw = W - 2 * M
-t = Table(data, colWidths=[16 * mm, (cw - 16 * mm) * 0.33, (cw - 16 * mm) * 0.37, (cw - 16 * mm) * 0.30])
+t = Table(data, colWidths=[20 * mm, (cw - 20 * mm) * 0.34, (cw - 20 * mm) * 0.37, (cw - 20 * mm) * 0.29])
 t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), NAVY), ("VALIGN", (0, 0), (-1, -1), "TOP"),
                        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3), ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
                        ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE), ("BACKGROUND", (0, 2), (-1, 2), ZEBRA)]))
-S += [Paragraph("File map", ParagraphStyle("mh", parent=st["h"], spaceBefore=0)), t]
+S += [Paragraph("Where the code lives", ParagraphStyle("mh", parent=st["h"], spaceBefore=0)), t]
 
 doc.build(S)
 from pypdf import PdfReader
