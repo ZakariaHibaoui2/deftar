@@ -12,7 +12,7 @@ from reportlab.platypus import (BaseDocTemplate, Frame, KeepTogether, NextPageTe
                                 Spacer, Table, TableStyle, Flowable)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "Deftar-Security-Architecture.pdf")
+OUT = os.path.join(HERE, "Deftar-Security-Architecture-detailed.pdf")
 F = r"C:\Windows\Fonts"
 pdfmetrics.registerFont(TTFont("UI", os.path.join(F, "segoeui.ttf")))
 pdfmetrics.registerFont(TTFont("UI-B", os.path.join(F, "segoeuib.ttf")))
