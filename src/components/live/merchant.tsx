@@ -14,6 +14,8 @@ import {
   balanceOf, digitalToday, linesTotal, oldestOpenDays, OFFER_THRESHOLD, pendingOf, scoreCoach, scoreOf, totalOwed, walletBalance,
   type Entry, type LiveState, type ReceiptLine, type Checkout,
 } from "@/lib/live/model";
+import { liftHero, landHero } from "./hero-flight";
+import { tabTransition, tabVariants, useTabDirection } from "./kit";
 import { ActionButton, AppShell, ConnectionPill, DotMoney, FieldHint, Skeleton, Tilt3D, ease, Field, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useAction, useRelTime, Sheet, ToastProvider, useNow, useToast } from "./kit";
 import { checkContact } from "@/lib/contact-check";
 import { useBaseUrl } from "./use-base-url";
@@ -71,6 +73,8 @@ function Merchant() {
   }, [s, toast, tr]);
 
   const pendingCount = s ? s.entries.filter((e) => e.status === "pending").length : 0;
+  const { dir: pageDir } = useLang();
+  const tabDir = useTabDirection(["today", "book", "items", "collect", "grow", "transactions"] as const, tab) * (pageDir === "rtl" ? -1 : 1);
   const tabs = [
     { id: "today" as const, label: tr("Today"), icon: House },
     { id: "book" as const, label: tr("Karné"), icon: BookOpen, badge: pendingCount },
@@ -88,8 +92,8 @@ function Merchant() {
       {!s ? (
         <Loading />
       ) : (
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={tab} initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -6, filter: "blur(6px)" }} transition={{ duration: 0.26, ease }}>
+        <AnimatePresence mode="wait" initial={false} custom={tabDir}>
+          <motion.div key={tab} custom={tabDir} variants={tabVariants} initial="enter" animate="center" exit="exit" transition={tabTransition}>
             {tab === "today" && <Today s={s} onOpen={setOpenCustomer} />}
             {tab === "book" && <Book s={s} onOpen={setOpenCustomer} onAdd={(id) => setAdding({ customerId: id })} />}
             {tab === "collect" && <Collect s={s} offline={live.offline} onCheckout={() => setAdding({ instant: true })} />}
@@ -321,9 +325,9 @@ function Book({ s, onOpen, onAdd }: { s: LiveState; onOpen: (id: string) => void
           const ratio = Math.min(1, b / c.limit);
           return (
             <motion.li key={c.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(idx, 4) * 0.06, duration: 0.35, ease }}>
-              <button onClick={() => onOpen(c.id)} className={cn("press glass w-full rounded-[22px] p-4 text-start transition-colors hover:bg-white/[0.08]", late && "border-stamp/30")}>
+              <button onClick={(ev) => { liftHero(c.id, ev.currentTarget); onOpen(c.id); }} className={cn("press glass w-full rounded-[22px] p-4 text-start transition-colors hover:bg-white/[0.08]", late && "border-stamp/30")}>
                 <div className="flex items-center gap-3">
-                  <Avatar short={initials(c.name)} hue={c.hue} size={44} />
+                  <span data-hero="avatar" className="shrink-0"><Avatar short={initials(c.name)} hue={c.hue} size={44} /></span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-semibold">{tr(c.name)}</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">
@@ -333,7 +337,7 @@ function Book({ s, onOpen, onAdd }: { s: LiveState; onOpen: (id: string) => void
                       {ratio > 0.85 && <span className="rounded-full bg-saffron-soft px-2 py-0.5 text-[11px] font-semibold text-saffron-deep">{tr("Near limit")}</span>}
                     </div>
                   </div>
-                  <span className={cn("tnum shrink-0 text-[17px] font-semibold", late && "text-stamp-deep")}>{dhs(b)}</span>
+                  <span data-hero="amount" className={cn("tnum shrink-0 text-[17px] font-semibold", late && "text-stamp-deep")}>{dhs(b)}</span>
                 </div>
                 <div className="mt-3 flex items-center gap-3 ps-[56px]">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
@@ -386,6 +390,15 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
   const c = s.customers.find((x) => x.id === id);
   const [cash, setCash] = useState("");
   const { base } = useBaseUrl();
+  const heroRef = useRef<HTMLDivElement>(null);
+  // the avatar and balance fly in from the karné card (if the sheet was opened from one)
+  useEffect(() => {
+    if (!id) return;
+    let tries = 0, raf = 0;
+    const land = () => { if (heroRef.current) landHero(id, heroRef.current); else if (tries++ < 20) raf = requestAnimationFrame(land); };
+    raf = requestAnimationFrame(land);
+    return () => cancelAnimationFrame(raf);
+  }, [id]);
   if (!c) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
   const b = balanceOf(s, c.id);
   const entries = s.entries.filter((e) => e.customerId === c.id && e.kind !== "topup").sort((x, y) => y.createdAt - x.createdAt);
@@ -397,14 +410,14 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
   };
   return (
     <Sheet open={!!id} onClose={onClose} title={tr(c.name)} wide>
-      <div className="hero-night relative overflow-hidden rounded-[24px] border border-white/10 p-4">
+      <div ref={heroRef} className="hero-night relative overflow-hidden rounded-[24px] border border-white/10 p-4">
         <div className="relative flex items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[13px] text-ink-soft">{tr("Owes you")}</p>
-            <DotMoney value={b} className="mt-2 text-[32px]" />
+            <div data-hero="amount" className="mt-2 w-fit"><DotMoney value={b} className="text-[32px]" /></div>
             <p className="mt-2 text-[12px] text-ink-soft">{tr("Limit")} <span className="tnum">{dhs(c.limit)}</span> {tr("· customer since")} {c.since} · <span dir="ltr">{c.phone}</span></p>
           </div>
-          <Avatar short={initials(c.name)} hue={c.hue} size={52} />
+          <span data-hero="avatar" className="shrink-0"><Avatar short={initials(c.name)} hue={c.hue} size={52} /></span>
         </div>
       </div>
       <div className="mt-3">

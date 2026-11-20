@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useReducedMotionPref } from "./shared";
 
-type Ctl = { rotY: number; rotX: number; tY: number; tX: number; energy: number; jig: number; lastStir: number };
+type Ctl = { rotY: number; rotX: number; tY: number; tX: number; energy: number; jig: number; lastStir: number; drop?: number };
 
 const R_IN = 0.86;          // particle container radius
 const CENTER_Y = 0.15;      // globe centre
@@ -173,6 +173,18 @@ function Particles({ ctl, items, reduced }: { ctl: React.MutableRefObject<Ctl>; 
     const dt = Math.min(dtRaw, 1 / 30);
     const E = ctl.current.energy;
     const t = state.clock.elapsedTime;
+    // coins dropped in (a top-up): they appear high in the dome and fall onto the floor under gravity
+    if (ctl.current.drop) {
+      let k = 0;
+      for (const q of parts) {
+        if (q.kind !== 1) continue;
+        const a = (k / COINS) * Math.PI * 2, r = 0.12 + (k % 3) * 0.1;
+        q.p.set(Math.cos(a) * r, CENTER_Y + R_IN * 0.72 + (k % 4) * 0.06, Math.sin(a) * r);
+        q.v.set((Math.random() - 0.5) * 0.3, -0.25 - Math.random() * 0.4, (Math.random() - 0.5) * 0.3);
+        q.spin = Math.random() * 6; q.rest = false; k++;
+      }
+      ctl.current.drop = 0;
+    }
     for (const q of parts) {
       const grav = q.kind === 0 ? 0.16 : q.kind === 1 ? 1.1 : 0.55;
       const drag = q.kind === 0 ? 2.2 : 1.2;
@@ -267,12 +279,19 @@ function Globe({ ctl, items, reduced }: { ctl: React.MutableRefObject<Ctl>; item
   );
 }
 
-export default function SnowGlobeGL({ items = [], label, onShake, onReady, active }: { items?: string[]; label: string; onShake?: () => void; onReady?: () => void; active: boolean }) {
+export default function SnowGlobeGL({ items = [], label, onShake, onReady, active, drop }: { items?: string[]; label: string; onShake?: () => void; onReady?: () => void; active: boolean; drop?: number }) {
   const reduced = useReducedMotionPref();
   const ctl = useRef<Ctl>({ rotY: -0.4, rotX: 0, tY: -0.4, tX: 0, energy: 1.1, jig: 0, lastStir: 0 });
   const shakeRef = useRef(onShake);
   shakeRef.current = onShake;
   const [inval, setInval] = useState<(() => void) | null>(null);
+  const firstDrop = useRef(drop);
+  useEffect(() => {
+    if (!drop || drop === firstDrop.current) return;
+    const c = ctl.current;
+    c.drop = 1; c.energy = Math.max(c.energy, 0.05); c.lastStir = -1;
+    inval?.();
+  }, [drop, inval]);
   const drag = useRef({ on: false, x: 0, y: 0, t: 0, moved: 0, t0: 0, lastDir: 0, flips: 0, flipT: 0, lastShake: 0 });
 
   const stir = (amt: number) => {

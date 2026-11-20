@@ -28,7 +28,7 @@ function GlobeFallback({ items }: { items: string[] }) {
   );
 }
 
-export function SnowGlobe({ className = "", items = [], label, showLabel = true, onShake }: SnowGlobeProps) {
+export function SnowGlobe({ className = "", items = [], label, showLabel = true, onShake, drop }: SnowGlobeProps) {
   const box = useRef<HTMLDivElement>(null);
   const [gl, setGl] = useState<boolean | null>(null);
   const [ready, setReady] = useState(false);
@@ -54,7 +54,7 @@ export function SnowGlobe({ className = "", items = [], label, showLabel = true,
         <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 0 : 1 }}><GlobeFallback items={items} /></div>
         {gl && (
           <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: ready ? 1 : 0 }}>
-            <SnowGlobeGL items={items} label={label ?? "Snow globe"} onShake={onShake} onReady={() => setReady(true)} active={active} />
+            <SnowGlobeGL items={items} label={label ?? "Snow globe"} onShake={onShake} onReady={() => setReady(true)} active={active} drop={drop} />
           </div>
         )}
         {gl === false && (

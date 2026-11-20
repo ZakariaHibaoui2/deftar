@@ -6,7 +6,9 @@ export type BurstKind = "success" | "coins" | "error" | "card";
 
 export type DotMatrixProps = { text: string; className?: string; dot?: number; gap?: number; color?: string; dim?: string; animate?: boolean; style?: CSSProperties; ariaLabel?: string };
 export type FieldProps = { className?: string; color?: string };
-export type SnowGlobeProps = { className?: string; items?: string[]; label?: string; showLabel?: boolean; onShake?: () => void };
+export type SnowGlobeProps = { className?: string; items?: string[]; label?: string; showLabel?: boolean; onShake?: () => void;
+  /** change this number to drop the gold coins in from the top (e.g. after a wallet top-up) */
+  drop?: number };
 export type MascotProps = { mood?: MascotMood; size?: number; className?: string; onClick?: () => void };
 
 export type ReactEvt = { mood: MascotMood; text?: string };

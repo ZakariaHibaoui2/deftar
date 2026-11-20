@@ -1,7 +1,7 @@
 "use client";
 
 import { parseAmount } from "@/lib/digits";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
 import { Receipt } from "./receipt";
@@ -15,6 +15,7 @@ import { money } from "@/lib/money";
 import { Avatar } from "@/components/dafter/ui";
 import { newId, useLive } from "@/lib/live/client";
 import { balanceOf, pendingOf, type Entry, type LiveState, type SignMethod } from "@/lib/live/model";
+import { haptic, requestMotionPermission, tabTransition, tabVariants, useTabDirection } from "./kit";
 import { Tilt3D, AppShell, biometricAvailable, ConnectionPill, DotMoney, ease, GhostButton, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, Skeleton, useRelTime, Sheet, ToastProvider, useNow, useToast, verifyBiometric } from "./kit";
 import { initials } from "./merchant";
 import { Companion, DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
@@ -43,6 +44,8 @@ function Customer() {
   const [me, setMe] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<TabId>("tab");
+  const { dir: pageDir } = useLang();
+  const tabOrderDir = useTabDirection(["tab", "pay", "pass"] as const, tab);
   const [signing, setSigning] = useState<string | null>(null);
   const [fraudSeen, setFraudSeen] = useState<string | null>(null);
   const [topUp, setTopUp] = useState(false);
@@ -136,6 +139,7 @@ function Customer() {
   if (!customer) return <Booting />;
 
   const pend = pendingOf(s, customer.id);
+  const tabDir = tabOrderDir * (pageDir === "rtl" ? -1 : 1);
   const alert = s.alerts.find((a) => a.customerId === customer.id && a.status === "blocked");
   const tabs = [
     { id: "tab" as const, label: tr("Account"), icon: Wallet, badge: pend.length },
@@ -159,9 +163,9 @@ function Customer() {
           </span>
         </motion.button>
       )}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={tab} initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -6, filter: "blur(6px)" }} transition={{ duration: 0.26, ease }}>
-          {tab === "tab" && <MyTab s={s} id={customer.id} onSign={setSigning} onTopUp={() => setTopUp(true)} onReceipt={setReceipt} onProfile={() => setProfile(true)} />}
+      <AnimatePresence mode="wait" initial={false} custom={tabDir}>
+        <motion.div key={tab} custom={tabDir} variants={tabVariants} initial="enter" animate="center" exit="exit" transition={tabTransition}>
+          {tab === "tab" && <MyTab s={s} id={customer.id} onSign={setSigning} onTopUp={() => setTopUp(true)} onReceipt={(rid) => { requestMotionPermission(); setReceipt(rid); }} onProfile={() => setProfile(true)} />}
           {tab === "pay" && <Pay s={s} id={customer.id} locked={!!alert} offline={live.offline} cards={cards} onAddCard={() => setProfile(true)} />}
           {tab === "pass" && <Pass s={s} id={customer.id} />}
         </motion.div>
@@ -234,6 +238,16 @@ function MyTab({ s, id, onSign, onTopUp, onReceipt, onProfile }: { s: LiveState;
   const mine = s.entries.filter((e) => e.customerId === id && e.status !== "pending").sort((a, b) => b.createdAt - a.createdAt).slice(0, 12);
   const label = (e: Entry) => (e.kind === "credit" ? e.items || "On credit" : e.kind === "topup" ? "Wallet top-up" : `Paid by ${e.source === "wallet" ? "wallet" : e.source === "cash" ? "cash" : "card"}`);
   const coins = Math.max(3, Math.min(24, Math.round(c.wallet / 25)));
+  // the wallet grew (a top-up): once its sheet has closed, coins fall into the globe with a little jingle
+  const [coinDrop, setCoinDrop] = useState(0);
+  const lastWallet = useRef(c.wallet);
+  useEffect(() => {
+    const grew = c.wallet > lastWallet.current + 0.001;
+    lastWallet.current = c.wallet;
+    if (!grew) return;
+    const t = window.setTimeout(() => { setCoinDrop((n) => n + 1); haptic("coins"); }, 1900);
+    return () => window.clearTimeout(t);
+  }, [c.wallet]);
   return (
     <div>
       <ScreenHead kicker={tr("Salam,")} title={<span className="text-gradient">{tr(c.name.split(" ")[0])}</span>}>
@@ -271,7 +285,7 @@ function MyTab({ s, id, onSign, onTopUp, onReceipt, onProfile }: { s: LiveState;
                 <p className="mt-2 text-[12px] text-white/75">{tr("Money you have, ready to pay any shop")}</p>
               </div>
               <div className="flex shrink-0 flex-col items-center">
-                <SnowGlobe className="size-[92px]" showLabel={false} items={Array.from({ length: coins }, () => "🪙")} label={tr("Shake to count your coins")} onShake={() => fx.react("wow", tr("{n} coins jingling in your wallet!", { n: coins }))} />
+                <SnowGlobe className="size-[92px]" showLabel={false} drop={coinDrop} items={Array.from({ length: coins }, () => "🪙")} label={tr("Shake to count your coins")} onShake={() => fx.react("wow", tr("{n} coins jingling in your wallet!", { n: coins }))} />
                 <span className="mt-1 text-[10.5px] font-semibold text-white/70">{tr("Shake me")}</span>
               </div>
             </div>
@@ -397,7 +411,8 @@ function ReceiptSheet({ s, entryId, onClose, canEmail, onAddEmail }: { s: LiveSt
   };
   return (
     <Sheet open={!!e} onClose={onClose} title={e?.kind === "credit" ? tr("Receipt") : e?.kind === "topup" ? tr("Wallet top-up") : tr("Payment")}>
-      {e && <Receipt s={s} e={e} />}
+      {/* the receipt tilts with the phone (motion sensor) and catches a light sheen */}
+      {e && <Tilt3D max={6} round="rounded-[22px]"><Receipt s={s} e={e} /></Tilt3D>}
       {e && e.kind === "credit" && (
         <GhostButton onClick={email} disabled={sending} className="mt-3 py-3.5 text-[14px]">{sending ? <LoaderCircle className="size-4 animate-spin" /> : <Mail className="size-4" />} {canEmail ? tr("Email me this receipt") : tr("Add your email to get receipts")}</GhostButton>
       )}
@@ -453,7 +468,7 @@ function SignSheet({ s, entryId, onClose }: { s: LiveState; entryId: string | nu
     }
     const r = await live.send({ type: "sign", entryId: e.id, method: m, pin: p });
     setBusy(false);
-    if (r.ok) { setDone(m); fx.burst("success"); fx.react("happy", tr("Same receipt on both phones.")); window.setTimeout(onClose, 1700); }
+    if (r.ok) { setDone(m); haptic("seal"); fx.burst("success"); fx.react("happy", tr("Same receipt on both phones.")); window.setTimeout(onClose, 1700); }
     else { setBad(true); fx.react("sad"); toast(r.error ?? "Couldn't sign", "err"); setPin(""); }
   };
   useEffect(() => { if (pin.length === 4) sign("pin", pin); }, [pin]); // eslint-disable-line react-hooks/exhaustive-deps

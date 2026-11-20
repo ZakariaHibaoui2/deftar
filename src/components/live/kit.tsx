@@ -119,9 +119,11 @@ export function AppShell<T extends string>({
   wide?: boolean;
 }) {
   const tr = useT();
-  const go = (id: T) => { if (id !== tab) onTab(id); };
+  const go = (id: T) => { if (id !== tab) { onTab(id); haptic("tap"); } };
+  const pullRef = useRef<HTMLDivElement>(null);
+  useElasticPull(pullRef);
   return (
-    <div className="app-modern paper relative min-h-dvh text-ink md:flex md:h-dvh md:items-stretch md:justify-center md:overflow-hidden md:p-5 lg:p-7">
+    <div vaul-drawer-wrapper="" className="app-modern paper relative min-h-dvh text-ink md:flex md:h-dvh md:items-stretch md:justify-center md:overflow-hidden md:p-5 lg:p-7">
       <div aria-hidden className="zellige pointer-events-none fixed inset-0 opacity-[0.035]" />
       <div aria-hidden className="pointer-events-none fixed inset-0 hidden md:block"><DotMatrixField color="#8f84ff" /></div>
       <ClickFxLayer />
@@ -171,7 +173,7 @@ export function AppShell<T extends string>({
             </div>
           </div>
           <main className={cn("mx-auto w-full px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-4 sm:px-6 md:px-8 md:pb-14 md:pt-8", aside ? "max-w-[1000px] xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-7" : wide ? "max-w-[1120px] md:px-10" : "max-w-[760px]")}>
-            <div className="@container min-w-0">{children}</div>
+            <div ref={pullRef} className="@container min-w-0">{children}</div>
             {aside && <div className="hidden xl:block">{aside}</div>}
           </main>
         </div>
@@ -278,7 +280,7 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
   return (
     // handleOnly: only the grab bar drags the sheet, so swipes inside lists scroll them
     // instead of being taken by the drawer gesture (the customer picker could not scroll on phones).
-    <Drawer.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }} shouldScaleBackground={false} handleOnly>
+    <Drawer.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }} shouldScaleBackground setBackgroundColorOnScale={false} handleOnly>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-50 bg-[#03041a]/60 backdrop-blur-[3px]" />
         <Drawer.Content
@@ -571,11 +573,11 @@ export function useAction() {
     let ok = false;
     try { ok = await fn(); } catch { ok = false; }
     if (ok) {
-      setState("done");
+      setState("done"); haptic("success");
       await new Promise((r) => window.setTimeout(r, 650));
       window.setTimeout(() => setState("idle"), 400);
     } else {
-      setState("error"); setShake((n) => n + 1);
+      setState("error"); setShake((n) => n + 1); haptic("error");
       window.setTimeout(() => setState("idle"), 700);
     }
     return ok;
@@ -630,4 +632,84 @@ export function undoToast(text: string, undoLabel: string, commit: () => void, u
   let undone = false;
   const timer = window.setTimeout(() => { if (!undone) commit(); }, ms);
   sonner(text, { duration: ms, action: { label: undoLabel, onClick: () => { undone = true; window.clearTimeout(timer); undo(); } } });
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion helpers: haptics, motion permission, tab direction, elastic pull */
+/* ------------------------------------------------------------------ */
+
+/** Short vibrations matched to motion (Android; iPhone browsers don't allow vibration, so it's silently skipped). */
+export function haptic(kind: "tap" | "success" | "error" | "seal" | "coins" | "flip") {
+  if (typeof navigator === "undefined" || !navigator.vibrate) return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches && kind !== "error") return;
+  const p: Record<typeof kind, number | number[]> = { tap: 8, flip: 12, success: [12, 50, 24], error: [30, 40, 30], seal: [6, 40, 70], coins: [6, 60, 6, 60, 6, 60, 10] };
+  try { navigator.vibrate(p[kind]); } catch { /* ignore */ }
+}
+
+/** iPhone asks once before a page can read the motion sensor; call this inside a tap handler. */
+export function requestMotionPermission() {
+  const D = typeof window !== "undefined" ? (window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> }) : undefined;
+  if (D && typeof D.requestPermission === "function") D.requestPermission().catch(() => {});
+}
+
+/** Which way the new tab sits from the previous one: +1 = further along (content slides in from the end side). */
+export function useTabDirection<T extends string>(order: readonly T[], tab: T) {
+  const prev = useRef(tab);
+  const dir = useRef(1);
+  if (prev.current !== tab) {
+    dir.current = order.indexOf(tab) >= order.indexOf(prev.current) ? 1 : -1;
+    prev.current = tab;
+  }
+  return dir.current;
+}
+/**
+ * Tab content enter / exit, sliding with the direction (mirrored in Arabic). Pass `custom={d}` to both AnimatePresence
+ * and the keyed motion element so the leaving screen also knows which way to go.
+ */
+export const tabVariants = {
+  enter: (d: number) => ({ opacity: 0, x: 34 * d, filter: "blur(4px)" }),
+  center: { opacity: 1, x: 0, filter: "blur(0px)" },
+  exit: (d: number) => ({ opacity: 0, x: -26 * d, filter: "blur(4px)" }),
+};
+export const tabTransition = { duration: 0.26, ease: [0.22, 1, 0.36, 1] as const };
+
+/**
+ * Pulling down past the top of a screen stretches the content a little and springs back (Android: iPhones already
+ * bounce natively). Only transforms the element; scrolling itself is never blocked.
+ */
+export function useElasticPull(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || /iPhone|iPad|iPod/.test(navigator.userAgent) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let y0 = -1, pulled = 0;
+    const atTop = () => {
+      const sc = el.closest<HTMLElement>("[data-app-scroll]");
+      return window.scrollY <= 0 && (!sc || sc.scrollTop <= 0);
+    };
+    const start = (e: TouchEvent) => { y0 = atTop() ? e.touches[0].clientY : -1; pulled = 0; };
+    const move = (e: TouchEvent) => {
+      if (y0 < 0) return;
+      const dy = e.touches[0].clientY - y0;
+      if (dy <= 0 || !atTop()) { if (pulled) { el.style.transform = ""; pulled = 0; } return; }
+      pulled = 70 * (1 - Math.exp(-dy / 220)); // rubber band: firm at first, then it resists
+      el.style.transition = "none";
+      el.style.transform = `translateY(${pulled}px) scaleY(${1 + pulled / 2400})`;
+      el.style.transformOrigin = "50% 0";
+    };
+    const end = () => {
+      if (!pulled) return;
+      el.style.transition = "transform .55s cubic-bezier(.2, 1.5, .35, 1)";
+      el.style.transform = "";
+      if (pulled > 40) haptic("tap");
+      pulled = 0; y0 = -1;
+    };
+    window.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("touchmove", move, { passive: true });
+    window.addEventListener("touchend", end, { passive: true });
+    window.addEventListener("touchcancel", end, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", start); window.removeEventListener("touchmove", move);
+      window.removeEventListener("touchend", end); window.removeEventListener("touchcancel", end);
+    };
+  }, [ref]);
 }
