@@ -36,7 +36,8 @@ with Server(port=3227) as srv, sync_playwright() as pw:
     creds = cdp.send("WebAuthn.getCredentials", {"authenticatorId": auth["authenticatorId"]})["credentials"]
     ok(len(creds) == 1, "the phone holds one Deftar key")
 
-    # the phone's back button: asks first
+    # the phone's back button: asks first (once the app has loaded; before that, no page can catch "back")
+    c.wait_for_function("history.state && history.state.dafterGuard", timeout=20000)
     c.go_back(); c.wait_for_timeout(800)
     dlg = c.get_by_role("alertdialog")
     ok(dlg.count() == 1 and dlg.get_by_text("Are you sure you want to log out?").count() == 1, "back button asks 'Are you sure you want to log out?'")

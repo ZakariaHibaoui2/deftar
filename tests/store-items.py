@@ -90,7 +90,7 @@ with Server() as srv, sync_playwright() as pw:
     q.wait_for_timeout(1500)
     ok(q.locator("section", has_text="At Hanout Al Baraka").get_by_text("Argan oil 250ml").count() == 0, "unpublished: gone from the customer's shelf")
     mp.get_by_role("button", name="Edit Argan oil 250ml").click(); mp.wait_for_timeout(800)
-    d = mp.get_by_role("dialog"); d.get_by_role("button", name="Delete item").click(); d.get_by_role("button", name=re.compile("^Delete$")).click(); mp.wait_for_timeout(2000)
+    d = mp.get_by_role("dialog"); d.get_by_role("button", name="Delete item").click(); mp.wait_for_timeout(6500)  # 5 s Undo window, then deleted
     st = json.loads(m.request.get(B + "/api/live/state").text())["state"]
     ok(not any(i["name"] == "Argan oil 250ml" for i in st["items"]), "owner deletes the item")
     time.sleep(0.5)

@@ -25,8 +25,12 @@ with Server(port=3234) as srv, sync_playwright() as pw:
             seen = splash(p)
             if path == "/login" and dev_name == "iPhone 13": p.screenshot(path=os.path.join(OUT, "phone-login-splash.png"))
             ok(seen, f"{dev_name}: opening on {path} plays the animation")
-            p.wait_for_timeout(2600)
-            ok(not splash(p), f"{dev_name}: {path} animation finishes and gets out of the way")
+            # gone within ~2.5 s (a little more when a signed-out page first redirects to sign-in)
+            gone = False
+            for _ in range(20):
+                p.wait_for_timeout(250)
+                if not splash(p): gone = True; break
+            ok(gone, f"{dev_name}: {path} animation finishes and gets out of the way")
             ctx.close()
     # once per launch: moving to another page in the same launch doesn't replay it
     ctx = b.new_context(**pw.devices["iPhone 13"]); p = ctx.new_page()

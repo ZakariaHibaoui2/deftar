@@ -15,7 +15,7 @@ import { money } from "@/lib/money";
 import { Avatar } from "@/components/dafter/ui";
 import { newId, useLive } from "@/lib/live/client";
 import { balanceOf, pendingOf, type Entry, type LiveState, type SignMethod } from "@/lib/live/model";
-import { Tilt3D, AppShell, biometricAvailable, ConnectionPill, DotMoney, ease, GhostButton, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useToast, verifyBiometric } from "./kit";
+import { Tilt3D, AppShell, biometricAvailable, ConnectionPill, DotMoney, ease, GhostButton, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, Skeleton, useRelTime, Sheet, ToastProvider, useNow, useToast, verifyBiometric } from "./kit";
 import { initials } from "./merchant";
 import { Companion, DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
 import { ShopPhoto } from "./shop-photo";
@@ -177,9 +177,16 @@ function Customer() {
 }
 
 function Booting() {
+  const tr = useT();
   return (
-    <div className="app-modern grid min-h-dvh place-items-center">
-      <span className="grid size-16 place-items-center rounded-full glass"><LoaderCircle className="size-6 animate-spin text-majorelle-bright" /></span>
+    <div className="app-modern min-h-dvh px-4 pb-10 pt-[max(env(safe-area-inset-top),18px)]" aria-busy="true" aria-label={tr("Loading…")}>
+      <div className="mx-auto max-w-[520px]">
+        <Skeleton className="h-16 rounded-[22px]" />
+        <div className="mt-6 flex items-end justify-between"><div><Skeleton className="h-3.5 w-16" /><Skeleton className="mt-2 h-8 w-32" /></div><Skeleton className="size-12 rounded-full" /></div>
+        <Skeleton className="mt-6 h-48 rounded-[30px]" />
+        <Skeleton className="mt-4 h-40 rounded-[30px]" />
+        <div className="mt-6 grid grid-cols-3 gap-2">{[0, 1, 2].map((k) => <Skeleton key={k} className="h-28 rounded-[20px]" />)}</div>
+      </div>
     </div>
   );
 }
@@ -291,7 +298,12 @@ function MyTab({ s, id, onSign, onTopUp, onReceipt, onProfile }: { s: LiveState;
       <Rise i={3}>
         <div className="mt-7 flex items-baseline justify-between"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{tr("My receipts")}</h2><span className="text-[12px] text-ink-soft">{tr("Tap to see items")}</span></div>
         <ul className="glass mt-3 overflow-hidden rounded-[24px]">
-          {mine.length === 0 && <li className="p-4 text-[13px] text-ink-soft">{tr("No receipts yet.")}</li>}
+          {mine.length === 0 && (
+            <li className="flex items-center gap-3 p-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-majorelle/20 text-majorelle-bright"><ReceiptText className="size-5" /></span>
+              <span className="text-[13.5px]"><b className="block font-semibold">{tr("No receipts yet")}</b><span className="text-ink-soft">{tr("When the shop adds what you took, it appears here for you to sign.")}</span></span>
+            </li>
+          )}
           {mine.map((e) => {
             const plus = e.kind === "credit";
             const top = e.kind === "topup";

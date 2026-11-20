@@ -32,7 +32,7 @@ with Server(port=3225) as srv, sync_playwright() as pw:
     # the owner adds the friend by phone, in the shop app
     o.goto(B + "/m?lang=en"); o.wait_for_timeout(2500)
     o.get_by_role("button", name=re.compile("^Karné")).first.click(); o.wait_for_timeout(800)
-    o.get_by_role("button", name=re.compile("New customer")).first.click(); o.wait_for_timeout(600)
+    o.get_by_role("button", name=re.compile("New customer|Add your first customer")).first.click(); o.wait_for_timeout(600)
     o.get_by_placeholder(re.compile("06")).fill("0661000082")
     o.get_by_role("button", name=re.compile("Add customer")).click(); o.wait_for_timeout(1500)
     ok(o.get_by_text(re.compile("Friend Customer")).count() >= 1, "the owner sees the friend in the karné")

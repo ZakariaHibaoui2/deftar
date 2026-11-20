@@ -14,7 +14,8 @@ import {
   balanceOf, digitalToday, linesTotal, oldestOpenDays, OFFER_THRESHOLD, pendingOf, scoreCoach, scoreOf, totalOwed, walletBalance,
   type Entry, type LiveState, type ReceiptLine, type Checkout,
 } from "@/lib/live/model";
-import { AppShell, ConnectionPill, DotMoney, Tilt3D, ease, Field, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useRelTime, Sheet, ToastProvider, useNow, useToast } from "./kit";
+import { ActionButton, AppShell, ConnectionPill, DotMoney, FieldHint, Skeleton, Tilt3D, ease, Field, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, useAction, useRelTime, Sheet, ToastProvider, useNow, useToast } from "./kit";
+import { checkContact } from "@/lib/contact-check";
 import { useBaseUrl } from "./use-base-url";
 import { useRequireRole } from "./login";
 import { logout, api, useBackButtonLogout } from "./auth-client";
@@ -22,7 +23,7 @@ import { DeleteAccount } from "./delete-account";
 import { DemoCard } from "./demo-card";
 import { CheckoutQR } from "./checkout";
 import { TransactionDatabase } from "./transactions";
-import { DotMatrix, fx, SnowGlobe } from "./fx2";
+import { DotMatrix, fx, Mascot, SnowGlobe } from "./fx2";
 import { AutoRemind } from "./notify-settings";
 import { ProductPhoto, ShopPhoto } from "./shop-photo";
 import { OwnerItems } from "./items";
@@ -105,17 +106,19 @@ function Merchant() {
 
 function Loading() {
   const tr = useT();
-  const bar = "animate-pulse rounded-2xl bg-white/[0.06]";
   return (
     <div aria-busy="true" aria-label={tr("Loading the karné")}>
-      <div className={cn(bar, "h-4 w-40")} />
-      <div className={cn(bar, "mt-3 h-8 w-64")} />
+      <Skeleton className="h-4 w-40" />
+      <Skeleton className="mt-3 h-9 w-64" />
       <div className="mt-6 grid gap-3 sm:grid-cols-[1.4fr_1fr]">
-        <div className="h-52 animate-pulse rounded-[30px] bg-majorelle/20 sm:row-span-2" />
-        <div className={cn(bar, "h-24 rounded-[24px]")} />
-        <div className={cn(bar, "h-24 rounded-[24px]")} />
+        <Skeleton className="h-56 rounded-[30px] sm:row-span-2" />
+        <Skeleton className="h-[106px] rounded-[24px]" />
+        <Skeleton className="h-[106px] rounded-[24px]" />
       </div>
-      <div className={cn(bar, "mt-4 h-24 rounded-[24px]")} />
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Skeleton className="h-40 rounded-[26px]" />
+        <Skeleton className="h-40 rounded-[26px]" />
+      </div>
     </div>
   );
 }
@@ -298,15 +301,15 @@ function Book({ s, onOpen, onAdd }: { s: LiveState; onOpen: (id: string) => void
   return (
     <div>
       <ScreenHead title={tr("Karné")} kicker={tr("Every line counts only once the customer co-signs it.")}>
-        <div className="flex gap-2">
+        {s.customers.length > 0 && <div className="flex gap-2">
           <button onClick={() => setNewOpen(true)} className="press flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2.5 text-[14px] font-semibold"><UserPlus className="size-4" />{tr("New customer")}</button>
           <button onClick={() => onAdd()} className="press hidden items-center gap-2 rounded-full bg-gradient-to-b from-[#7d6dff] to-[#4a39f2] px-4 py-2.5 text-[14px] font-semibold text-white shadow-[0_12px_26px_-12px_rgb(91_75_255/0.9)] md:flex"><Plus className="size-4" />{tr("Add credit")}</button>
-        </div>
+        </div>}
       </ScreenHead>
-      <label className="mt-5 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-ink-soft transition-shadow focus-within:border-majorelle-bright/70 focus-within:ring-4 focus-within:ring-majorelle/25">
+      {s.customers.length > 0 && <label className="mt-5 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-ink-soft transition-shadow focus-within:border-majorelle-bright/70 focus-within:ring-4 focus-within:ring-majorelle/25">
         <Search className="size-4" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search a neighbour")} className="w-full bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-soft/70" />
-      </label>
+      </label>}
       {owing.length > 0 && <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-soft">{tr("Owing · {v0}", { v0: owing.length })}</p>}
       <ul className="mt-2 grid gap-2 @min-[620px]:grid-cols-2">
         {owing.map((c, idx) => {
@@ -358,9 +361,16 @@ function Book({ s, onOpen, onAdd }: { s: LiveState; onOpen: (id: string) => void
           </ul>
         </>
       )}
-      {list.length === 0 && <p className="mt-8 text-center text-[14px] text-ink-soft">{tr("No neighbour matches “{v0}”.", { v0: q })}</p>}
+      {s.customers.length === 0 ? (
+        <div className="glass mt-6 flex flex-col items-center rounded-[28px] px-6 py-10 text-center">
+          <motion.div initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", duration: 0.7, bounce: 0.35 }}><Mascot mood="wave" size={110} /></motion.div>
+          <h2 className="mt-4 text-[19px] font-semibold">{tr("Your karné is empty")}</h2>
+          <p className="mt-1.5 max-w-[340px] text-[14px] text-ink-soft">{tr("Add your first customer with the phone or email of their Deftar account. Then every line they take is signed by both of you.")}</p>
+          <PrimaryButton className="mt-5 w-auto px-6" onClick={() => setNewOpen(true)}><UserPlus className="size-4" />{tr("Add your first customer")}</PrimaryButton>
+        </div>
+      ) : list.length === 0 && <p className="mt-8 text-center text-[14px] text-ink-soft">{tr("No neighbour matches “{v0}”.", { v0: q })}</p>}
       <div className="h-20 md:hidden" aria-hidden />
-      <button onClick={() => onAdd()} className="press fixed bottom-[calc(96px+env(safe-area-inset-bottom))] end-4 z-30 grid size-16 place-items-center rounded-[22px] bg-gradient-to-br from-[#8a7bff] to-[#4433f0] text-white shadow-[0_18px_36px_-12px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.35)] md:hidden" aria-label={tr("Add to the karné")}><Plus className="size-7" /></button>
+      {s.customers.length > 0 && <button onClick={() => onAdd()} className="press fixed bottom-[calc(96px+env(safe-area-inset-bottom))] end-4 z-30 grid size-16 place-items-center rounded-[22px] bg-gradient-to-br from-[#8a7bff] to-[#4433f0] text-white shadow-[0_18px_36px_-12px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.35)] md:hidden" aria-label={tr("Add to the karné")}><Plus className="size-7" /></button>}
       <NewCustomerSheet open={newOpen} onClose={() => setNewOpen(false)} />
     </div>
   );
@@ -429,22 +439,36 @@ function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const tr = useT();
   const toast = useToast();
   const [f, setF] = useState({ contact: "", limit: "500" });
-  const [busy, setBusy] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const adding = useAction();
+  const check = checkContact(f.contact);
+  const shown = touched || check.state === "ok" ? check : check.state === "bad" ? check : { state: "empty" as const };
   // only registered Deftar customers: found by the phone or email of their account
   const submit = async () => {
-    setBusy(true);
-    const r = await api<{ name?: string }>("/api/stores/customers", { contact: latinDigits(f.contact.trim()), limit: parseAmount(f.limit) });
-    setBusy(false);
-    if (r.ok) { toast(tr("{v0} added to the karné", { v0: r.name ?? "" }), "ok"); fx.burst("success"); fx.react("happy"); setF({ contact: "", limit: "500" }); onClose(); }
-    else { fx.react("sad"); toast(tr(r.error ?? "Couldn't add"), "err"); }
+    setTouched(true);
+    if (check.state !== "ok") { await adding.run(async () => false); return; }
+    let name = "", err = "";
+    const ok = await adding.run(async () => {
+      const r = await api<{ name?: string }>("/api/stores/customers", { contact: latinDigits(f.contact.trim()), limit: parseAmount(f.limit) });
+      if (r.ok) { name = r.name ?? ""; return true; }
+      err = r.error ?? "Couldn't add"; return false;
+    });
+    if (ok) { toast(tr("{v0} added to the karné", { v0: name }), "ok"); fx.burst("success"); fx.react("happy"); setF({ contact: "", limit: "500" }); setTouched(false); onClose(); }
+    else if (err) { fx.react("sad"); toast(tr(err), "err"); }
   };
   return (
     <Sheet open={open} onClose={onClose} title={tr("New customer")}>
       <div className="space-y-3">
         <p className="text-[13px] text-ink-soft">{tr("Add a customer who has a Deftar account. Your shop appears in their app after the first purchase or credit.")}</p>
-        <Field label={tr("Their phone or email on Deftar")}><input className={inputCls} dir="ltr" autoComplete="off" value={f.contact} onChange={(e) => setF({ ...f, contact: e.target.value })} placeholder={tr("06… or name@email.com")} /></Field>
+        <div>
+          <Field label={tr("Their phone or email on Deftar")}>
+            <input className={inputCls} dir="ltr" autoComplete="off" value={f.contact} aria-describedby="nc-hint" aria-invalid={shown.state === "bad"}
+              onChange={(e) => setF({ ...f, contact: e.target.value })} onBlur={() => setTouched(true)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder={tr("06… or name@email.com")} />
+          </Field>
+          <FieldHint id="nc-hint" check={shown} />
+        </div>
         <Field label={tr("Credit limit (DH)")}><input className={inputCls} inputMode="decimal" value={f.limit} onChange={(e) => setF({ ...f, limit: e.target.value })} /></Field>
-        <PrimaryButton onClick={submit} disabled={busy || f.contact.trim().length < 6}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <UserPlus className="size-4" />}{tr("Add customer")}</PrimaryButton>
+        <ActionButton action={adding} onClick={submit} disabled={!f.contact.trim()} icon={<UserPlus className="size-4" />} doneLabel={tr("Added")}>{tr("Add customer")}</ActionButton>
       </div>
     </Sheet>
   );
@@ -482,11 +506,11 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
   const headroom = c ? c.limit - balanceOf(s, c.id) - pendingOf(s, c.id).reduce((t, x) => t + x.amount, 0) : 0;
   const over = !!c && total > headroom + 0.001;
 
+  const sending = useAction();
   const submit = async () => {
     if (!c || !lines.length) return;
-    setBusy(true);
-    const r = await live.send({ type: "addCredit", id: newId("e"), customerId: c.id, amount: total, lines, source: "manual" });
-    setBusy(false);
+    let r: Awaited<ReturnType<typeof live.send>> = { ok: false };
+    await sending.run(async () => { r = await live.send({ type: "addCredit", id: newId("e"), customerId: c.id, amount: total, lines, source: "manual" }); return r.ok; });
     if (r.ok) {
       toast(live.offline ? tr("Saved offline. {v0} signs when you're back online.", { v0: c.name.split(" ")[0] }) : tr("Receipt sent to {v0} to co-sign", { v0: c.name.split(" ")[0] }), "ok");
       fx.burst("success"); fx.react("happy", tr("Sent! Waiting for the signature."));
@@ -563,10 +587,10 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
           <span className={cn("min-w-0 text-[13px]", !purchase && over ? "font-semibold text-stamp-deep" : "text-ink-soft")}>{purchase ? tr("Pay now. No credit added.") : c ? tr("{v0} DH left under {v1}'s limit", { v0: Math.max(0, headroom).toFixed(2), v1: tr(c.name.split(" ")[0]) }) : tr("Choose who is buying")}</span>
           <DotMoney value={total} className="shrink-0 text-[22px]" color={over ? "#ff9a90" : "#ffffff"} />
         </div>
-        <PrimaryButton onClick={purchase ? generate : submit} disabled={(!purchase && (!c || over)) || !lines.length || busy}>
-          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4 rtl:-scale-x-100" />}
+        <ActionButton action={sending} onClick={purchase ? generate : submit} disabled={(!purchase && (!c || over)) || !lines.length || busy}
+          icon={busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4 rtl:-scale-x-100" />} doneLabel={tr("Sent for signature")}>
           {purchase ? tr("Generate payment QR") : c && lines.length ? tr("Send {v0} to {v1} to sign", { v0: dhs(total), v1: tr(c.name.split(" ")[0]) }) : tr("Pick a customer and items")}
-        </PrimaryButton>
+        </ActionButton>
         <p className="mt-2 text-center text-[12px] text-ink-soft">{purchase ? tr("A new QR for this basket. Valid for 10 minutes. Paid only once.") : <>{c ? tr(c.name.split(" ")[0]) : tr("The customer")} {tr("sees this exact receipt and must approve it.")}</>}</p>
       </div>
     </Sheet>

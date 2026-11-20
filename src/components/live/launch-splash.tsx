@@ -8,6 +8,8 @@ import { DotMatrix, Mascot, Symbiote } from "./fx2";
 const ease = [0.22, 1, 0.36, 1] as const;
 /** Set once the opening animation has played in this app launch (a tab, or one run of the installed app). */
 export const LAUNCH_KEY = "dafter-launched";
+const START_KEY = "dafter-launch-start";
+const SPLASH_MS = 1700;
 export function markLaunched() { try { sessionStorage.setItem(LAUNCH_KEY, "1"); } catch { /* private mode */ } }
 
 /** The opening animation: Dafti waves, DEFTAR lights up, the tagline, a loading bar. */
@@ -45,13 +47,21 @@ export function LaunchSplash() {
     let played = false;
     try { played = sessionStorage.getItem(LAUNCH_KEY) === "1"; } catch { /* ignore */ }
     if (played) { setShow(false); return; }
-    // counted as played only once it has been seen in full: a page that redirects right away (signed out on /c)
-    // leaves it for the next page to play
-    const t = window.setTimeout(() => { markLaunched(); setShow(false); }, 1700);
+    // one animation per launch, even across a redirect (signed out on /m -> /login): the next page continues it from
+    // where it was instead of starting over, and it counts as played once it has run its full length
+    let start = Date.now();
+    try {
+      const prev = Number(sessionStorage.getItem(START_KEY));
+      if (prev && Date.now() - prev < 4000) start = prev; else sessionStorage.setItem(START_KEY, String(start));
+    } catch { /* ignore */ }
+    const left = SPLASH_MS - (Date.now() - start);
+    if (left < 250) { markLaunched(); setShow(false); return; }
+    const t = window.setTimeout(() => { markLaunched(); setShow(false); }, left);
     return () => window.clearTimeout(t);
   }, []);
   return <AnimatePresence>{show && <SplashScreen />}</AnimatePresence>;
 }
 
-/** Runs in <head> before the first paint: hides the splash if it already played in this launch. */
-export const LAUNCH_HEAD_SCRIPT = `try{if(sessionStorage.getItem("${LAUNCH_KEY}")==="1")document.documentElement.setAttribute("data-launched","")}catch(e){}`;
+/** Runs in <head> before the first paint: hides the splash if it already played in this launch, */
+// also when this page was reached by a redirect after most of the animation already ran on the previous page
+export const LAUNCH_HEAD_SCRIPT = `try{var s=sessionStorage,t=+s.getItem("${START_KEY}");if(s.getItem("${LAUNCH_KEY}")==="1"||(t&&Date.now()-t>${SPLASH_MS - 250}))document.documentElement.setAttribute("data-launched","")}catch(e){}`;

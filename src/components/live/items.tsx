@@ -14,7 +14,7 @@ import { newId, useLive } from "@/lib/live/client";
 import { publishedItems, type LiveState, type StoreItem } from "@/lib/live/model";
 import { fmtNum } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { Field, inputCls, PrimaryButton, Rise, ScreenHead, Sheet, useToast } from "./kit";
+import { ActionButton, Field, inputCls, PrimaryButton, Rise, ScreenHead, Sheet, undoToast, useAction, useToast } from "./kit";
 import { ProductPhoto } from "./shop-photo";
 import { fx } from "./fx2";
 
@@ -49,7 +49,21 @@ const Chip = ({ tone, children }: { tone: "mint" | "saffron" | "ink" | "stamp"; 
 export function OwnerItems({ s }: { s: LiveState }) {
   const tr = useT();
   const [editing, setEditing] = useState<StoreItem | "new" | null>(null);
-  const items = s.items ?? [];
+  // optimistic delete: the item disappears at once; it is really deleted after 5 s unless Undo is pressed
+  const [hidden, setHidden] = useState<string[]>([]);
+  const ownerLive = useLive();
+  const ownerToast = useToast();
+  const deleteWithUndo = (it: StoreItem) => {
+    setHidden((h) => [...h, it.id]);
+    undoToast(tr("{v0} deleted", { v0: it.name }), tr("Undo"),
+      async () => {
+        const r = await ownerLive.send({ type: "deleteItem", id: it.id });
+        if (!r.ok) ownerToast(tr(r.error ?? "Couldn't delete"), "err");
+        setHidden((h) => h.filter((x) => x !== it.id));
+      },
+      () => { setHidden((h) => h.filter((x) => x !== it.id)); ownerToast(tr("{v0} is back", { v0: it.name }), "ok"); });
+  };
+  const items = (s.items ?? []).filter((i) => !hidden.includes(i.id));
   const live = items.filter((i) => i.status === "published").length;
   return (
     <div className="mx-auto max-w-4xl">
@@ -79,12 +93,12 @@ export function OwnerItems({ s }: { s: LiveState }) {
           </ul>
         )}
       </Rise>
-      <ItemSheet item={editing} onClose={() => setEditing(null)} />
+      <ItemSheet item={editing} onClose={() => setEditing(null)} onDelete={deleteWithUndo} />
     </div>
   );
 }
 
-function ItemSheet({ item, onClose }: { item: StoreItem | "new" | null; onClose: () => void }) {
+function ItemSheet({ item, onClose, onDelete }: { item: StoreItem | "new" | null; onClose: () => void; onDelete: (it: StoreItem) => void }) {
   const tr = useT();
   const live = useLive();
   const toast = useToast();
@@ -94,8 +108,7 @@ function ItemSheet({ item, onClose }: { item: StoreItem | "new" | null; onClose:
   const [image, setImage] = useState<string | undefined>();
   const [preview, setPreview] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const saving = useAction();
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -105,7 +118,7 @@ function ItemSheet({ item, onClose }: { item: StoreItem | "new" | null; onClose:
     /* eslint-disable react-hooks/set-state-in-effect */
     setId(it?.id ?? newId("i"));
     setF({ name: it?.name ?? "", price: it ? String(it.price) : "", description: it?.description ?? "", stock: it?.stock != null ? String(it.stock) : "", tracked: it ? it.stock !== null : false });
-    setImage(it?.image); setPreview(undefined); setConfirmDelete(false);
+    setImage(it?.image); setPreview(undefined);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [item]);
 
@@ -125,20 +138,15 @@ function ItemSheet({ item, onClose }: { item: StoreItem | "new" | null; onClose:
   };
 
   const save = async (status: StoreItem["status"]) => {
-    setBusy(true);
-    const r = await live.send({ type: "saveItem", id, name: f.name, price: parseAmount(f.price), description: f.description, image, stock: f.tracked ? Math.max(0, Math.round(parseAmount(f.stock || "0"))) : null, status });
-    setBusy(false);
-    if (!r.ok) { toast(tr(r.error ?? "Error"), "err"); fx.react("sad"); return; }
+    let msg = "";
+    const ok = await saving.run(async () => {
+      const r = await live.send({ type: "saveItem", id, name: f.name, price: parseAmount(f.price), description: f.description, image, stock: f.tracked ? Math.max(0, Math.round(parseAmount(f.stock || "0"))) : null, status });
+      if (!r.ok) { msg = r.error ?? "Error"; return false; }
+      return true;
+    });
+    if (!ok) { toast(tr(msg), "err"); fx.react("sad"); return; }
     toast(status === "published" ? tr("{v0} is live for your customers", { v0: f.name }) : tr("{v0} saved as a draft", { v0: f.name }), "ok");
     if (status === "published") { fx.burst("success"); fx.react("happy"); }
-    onClose();
-  };
-  const remove = async () => {
-    setBusy(true);
-    const r = await live.send({ type: "deleteItem", id });
-    setBusy(false);
-    if (!r.ok) { toast(tr(r.error ?? "Error"), "err"); return; }
-    toast(tr("Item deleted"), "info");
     onClose();
   };
 
@@ -177,22 +185,14 @@ function ItemSheet({ item, onClose }: { item: StoreItem | "new" | null; onClose:
           </AnimatePresence>
         </div>
         <div className="grid grid-cols-2 gap-2 pt-1">
-          <button onClick={() => save("draft")} disabled={!valid || busy} className="press flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] py-3.5 text-[14px] font-semibold disabled:opacity-40">
+          <button onClick={() => save("draft")} disabled={!valid || saving.busy} className="press flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] py-3.5 text-[14px] font-semibold disabled:opacity-40">
             {existing?.status === "published" ? <EyeOff className="size-4" /> : <Upload className="size-4" />}{existing?.status === "published" ? tr("Unpublish") : tr("Save draft")}
           </button>
-          <PrimaryButton onClick={() => save("published")} disabled={!valid || busy}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4 rtl:-scale-x-100" />}{existing?.status === "published" ? tr("Save") : tr("Publish")}</PrimaryButton>
+          <ActionButton action={saving} onClick={() => save("published")} disabled={!valid} icon={<Send className="size-4 rtl:-scale-x-100" />} doneLabel={tr("Saved")}>{existing?.status === "published" ? tr("Save") : tr("Publish")}</ActionButton>
         </div>
-        {existing && (!confirmDelete ? (
-          <button onClick={() => setConfirmDelete(true)} className="press flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[13px] font-semibold text-stamp-deep"><Trash2 className="size-4" />{tr("Delete item")}</button>
-        ) : (
-          <div role="alertdialog" aria-label={tr("Delete item")} className="rounded-2xl border border-stamp/40 bg-stamp-soft p-3 text-[13px]">
-            <p className="font-semibold text-stamp-deep">{tr("Delete {v0} for good?", { v0: existing.name })}</p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button onClick={remove} disabled={busy} className="rounded-xl bg-stamp px-3 py-2 font-semibold text-white">{tr("Delete")}</button>
-              <button onClick={() => setConfirmDelete(false)} className="rounded-xl border border-white/15 px-3 py-2 font-semibold">{tr("Cancel")}</button>
-            </div>
-          </div>
-        ))}
+        {existing && (
+          <button onClick={() => { onDelete(existing); onClose(); }} className="press flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[13px] font-semibold text-stamp-deep"><Trash2 className="size-4" />{tr("Delete item")}</button>
+        )}
       </div>
     </Sheet>
   );

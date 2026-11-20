@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { InstallApp } from "@/components/install-app";
 import { Wordmark } from "@/components/dafter/ui";
 import { useLive } from "@/lib/live/client";
-import { inputCls, PrimaryButton, useNow } from "./kit";
+import { FieldHint, inputCls, PrimaryButton, useNow } from "./kit";
+import { checkEmail, checkPhone } from "@/lib/contact-check";
 import { PinPad } from "./customer";
 import { api, fetchMe, type Me, type Preview } from "./auth-client";
 import { fingerprintAvailable, registerFingerprint, savedPasskeys, signInWithFingerprint, type SavedPasskey } from "./passkey-client";
@@ -255,7 +256,9 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     else if (step === "profile") setStep("enter");
     else { setStep("roles"); setRole(null); }
   };
-  const valid = channel === "email" ? /^\S+@\S+\.\S+$/.test(target.trim()) : target.replace(/\D/g, "").length >= 9;
+  // live check: the button only wakes up for a real Moroccan mobile (06 / 07, +212) or a real email
+  const check = channel === "email" ? checkEmail(target) : checkPhone(target);
+  const valid = check.state === "ok";
 
   // Dafti's mood and line follow the flow
   const mood: MascotMood = ok ? "happy" : err ? "sad" : busy ? "think" : step === "roles" ? "wave" : step === "code" ? "think" : "idle";
@@ -389,6 +392,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                         <input autoFocus dir="ltr" value={target} onChange={(e) => setTarget(e.target.value)} inputMode={channel === "phone" ? "tel" : "email"} autoComplete={channel === "phone" ? "tel" : "email"} placeholder={channel === "phone" ? "6 / 7 12 34 56 78" : tr("you@example.com")} className="w-full min-w-0 bg-transparent py-3.5 text-[17px] outline-none placeholder:text-ink-soft/50 rtl:text-end" onKeyDown={(e) => e.key === "Enter" && valid && sendCode()} />
                       </div>
                     </label>
+                    {!err && <FieldHint check={check} />}
                     {err && <ErrLine text={tr(err)} />}
                     <PrimaryButton className="mt-4" disabled={!valid || busy} onClick={sendCode}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowRight className="size-4 rtl:rotate-180" />}{tr("Send me a code")}</PrimaryButton>
                     <button disabled={!valid} onClick={() => { setStep("pin"); setPin(""); setErr(""); }} className="press mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[14px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40"><KeyRound className="size-4" />{tr("I already have a PIN")}</button>

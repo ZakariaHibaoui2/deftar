@@ -290,3 +290,11 @@ html[lang="ar"] .app-modern [class*="tracking-"] { letter-spacing: 0 !important;
 
 /* the opening animation already played in this app launch: never draw it again */
 html[data-launched] .launch-splash { display: none !important; }
+
+/* skeleton shimmer: a soft light sweep across placeholder blocks */
+.skeleton { position: relative; overflow: hidden; background: rgb(255 255 255 / 0.055); }
+.skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.075) 45%, rgb(138 123 255 / 0.10) 55%, transparent);
+  animation: skeleton-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+@keyframes skeleton-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .skeleton::after { animation: none; display: none; } }

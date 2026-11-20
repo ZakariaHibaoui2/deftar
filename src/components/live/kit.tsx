@@ -550,3 +550,82 @@ export function Tilt3D({ children, className, max = 9, round = "rounded-[28px]" 
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Micro-interactions: loading -> success button, live field hint, shimmer skeleton, undo toast */
+/* ------------------------------------------------------------------ */
+
+export type ActionState = "idle" | "busy" | "done" | "error";
+
+/**
+ * Runs an action and shows its outcome on the button: a spinner while it works, then a drawn tick (success) or a
+ * short shake (failure). `run` resolves after the tick has been seen, so a sheet can close right after.
+ */
+export function useAction() {
+  const [state, setState] = useState<ActionState>("idle");
+  const [shake, setShake] = useState(0);
+  const run = useCallback(async (fn: () => Promise<boolean>) => {
+    setState("busy");
+    let ok = false;
+    try { ok = await fn(); } catch { ok = false; }
+    if (ok) {
+      setState("done");
+      await new Promise((r) => window.setTimeout(r, 650));
+      window.setTimeout(() => setState("idle"), 400);
+    } else {
+      setState("error"); setShake((n) => n + 1);
+      window.setTimeout(() => setState("idle"), 700);
+    }
+    return ok;
+  }, []);
+  return { state, shake, run, busy: state === "busy" || state === "done" };
+}
+
+/** The primary button, aware of an action's state (see useAction). */
+export function ActionButton({ action, icon, children, doneLabel, className, disabled, ...p }:
+  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> & { action: { state: ActionState; shake: number }; icon?: ReactNode; children: ReactNode; doneLabel?: ReactNode }) {
+  const t = useT();
+  const { state, shake } = action;
+  return (
+    <motion.div key={shake} animate={shake ? { x: [0, -9, 8, -6, 4, 0] } : undefined} transition={{ duration: 0.38 }}>
+      <PrimaryButton {...p} disabled={disabled || state === "busy" || state === "done"} aria-live="polite"
+        className={cn(className, state === "done" && "from-[#3fe0b6] to-[#11a884] !opacity-100 shadow-[0_16px_34px_-14px_rgb(25_211_162/0.9)]", state === "error" && "from-[#ff7a6e] to-[#e2483c]")}>
+        {state === "busy" ? <span className="size-4 animate-spin rounded-full border-2 border-white/35 border-t-white" aria-hidden /> :
+          state === "done" ? (
+            <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
+              <motion.path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"
+                initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.35, ease: [0.65, 0, 0.35, 1] }} />
+            </svg>
+          ) : icon}
+        <span>{state === "done" ? (doneLabel ?? t("Done")) : children}</span>
+      </PrimaryButton>
+    </motion.div>
+  );
+}
+
+/** One quiet line under a field: what's still needed while typing, a tick when it's right, a clear fix when wrong. */
+export function FieldHint({ check, id }: { check: { state: "empty" | "typing" | "ok" | "bad"; message?: string; vars?: Record<string, string> }; id?: string }) {
+  const t = useT();
+  if (check.state === "empty" || !check.message) return <p id={id} className="mt-1.5 min-h-[18px]" />;
+  const tone = check.state === "ok" ? "text-mint" : check.state === "bad" ? "text-stamp-deep" : "text-ink-soft";
+  return (
+    <motion.p id={id} key={check.state} initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}
+      role={check.state === "bad" ? "alert" : "status"} className={cn("mt-1.5 flex min-h-[18px] items-center gap-1.5 text-[12.5px] font-medium", tone)}>
+      {check.state === "ok" && <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" aria-hidden><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /></svg>}
+      {check.state === "bad" && <span aria-hidden className="grid size-3.5 shrink-0 place-items-center rounded-full bg-stamp-deep text-[9px] font-bold text-white">!</span>}
+      <span dir="auto">{t(check.message, check.vars)}</span>
+    </motion.p>
+  );
+}
+
+/** Placeholder block with a moving shimmer (reduced motion: a still block). */
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cn("skeleton rounded-2xl", className)} />;
+}
+
+/** A toast with an Undo button: `commit` runs after `ms` unless Undo is pressed (then `undo` runs instead). */
+export function undoToast(text: string, undoLabel: string, commit: () => void, undo: () => void, ms = 5000) {
+  let undone = false;
+  const timer = window.setTimeout(() => { if (!undone) commit(); }, ms);
+  sonner(text, { duration: ms, action: { label: undoLabel, onClick: () => { undone = true; window.clearTimeout(timer); undo(); } } });
+}
