@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04          # same OS and CPU as the VM (Ubuntu 24.04, x86_64): native modules (sharp) match
     if: ${{ !inputs.rollback }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
