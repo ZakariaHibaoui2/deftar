@@ -35,15 +35,26 @@ class Server:
     def __exit__(self, *a): self.stop()
 
 
-def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None, fingerprint_offer=False):
+def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None, fingerprint_offer=False, docs=None):
     """role: 'customer' | 'shop'. Goes through phone → 6-digit code → name + PIN, exactly like a person.
-    The fingerprint offer (shown when the machine has a sensor, e.g. Windows Hello) is skipped unless asked for."""
+    The fingerprint offer (shown when the machine has a sensor, e.g. Windows Hello) is skipped unless asked for.
+    Shop owners first see the optional legal-documents step: skipped, unless docs={'cin'|'rc'|'tp': file path}."""
     if not fingerprint_offer:
         page.context.add_init_script("try { localStorage.setItem('dafter-fp-declined', '*') } catch (e) {}")
     # the opening animation is covered by tests/splash-launch.py; other tests skip it
     page.context.add_init_script("try { sessionStorage.setItem('dafter-launched', '1') } catch (e) {}")
     page.goto(f"{base}/login?lang={lang}"); page.wait_for_timeout(2200)
     page.get_by_role("button", name=re.compile("I'm a customer" if role == "customer" else "I run a shop")).click(); page.wait_for_timeout(500)
+    if role == "shop":
+        skip = page.get_by_role("button", name=re.compile("Skip for now"))
+        if skip.count():
+            if docs:
+                for kind, path in docs.items():
+                    page.locator(f"[data-doc='{kind}'] input[type=file]").set_input_files(path)
+                page.get_by_role("button", name=re.compile("^Continue")).click()
+            else:
+                skip.click()
+            page.wait_for_timeout(500)
     if email:
         page.get_by_role("button", name=re.compile("^Email")).click(); page.wait_for_timeout(300)
         page.locator("input[inputmode=email]").fill(email)

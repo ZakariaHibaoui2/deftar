@@ -5,6 +5,7 @@ import { clearCookie } from "@/lib/auth/session";
 import { mutate, read } from "@/lib/auth/store";
 import { accountHolds, eraseFromLedgers } from "@/lib/live/server-store";
 import { forgetNotifications, sendEmailNow } from "@/lib/notify/service";
+import { deleteShopDocs } from "@/lib/shop-docs/storage";
 
 /** GET → can this account be deleted now? (no money owed, nothing to sign, no money held) and, if not, why. */
 export async function GET(req: Request) {
@@ -40,6 +41,7 @@ export async function POST(req: Request) {
     try { await sendEmailNow(user.email, "security", { what: "account_deleted", at: Date.now() }, user.lang ?? "ar"); } catch { /* best effort */ }
   }
   await eraseFromLedgers(user);
+  await deleteShopDocs(user.id);
   forgetNotifications([user.customerId ?? "", user.id]);
   await mutate((d) => {
     d.users = d.users.filter((u) => u.id !== user.id);

@@ -4,7 +4,8 @@ import { digitsOnly } from "@/lib/digits";
 import { useT, LangSwitch, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Fingerprint, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, CircleCheck, FileText, Fingerprint, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, Upload, UserRound, X } from "lucide-react";
+import { DOC_ACCEPT, DOC_INFO, DOC_KINDS, DOC_MAX_BYTES, type DocKind } from "@/lib/shop-docs/kinds";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { InstallApp } from "@/components/install-app";
@@ -20,7 +21,7 @@ import { LoopVideo, MEDIA } from "./media";
 import { markLaunched, SplashScreen } from "./launch-splash";
 
 type Role = "customer" | "shop" | "admin";
-type Step = "roles" | "enter" | "code" | "profile" | "pin" | "newpin" | "open-shop" | "admin" | "fp-offer";
+type Step = "roles" | "docs" | "enter" | "code" | "profile" | "pin" | "newpin" | "open-shop" | "admin" | "fp-offer";
 const ease = [0.16, 1, 0.3, 1] as const;
 
 /** kept for older imports; sessions now live in a secure server cookie */
@@ -82,6 +83,16 @@ const ROLES: { id: Role; title: string; sub: string; icon: typeof Store; hero: s
 
 /** "Not now" for fingerprint, remembered per account on this phone ("*" = never ask, used by tests). */
 const FP_NO = "dafter-fp-declined";
+// legal documents: once all 3 went up from this device, the optional "Make your store recognized" step stops showing
+const DOCS_KEY = "dafter-shop-docs";
+function docsSent(): boolean {
+  try { return localStorage.getItem(DOCS_KEY) === "all"; } catch { return false; }
+}
+function markDocsSent() {
+  try { localStorage.setItem(DOCS_KEY, "all"); } catch { /* private mode: the step simply shows again */ }
+}
+type DocPick = { file: File; sent?: boolean };
+
 function declinedFp(uid: string): boolean {
   try {
     const v = localStorage.getItem(FP_NO);
@@ -137,11 +148,14 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   const [ok, setOk] = useState(false);
   const [next, setNext] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
+  // optional legal documents (shop owners): picked before sign-in, uploaded once the shop exists
+  const [docs, setDocs] = useState<Partial<Record<DocKind, DocPick>>>({});
+  const [docsDest, setDocsDest] = useState<string | null>(null);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const r = q.get("role") as Role | null;
-    if (r === "customer" || r === "shop") { setRole(r); setStep("enter"); }
+    if (r === "customer" || r === "shop") { setRole(r); setStep(r === "shop" && !docsSent() ? "docs" : "enter"); }
     if (r === "admin") { setRole(r); setStep("admin"); }
     setNext(q.get("next"));
     if (q.get("deleted") === "1") setDeleted(true);
@@ -195,7 +209,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   const signedIn = async () => {
     if (role !== "shop") return finish("/c");
     const m = await fetchMe();
-    if (m.shop) return finish("/m");
+    if (m.shop) return afterShop("/m");
     // every shop account runs its own shop: the first time, open it
     setName((v) => v || m.user?.name || ""); setStep("open-shop"); setBusy(false);
   };
@@ -203,7 +217,38 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     setBusy(true); setErr("");
     const r = await live.send({ type: "openShop", name: shopName, city, owner: name, ownerUid: "" });
     if (!r.ok) return fail(r.error);
-    finish("/m");
+    afterShop("/m");
+  };
+  // the shop exists now: send the documents picked before sign-in (if any), then continue
+  const afterShop = async (dest: string) => {
+    const todo = DOC_KINDS.filter((k) => docs[k] && !docs[k]!.sent);
+    if (!todo.length) return finish(dest);
+    setBusy(true); setErr("");
+    const sentNow = new Set<DocKind>();
+    for (const k of todo) {
+      const fd = new FormData();
+      fd.append("kind", k); fd.append("file", docs[k]!.file);
+      const r = await fetch("/api/shop/documents", { method: "POST", body: fd, credentials: "same-origin" })
+        .then((x) => x.json() as Promise<{ ok: boolean; error?: string }>)
+        .catch(() => ({ ok: false, error: "Upload failed. Check your connection" }));
+      if (!r.ok) {
+        // signed in already: stay on the documents screen so they can fix the file, or skip
+        setDocsDest(dest); setStep("docs"); setBusy(false);
+        setErr(`${tr(DOC_INFO[k].title)}: ${tr(r.error ?? "Upload failed")}`); fx.react("sad");
+        return;
+      }
+      sentNow.add(k);
+      setDocs((v) => ({ ...v, [k]: { ...v[k]!, sent: true } }));
+    }
+    if (DOC_KINDS.every((k) => docs[k]?.sent || sentNow.has(k))) markDocsSent();
+    finish(dest);
+  };
+  const pickDoc = (k: DocKind, f: File | null | undefined) => {
+    setErr("");
+    if (!f) return;
+    if (f.size > DOC_MAX_BYTES) { setErr(`${tr(DOC_INFO[k].title)}: ${tr("The file is too large (8 MB max)")}`); return; }
+    if (!/^image\/|^application\/pdf$/.test(f.type) && !/\.(pdf|jpe?g|png|webp|heic|heif)$/i.test(f.name)) { setErr(`${tr(DOC_INFO[k].title)}: ${tr("Use a photo (JPG, PNG, WebP, HEIC) or a PDF")}`); return; }
+    setDocs((v) => ({ ...v, [k]: { file: f } }));
   };
   const adminLogin = async () => {
     setBusy(true); setErr("");
@@ -254,6 +299,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     setErr(""); setPin(""); setCode("");
     if (step === "code" || step === "pin" || step === "newpin") { setResetting(false); setStep("enter"); }
     else if (step === "profile") setStep("enter");
+    else if (step === "enter" && role === "shop" && !docsSent()) setStep("docs");
     else { setStep("roles"); setRole(null); }
   };
   // live check: the button only wakes up for a real Moroccan mobile (06 / 07, +212) or a real email
@@ -272,6 +318,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
       profile: tr("Nice to meet you! Pick a name and a secret PIN."),
       pin: tr("Type your 4-digit PIN."),
       "open-shop": tr("Last step: tell your customers who you are."),
+      docs: tr("Optional: show your papers so customers and lenders trust your shop."),
       admin: tr("Operations team only."),
     } as Record<Step, string>)[step];
 
@@ -331,7 +378,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
           <div className="glass-strong relative mt-5 rounded-[30px] p-5 sm:p-6 lg:mt-0">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={step} initial={{ opacity: 0, y: 14, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -8, filter: "blur(4px)" }} transition={{ duration: 0.28, ease }}>
-                {step !== "roles" && <button onClick={back} className="press mb-4 flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[13px] font-semibold text-majorelle-bright"><ArrowLeft className="size-4 rtl:rotate-180" />{tr("Back")}</button>}
+                {step !== "roles" && !(step === "docs" && docsDest) && <button onClick={back} className="press mb-4 flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[13px] font-semibold text-majorelle-bright"><ArrowLeft className="size-4 rtl:rotate-180" />{tr("Back")}</button>}
 
                 {step === "roles" && (
                   <>
@@ -356,7 +403,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     <ul className="mt-5 grid gap-3">
                       {ROLES.map((r, i) => (
                         <motion.li key={r.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 + i * 0.06, duration: 0.45, ease }}>
-                          <button onClick={() => { setRole(r.id); setStep("enter"); setErr(""); fx.react("happy"); }}
+                          <button onClick={() => { setRole(r.id); setStep(r.id === "shop" && !docsSent() ? "docs" : "enter"); setErr(""); fx.react("happy"); }}
                             className={cn("press group relative flex w-full items-center gap-4 overflow-hidden rounded-[24px] p-4 text-start shadow-[0_22px_44px_-26px_rgb(0_0_0/0.9),inset_0_1px_0_rgb(255_255_255/0.25)]", r.hero, r.ink)}>
                             <span aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.12]" />
                             <span className="relative grid size-14 shrink-0 place-items-center rounded-2xl bg-white/20 shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] backdrop-blur transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105"><r.icon className="size-7" /></span>
@@ -370,6 +417,48 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                       <span className="flex items-center gap-1.5"><Lock className="size-3.5" />{tr("Secured by one-time codes and your PIN")}</span>
                       <button onClick={() => { setRole("admin"); setStep("admin"); setErr(""); }} className="shrink-0 font-semibold text-ink-soft underline-offset-4 hover:text-ink hover:underline">{tr("Admin console")}</button>
                     </div>
+                  </>
+                )}
+
+                {step === "docs" && (
+                  <>
+                    <span className="hero-saffron grid size-14 place-items-center rounded-2xl text-[#2a1200] shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]"><BadgeCheck className="size-7" /></span>
+                    <h1 className="mt-4 text-[28px] font-semibold leading-tight tracking-[-0.045em]">{tr("Make your store recognized!")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Optional. Add the 3 papers that show your shop operates legally in Morocco. Recognized stores earn more trust from customers and lenders.")}</p>
+                    <div className="mt-5 space-y-2.5">
+                      {DOC_KINDS.map((k) => {
+                        const d = docs[k];
+                        return (
+                          <div key={k} data-doc={k} className={cn("rounded-2xl border bg-white/[0.05] p-3.5 transition-colors focus-within:border-majorelle-bright/70 focus-within:ring-4 focus-within:ring-majorelle/25", d ? "border-[#5cf0c8]/40" : "border-white/10")}>
+                            <div className="flex items-start gap-3">
+                              <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", d ? "bg-[#5cf0c8]/15 text-[#5cf0c8]" : "bg-white/[0.07] text-ink-soft")}>{d ? <CircleCheck className="size-5" /> : <FileText className="size-5" />}</span>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[15px] font-semibold leading-snug">{tr(DOC_INFO[k].title)}</p>
+                                {d
+                                  ? <p className="mt-0.5 truncate text-[12.5px] text-ink-soft" dir="ltr">{d.file.name} · {d.file.size < 1024 * 1024 ? `${Math.max(1, Math.round(d.file.size / 1024))} KB` : `${(d.file.size / 1024 / 1024).toFixed(1)} MB`}{d.sent ? ` · ${tr("Sent")}` : ""}</p>
+                                  : <p className="mt-0.5 text-[12.5px] text-ink-soft">{tr(DOC_INFO[k].sub)}</p>}
+                              </div>
+                              {d && !d.sent && !busy && (
+                                <button type="button" onClick={() => setDocs((v) => { const n = { ...v }; delete n[k]; return n; })} aria-label={tr("Remove")} className="press grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-white/[0.08] hover:text-ink"><X className="size-4" /></button>
+                              )}
+                            </div>
+                            {!d?.sent && (
+                              <label className={cn("press mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-[14px] font-semibold", d ? "bg-white/[0.06] text-ink-soft" : "bg-majorelle/20 text-majorelle-bright", busy && "pointer-events-none opacity-50")}>
+                                <Upload className="size-4" />{d ? tr("Change file") : tr("Upload photo or PDF")}
+                                <input type="file" accept={DOC_ACCEPT} className="sr-only" disabled={busy} onChange={(e) => { pickDoc(k, e.target.files?.[0]); e.target.value = ""; }} />
+                              </label>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-3 flex items-start gap-1.5 text-[12.5px] text-ink-soft"><Lock className="mt-0.5 size-3.5 shrink-0" />{tr("Encrypted on our server and used only to verify your store. JPG, PNG, HEIC or PDF, 8 MB max each.")}</p>
+                    {err && <ErrLine text={err} />}
+                    <PrimaryButton className="mt-4" disabled={busy || !DOC_KINDS.some((k) => docs[k] && !docs[k]!.sent)} onClick={() => { setErr(""); if (docsDest) afterShop(docsDest); else setStep("enter"); }}>
+                      {busy ? <LoaderCircle className="size-4 animate-spin" /> : docsDest ? <Upload className="size-4" /> : <ArrowRight className="size-4 rtl:rotate-180" />}{docsDest ? tr("Upload and continue") : tr("Continue")}
+                    </PrimaryButton>
+                    <button type="button" disabled={busy} onClick={() => { setErr(""); if (docsDest) finish(docsDest); else { setDocs({}); setStep("enter"); } }} className="press mt-2 w-full rounded-2xl py-3 text-[15px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40">{tr("Skip for now")}</button>
+                    {!docsDest && Object.keys(docs).length > 0 && <p className="text-center text-[12.5px] text-ink-soft">{tr("They'll be sent right after you sign in.")}</p>}
                   </>
                 )}
 
