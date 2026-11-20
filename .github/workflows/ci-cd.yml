@@ -62,7 +62,7 @@ jobs:
     environment: { name: production, url: "https://deftar-aui.duckdns.org" }
     concurrency: { group: production-deploy, cancel-in-progress: false }   # a second push waits for the first
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: dafter-release }
       - name: SSH setup (pinned host key, key from secrets)
         run: |
