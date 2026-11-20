@@ -1,6 +1,7 @@
 "use client";
 
 import { DeleteAccount } from "./delete-account";
+import { SecurityCard } from "./security-card";
 
 import { useT } from "@/lib/i18n";
 
@@ -98,6 +99,7 @@ export function ProfileSheet({ open, onClose, me, refresh }: { open: boolean; on
                   </div>
                 </>
               )}
+              <SecurityCard className="bg-white/[0.03]" />
               <DeleteAccount role="customer" />
             </div>
           )}

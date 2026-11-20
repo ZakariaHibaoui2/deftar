@@ -25,6 +25,12 @@ export type User = {
   passkeys?: import("./passkey").Passkey[];
   cards: Card[];
   createdAt: number;
+  /** signed-in devices (the session cookie carries one of these ids) */
+  sessions?: import("./devices").DeviceRecord[];
+  /** sign-in history shown to the person */
+  events?: import("./devices").AuthEvent[];
+  /** "sign out other devices": session cookies issued before this (or without a device id) stop working */
+  sessionsResetAt?: number;
 };
 
 export type PublicUser = Pick<User, "id" | "name" | "email" | "phone" | "emailVerified" | "phoneVerified" | "customerId" | "cards"> & { hasPin: boolean };

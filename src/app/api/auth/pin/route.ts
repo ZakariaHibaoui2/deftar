@@ -35,6 +35,6 @@ export async function POST(req: Request) {
   await ensureCustomer(user, String(b.data.pin));
   mail({ uid: user.id }, "security", { what: "signin", detail: "PIN", at: Date.now() }, `signin:${user.id}:${Date.now()}`);
   if (user.phoneVerified) enableSmsForPhoneAccount(user.customerId, user.phone, user.lang ?? "ar");
-  const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
+  const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId }, { method: "pin", pin: true });
   return json({ ok: true, user: toPublic(user) }, 200, cookie);
 }

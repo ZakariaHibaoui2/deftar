@@ -21,6 +21,7 @@ import { useRequireRole } from "./login";
 import { logout, api, useBackButtonLogout } from "./auth-client";
 import { DeleteAccount } from "./delete-account";
 import { DemoCard } from "./demo-card";
+import { SecurityCard } from "./security-card";
 import { CheckoutQR } from "./checkout";
 import { TransactionDatabase } from "./transactions";
 import { DotMatrix, fx, Mascot, SnowGlobe } from "./fx2";
@@ -81,7 +82,7 @@ function Merchant() {
 
   return (
     <AppShell
-      tabs={tabs} tab={tab} onTab={setTab} title={`${tr("Shop app")}${s?.merchant.name ? ` · ${s.merchant.name}` : ""}`} onLogout={() => logout("staff")}
+      wide tabs={tabs} tab={tab} onTab={setTab} title={`${tr("Shop app")}${s?.merchant.name ? ` · ${s.merchant.name}` : ""}`} onLogout={() => logout("staff")}
       status={<ConnectionPill connected={live.connected} offline={live.offline} queued={live.queued} onToggle={() => live.setForcedOffline(!live.forcedOffline)} />}
     >
       {!s ? (
@@ -311,7 +312,7 @@ function Book({ s, onOpen, onAdd }: { s: LiveState; onOpen: (id: string) => void
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search a neighbour")} className="w-full bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-soft/70" />
       </label>}
       {owing.length > 0 && <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-soft">{tr("Owing · {v0}", { v0: owing.length })}</p>}
-      <ul className="mt-2 grid gap-2 @min-[620px]:grid-cols-2">
+      <ul className="mt-2 grid gap-2 @min-[620px]:grid-cols-2 @min-[940px]:grid-cols-3">
         {owing.map((c, idx) => {
           const b = balanceOf(s, c.id);
           const pend = pendingOf(s, c.id);
@@ -789,9 +790,13 @@ function Grow({ s }: { s: LiveState }) {
         <Rise i={3}><ScoreCoach s={s} /></Rise>
         <Rise i={4}><Restock s={s} /></Rise>
       </div>
-      <DemoCard />
-      <ConsoleCodeCard />
-      <div className="glass mt-6 rounded-[30px] p-3"><DeleteAccount role="shop" /></div>
+      {/* settings cards: side by side on a laptop, stacked on a phone */}
+      <div className="grid items-start @min-[900px]:grid-cols-2 @min-[900px]:gap-x-5">
+        <DemoCard />
+        <SecurityCard className="mt-6" />
+        <ConsoleCodeCard />
+        <div className="glass mt-6 rounded-[30px] p-3"><DeleteAccount role="shop" /></div>
+      </div>
     </div>
   );
 }

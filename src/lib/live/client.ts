@@ -75,10 +75,15 @@ function disconnect() {
   set({ connected: false });
 }
 
-async function post(a: Action): Promise<{ ok: boolean; error?: string }> {
+async function post(a: Action, retried = false): Promise<{ ok: boolean; error?: string }> {
   try {
     const r = await fetch(`/api/live/action${q()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: a }) });
-    const j = (await r.json()) as { ok: boolean; error?: string; state?: LiveState };
+    const j = (await r.json()) as { ok: boolean; error?: string; state?: LiveState; needPin?: boolean };
+    // money-moving after a fingerprint or code sign-in: confirm the PIN, then carry on
+    if (j.needPin && !retried) {
+      const { confirmPin } = await import("@/components/live/pin-check");
+      return (await confirmPin()) ? post(a, true) : { ok: false, error: "Cancelled" };
+    }
     if (j.ok && j.state) set({ state: withQueue(j.state) });
     return { ok: j.ok, error: j.error };
   } catch {

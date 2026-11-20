@@ -55,6 +55,6 @@ export async function POST(req: Request) {
   if (tok.channel === "phone") enableSmsForPhoneAccount(customerId, tok.target, lang);
   // welcome email confirming the details saved on the account (sent when the account has a verified email)
   mail({ uid: reserved.id }, "welcome", { name, account: { contact: tok.target, contactKind: tok.channel === "phone" ? "phone" : "email", role: asOwner ? "shop" : "customer", lang, since: reserved.createdAt } }, `welcome:${reserved.id}`, lang);
-  const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: reserved.id, customerId });
+  const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: reserved.id, customerId }, { method: "signup", pin: true });
   return json({ ok: true, user: toPublic(reserved) }, 200, cookie);
 }

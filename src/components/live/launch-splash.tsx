@@ -7,9 +7,8 @@ import { DotMatrix, Mascot, Symbiote } from "./fx2";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 /** Set once the opening animation has played in this app launch (a tab, or one run of the installed app). */
-export const LAUNCH_KEY = "dafter-launched";
-const START_KEY = "dafter-launch-start";
-const SPLASH_MS = 1700;
+import { LAUNCH_HEAD_SCRIPT, LAUNCH_KEY, SPLASH_MS, START_KEY } from "@/lib/launch-script";
+export { LAUNCH_HEAD_SCRIPT, LAUNCH_KEY };
 export function markLaunched() { try { sessionStorage.setItem(LAUNCH_KEY, "1"); } catch { /* private mode */ } }
 
 /** The opening animation: Dafti waves, DEFTAR lights up, the tagline, a loading bar. */
@@ -61,7 +60,3 @@ export function LaunchSplash() {
   }, []);
   return <AnimatePresence>{show && <SplashScreen />}</AnimatePresence>;
 }
-
-/** Runs in <head> before the first paint: hides the splash if it already played in this launch, */
-// also when this page was reached by a redirect after most of the animation already ran on the previous page
-export const LAUNCH_HEAD_SCRIPT = `try{var s=sessionStorage,t=+s.getItem("${START_KEY}");if(s.getItem("${LAUNCH_KEY}")==="1"||(t&&Date.now()-t>${SPLASH_MS - 250}))document.documentElement.setAttribute("data-launched","")}catch(e){}`;

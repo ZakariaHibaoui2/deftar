@@ -112,9 +112,11 @@ export type Tab<T extends string> = { id: T; label: string; short?: string; icon
  * ClickFxLayer (feedback on every press) and MascotDock (Dafti) are mounted here, once.
  */
 export function AppShell<T extends string>({
-  tabs, tab, onTab, title, status, children, aside, onLogout,
+  tabs, tab, onTab, title, status, children, aside, onLogout, wide,
 }: {
   tabs: Tab<T>[]; tab: T; onTab: (t: T) => void; title: string; status?: ReactNode; children: ReactNode; aside?: ReactNode; onLogout?: () => void;
+  /** desk apps (the shop) use the full width on laptops; phone-first apps stay narrow */
+  wide?: boolean;
 }) {
   const tr = useT();
   const go = (id: T) => { if (id !== tab) onTab(id); };
@@ -168,7 +170,7 @@ export function AppShell<T extends string>({
               )}
             </div>
           </div>
-          <main className={cn("mx-auto w-full px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-4 sm:px-6 md:px-8 md:pb-14 md:pt-8", aside ? "max-w-[1000px] xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-7" : "max-w-[760px]")}>
+          <main className={cn("mx-auto w-full px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-4 sm:px-6 md:px-8 md:pb-14 md:pt-8", aside ? "max-w-[1000px] xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-7" : wide ? "max-w-[1120px] md:px-10" : "max-w-[760px]")}>
             <div className="@container min-w-0">{children}</div>
             {aside && <div className="hidden xl:block">{aside}</div>}
           </main>

@@ -1,4 +1,5 @@
 import { canSend, createCodeRecord, generateCode, randomId, validateCard } from "@/lib/auth/core";
+import { needPin, pinFresh } from "@/lib/auth/devices";
 import { bankSms } from "@/lib/auth/delivery";
 import { currentUser } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
@@ -10,8 +11,9 @@ const MAX_CARDS = 5;
 export async function POST(req: Request) {
   const b = await body(req, "cards");
   if ("res" in b) return b.res;
-  const { user } = await currentUser(req);
+  const { session, user } = await currentUser(req);
   if (!user) return fail("Please sign in", 401);
+  if (!pinFresh(session)) return needPin();
   if (!user.phone || !user.phoneVerified) return fail("Add and verify your phone number first, your bank sends the code there", 403);
   const card = validateCard(b.data, Date.now());
   if (!card.ok) return fail(card.error);

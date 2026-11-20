@@ -1,4 +1,5 @@
 import { mail } from "@/lib/notify/hooks";
+import { needPin, pinFresh } from "@/lib/auth/devices";
 import { currentUser } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
 import { mutate, toPublic } from "@/lib/auth/store";
@@ -7,8 +8,9 @@ import { mutate, toPublic } from "@/lib/auth/store";
 export async function POST(req: Request) {
   const b = await body(req, "cards");
   if ("res" in b) return b.res;
-  const { user } = await currentUser(req);
+  const { session, user } = await currentUser(req);
   if (!user) return fail("Please sign in", 401);
+  if (!pinFresh(session)) return needPin();
   const gone = user.cards.find((c) => c.id === b.data.cardId);
   const out = await mutate((d) => {
     const u = d.users.find((x) => x.id === user.id);

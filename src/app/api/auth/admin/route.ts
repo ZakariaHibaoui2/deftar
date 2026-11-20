@@ -25,14 +25,14 @@ export async function POST(req: Request) {
     if (!user.consoleCodeHash) return fail("Set your console code in the shop app first (Shop app → Admin console).", 403);
     if (!verifySecret(b.data.code, user.consoleCodeHash, user.consoleCodeSalt ?? "")) return wrong();
     await mutate((x) => clearFails(x, lockKey));
-    const cookie = await sessionCookie(req, { uid: user.id, customerId: session?.customerId, admin: true });
+    const cookie = await sessionCookie(req, { uid: user.id, customerId: session?.customerId, admin: true }, { keep: session });
     return json({ ok: true, admin: true }, 200, cookie);
   }
 
   const dev = process.env.DAFTER_ALLOW_SCREEN_CODES === "1" ? process.env.DAFTER_ADMIN_CODE ?? "" : "";
   if (dev.length >= 6 && sameSecret(b.data.code, dev)) {
     await mutate((x) => clearFails(x, lockKey));
-    const cookie = await sessionCookie(req, { uid: session?.uid, customerId: session?.customerId, admin: true });
+    const cookie = await sessionCookie(req, { uid: session?.uid, customerId: session?.customerId, admin: true }, { keep: session });
     return json({ ok: true, admin: true }, 200, cookie);
   }
   if (!user || !own) return fail("The admin console is for shop owners. Sign in to your shop first, then open the console.", 403);

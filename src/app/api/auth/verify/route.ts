@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     await ensureCustomer(user);
     mail({ uid: user.id }, "security", { what: "signin", detail: `${channel === "email" ? "email" : "SMS"} code`, at: Date.now() }, `signin:${user.id}:${Date.now()}`);
     if (user.phoneVerified) enableSmsForPhoneAccount(user.customerId, user.phone, user.lang ?? "ar");
-    const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
+    const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId }, { method: "code" });
     // proof of owning the email/phone also allows choosing a new PIN for the next 10 minutes
     const resetToken = signToken({ purpose: "pin_reset", uid: user.id, exp: Date.now() + 10 * 60_000 }, await secret());
     return json({ ok: true, isNew: false, user: toPublic(user), resetToken }, 200, cookie);

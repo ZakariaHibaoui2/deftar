@@ -1,0 +1,20 @@
+# Outside check: if the whole server is down (it can't email about itself), this run fails and GitHub emails the
+# repository owner. Every 15 minutes; three tries a minute apart before calling it down.
+name: uptime
+on:
+  schedule: [{ cron: "*/15 * * * *" }]
+  workflow_dispatch: {}
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Site answers over HTTPS
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://deftar-aui.duckdns.org/login || echo 000)
+            if [ "$code" = "200" ]; then echo "up ($code)"; exit 0; fi
+            echo "try $i: HTTP $code"; sleep 60
+          done
+          echo "::error::https://deftar-aui.duckdns.org is down"; exit 1

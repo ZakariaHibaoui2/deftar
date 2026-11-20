@@ -78,7 +78,7 @@ export async function POST(req: Request) {
     });
     mail({ uid: user.id }, "security", { what: "signin", detail: "fingerprint", at: Date.now() }, `signin:${user.id}:${Date.now()}`);
     if (user.phoneVerified) enableSmsForPhoneAccount(user.customerId, user.phone, user.lang ?? "ar");
-    const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId });
+    const cookie = await sessionCookie(req, { ...staffFlags(await getSession(req)), uid: user.id, customerId: user.customerId }, { method: "passkey" });
     return json({ ok: true, user: toPublic(user), shop: !!(await storeOfOwner(user.id)), customerId: user.customerId ?? null }, 200, cookie);
   }
 

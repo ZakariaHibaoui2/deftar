@@ -1,4 +1,5 @@
 import { detectChannel, normalizeTarget } from "@/lib/auth/core";
+import { rateLimit as accountLimit } from "@/lib/rate-limit";
 import { body, fail, json, sameOrigin } from "@/lib/auth/http";
 import { getSession } from "@/lib/auth/session";
 import { findByTarget, read } from "@/lib/auth/store";
@@ -18,6 +19,8 @@ export async function POST(req: Request) {
   if (!session?.shop || !session.uid) return fail("Please sign in", 401);
   const storeId = await storeOfOwner(session.uid);
   if (!storeId) return fail("Open your shop first", 403);
+  const over = accountLimit("addCustomer", session.uid);
+  if (over) return fail(over, 429);
 
   const channel = detectChannel(b.data.contact);
   const target = channel ? normalizeTarget(channel, b.data.contact) : null;

@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+// Inline scripts: Next.js streams each page's data as small inline scripts that differ per page and request, so they
+// can't be listed by hash ahead of time; a nonce would require rendering every page per request (no Partial
+// Prerendering). So inline stays allowed, but script FILES must come from this site with a matching integrity hash
+// (Subresource Integrity, below), and nothing can be loaded from any other site.
+
 /**
  * Browser protections on every response. The app loads nothing from other sites (fonts are self-hosted), so the
  * policy only allows its own origin. Inline scripts stay allowed because Next.js streams its page data inline.
@@ -33,6 +38,10 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  experimental: {
+    // build-time hashes on every script file: tampered files are refused by the browser
+    sri: { algorithm: "sha256" },
+  },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

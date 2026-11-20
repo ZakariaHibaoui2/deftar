@@ -1,4 +1,5 @@
 import { normalizeTarget, type Channel } from "@/lib/auth/core";
+import { needPin, pinFresh } from "@/lib/auth/devices";
 import { currentUser, issueCode } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
 import { findByTarget, read } from "@/lib/auth/store";
@@ -7,7 +8,8 @@ import { findByTarget, read } from "@/lib/auth/store";
 export async function POST(req: Request) {
   const b = await body(req);
   if ("res" in b) return b.res;
-  const { user } = await currentUser(req);
+  const { session, user } = await currentUser(req);
+  if (user && !pinFresh(session)) return needPin();
   if (!user) return fail("Please sign in", 401);
   const channel = b.data.channel as Channel;
   const target = normalizeTarget(channel, b.data.target);

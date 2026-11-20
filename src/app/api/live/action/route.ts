@@ -1,11 +1,32 @@
 import { connection } from "next/server";
 import { sameOrigin } from "@/lib/auth/http";
-import { getSession, type Session } from "@/lib/auth/session";
+import { getSession, sessionCookie, type Session } from "@/lib/auth/session";
 import type { Action } from "@/lib/live/model";
 import { checkoutById, customerWithPin, dispatch, entryOwner, joinStore, openStore, storeOfOwner, validate } from "@/lib/live/server-store";
 import { verifyPin } from "@/lib/auth/core";
 import { storeForRequest } from "@/lib/live/store-context";
 import { read as readAuth } from "@/lib/auth/store";
+import { needPin, pinFresh } from "@/lib/auth/devices";
+import { rateLimit, type LimitName } from "@/lib/rate-limit";
+
+/** Money-moving or account-changing: needs the PIN confirmed on this device in the last 10 minutes. */
+function needsPin(a: Action): boolean {
+  switch (a.type) {
+    case "topUp": case "grantConsent": case "acceptOffer": case "setLimit": return true;
+    case "pay": case "payCheckout": return a.method === "wallet";
+    default: return false;
+  }
+}
+/** Actions that reach other people are counted per account. */
+function limitOf(a: Action): LimitName | null {
+  switch (a.type) {
+    case "addCustomer": return "addCustomer";
+    case "saveItem": return "saveItem";
+    case "createCheckout": return "paymentRequest";
+    case "addCredit": return a.offline ? null : "addCredit";
+    default: return null;
+  }
+}
 
 /** DAFTER_SHOP_OWNERS (comma-separated emails / +212 phones) limits who may open a shop. Empty = any verified account. */
 async function mayOpenShop(uid: string) {
@@ -89,7 +110,10 @@ export async function POST(req: Request) {
     const verdict = await authorize(action, session, "");
     if (verdict !== "ok") return Response.json({ ok: false, error: verdict === "signin" ? "Please sign in" : "Not allowed for this account" }, { status: verdict === "signin" ? 401 : 403, headers: noStore });
     const res = await openStore(session!.uid!, action);
-    return Response.json(res.ok ? { ok: true, state: res.state, storeId: res.storeId } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers: noStore });
+    // now a shop owner: the session is reissued with the shorter shop lifetime (7 days from sign-in)
+    const headers = new Headers(noStore);
+    if (res.ok) headers.append("Set-Cookie", await sessionCookie(req, { uid: session!.uid, customerId: session!.customerId, admin: session!.admin }, { keep: session }));
+    return Response.json(res.ok ? { ok: true, state: res.state, storeId: res.storeId } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers });
   }
 
   // a shop owner's actions always land on their own shop, whatever the request says
@@ -103,6 +127,10 @@ export async function POST(req: Request) {
   const verdict = await authorize(action, session, storeId);
   if (verdict === "signin") return Response.json({ ok: false, error: "Please sign in" }, { status: 401, headers: noStore });
   if (verdict === "forbidden") return Response.json({ ok: false, error: "Not allowed for this account" }, { status: 403, headers: noStore });
+  if (needsPin(action) && session?.uid && !session.admin && !pinFresh(session)) return needPin();
+  const limit = limitOf(action);
+  const over = limit && session?.uid ? rateLimit(limit, session.uid) : null;
+  if (over) return Response.json({ ok: false, error: over }, { status: 429, headers: noStore });
 
   let act: Action = action;
   const user = session?.uid ? (await readAuth()).users.find((u) => u.id === session.uid) : undefined;

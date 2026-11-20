@@ -49,6 +49,13 @@ SH
   # daily backup too (03:30 UTC), independent of deployments
   echo '30 3 * * * root /usr/local/bin/dafter-backup >/dev/null 2>&1' > /etc/cron.d/dafter-backup
 
+  # watch: emails the owner when the site, the SMS phone, backups, attacks or the disk need attention;
+  # monthly restore drill of the last off-site backup
+  install -m 750 "$(dirname "$0")/dafter-watch.sh" /usr/local/bin/dafter-watch
+  printf '*/5 * * * * root /usr/local/bin/dafter-watch >/dev/null 2>&1
+0 4 1 * * root /usr/local/bin/dafter-watch --drill >/dev/null 2>&1
+' > /etc/cron.d/dafter-watch
+
   # the new service definition, installed at cut-over
   cat > /srv/dafter/dafter.service <<'UNIT'
 [Unit]

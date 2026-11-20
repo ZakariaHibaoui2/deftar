@@ -12,10 +12,16 @@ export type MyStore = { id: string; name: string; city: string; balance: number;
 export type Me = { user: PublicUser | null; customerId: string | null; shop: boolean; admin: boolean; storeOpen: boolean; ownStore?: string | null; stores?: MyStore[] };
 
 /** POST JSON to our API; always resolves to { ok, error?, ...data }. */
-export async function api<T = Record<string, unknown>>(path: string, body?: unknown): Promise<{ ok: boolean; error?: string } & T> {
+export async function api<T = Record<string, unknown>>(path: string, body?: unknown, retried = false): Promise<{ ok: boolean; error?: string } & T> {
   try {
     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}), credentials: "same-origin" });
     const j = await r.json().catch(() => ({}));
+    // money-moving / account-changing after a fingerprint or code sign-in: confirm the PIN, then carry on
+    if (j.needPin && !retried) {
+      const { confirmPin } = await import("./pin-check");
+      if (await confirmPin()) return api<T>(path, body, true);
+      return { ok: false, error: "Cancelled" } as { ok: boolean; error?: string } & T;
+    }
     return { ok: r.ok && j.ok !== false, ...j } as { ok: boolean; error?: string } & T;
   } catch {
     return { ok: false, error: "Can't reach the server" } as { ok: boolean; error?: string } & T;

@@ -29,7 +29,11 @@ if [ -f /etc/dafter/backup.env ] && [ -f /etc/dafter/backup.key ]; then
   CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 120 --retry 3 -X PUT \
     -H "x-ms-blob-type: BlockBlob" -H "x-ms-version: 2021-08-06" -H "Content-Type: application/octet-stream" \
     --data-binary @"$ARCHIVE" "$BLOB_CONTAINER_URL/deftar-$TS.tar.gz.enc?$BLOB_SAS" || echo 000)
-  rm -f "$ARCHIVE"
-  if [ "$CODE" = "201" ]; then log "off-server copy deftar-$TS.tar.gz.enc uploaded"; else log "OFF-SERVER UPLOAD FAILED (HTTP $CODE)"; fi  # never blocks a deploy; the log shows it
+  if [ "$CODE" = "201" ]; then
+    # keep the exact bytes that were uploaded: the monthly restore drill decrypts this copy
+    SUM=$(sha256sum "$ARCHIVE" | cut -c1-16)
+    mv -f "$ARCHIVE" "$B/last-offsite.tar.gz.enc"; chmod 600 "$B/last-offsite.tar.gz.enc"
+    log "off-server copy deftar-$TS.tar.gz.enc uploaded (sha256 $SUM)"
+  else rm -f "$ARCHIVE"; log "OFF-SERVER UPLOAD FAILED (HTTP $CODE)"; fi  # never blocks a deploy; the log shows it
 fi
 echo "Backup $TS done"
