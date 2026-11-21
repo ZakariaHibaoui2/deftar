@@ -5,8 +5,9 @@ import { cancelCounterOtp, counterStatus, sendCounterOtp, verifyCounterOtp } fro
 import { storeOfOwner } from "@/lib/live/server-store";
 
 /**
- * Counter code for a purchase on a Close Elder karné. Shop owner only, always on their own shop.
- * POST {op: "status" | "verify" | "resend" | "cancel", entryId, code?}
+ * Counter code for a purchase on a counter-confirmed karné (Close Elder SMS code, or WhatsApp visual receipt + PIN).
+ * Shop owner only, always on their own shop.
+ * POST {op: "status" | "verify" | "resend" | "sms" | "cancel", entryId, code?}   ("sms": send the code by SMS instead of WhatsApp)
  */
 export async function POST(req: Request) {
   await connection();
@@ -24,6 +25,10 @@ export async function POST(req: Request) {
     case "status": return json({ ok: true, ...(await counterStatus(storeId, entryId)) });
     case "resend": {
       const r = await sendCounterOtp(storeId, entryId, true);
+      return json({ ok: !r.error, ...r });
+    }
+    case "sms": {
+      const r = await sendCounterOtp(storeId, entryId, true, "sms");
       return json({ ok: !r.error, ...r });
     }
     case "cancel": return json({ ok: true, ...(await cancelCounterOtp(storeId, entryId)) });

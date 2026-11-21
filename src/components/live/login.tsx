@@ -4,7 +4,7 @@ import { digitsOnly } from "@/lib/digits";
 import { useT, LangSwitch, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, BadgeCheck, CircleCheck, FileText, Fingerprint, HeartHandshake, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, Upload, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, CircleCheck, FileText, Fingerprint, HeartHandshake, KeyRound, LoaderCircle, Lock, Mail, MessageCircle, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, Upload, UserRound, X } from "lucide-react";
 import { DOC_ACCEPT, DOC_INFO, DOC_KINDS, DOC_MAX_BYTES, type DocKind } from "@/lib/shop-docs/kinds";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -19,10 +19,11 @@ import { fingerprintAvailable, registerFingerprint, savedPasskeys, signInWithFin
 import { ClickFxLayer, Companion, DotMatrix, fx, Mascot, Symbiote, type MascotMood } from "./fx2";
 import { LoopVideo, MEDIA } from "./media";
 import { markLaunched, SplashScreen } from "./launch-splash";
-import { OtpInput4, SmsPreview } from "./elder-otp";
+import { CodePreviewView, OtpInput4, type CodePreview } from "./elder-otp";
+import { WhatsappPinSetup } from "./counter-settings";
 
 type Role = "customer" | "shop" | "admin";
-type Step = "roles" | "kind" | "elder" | "elder-code" | "docs" | "enter" | "code" | "profile" | "pin" | "newpin" | "open-shop" | "admin" | "fp-offer";
+type Step = "roles" | "kind" | "elder" | "elder-code" | "docs" | "enter" | "code" | "profile" | "pin" | "newpin" | "open-shop" | "admin" | "fp-offer" | "wa";
 const ease = [0.16, 1, 0.3, 1] as const;
 
 /** kept for older imports; sessions now live in a secure server cookie */
@@ -166,7 +167,13 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   const [elderCode, setElderCode] = useState("");
   const [elderSentTo, setElderSentTo] = useState("");
   const [elderSentAt, setElderSentAt] = useState(0);
-  const [elderPreview, setElderPreview] = useState<{ to: string; message: string } | null>(null);
+  const [elderPreview, setElderPreview] = useState<CodePreview | null>(null);
+  // how purchases are confirmed at the counter: the elder's code by SMS or as a WhatsApp photo receipt + PIN;
+  // a personal account may also pick the WhatsApp photo receipt (set up right after sign-up)
+  const [elderVia, setElderVia] = useState<"sms" | "whatsapp">("sms");
+  const [wantWa, setWantWa] = useState(false);
+  const [waAvailable, setWaAvailable] = useState(false);
+  useEffect(() => { fetch("/api/counter/whatsapp", { cache: "no-store" }).then((r) => r.json()).then((j) => setWaAvailable(!!j.available)).catch(() => {}); }, []);
   const [elderToken, setElderToken] = useState("");
   const [relationship, setRelationship] = useState("");
 
@@ -300,11 +307,13 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     const elder = kind === "elder" && role === "customer";
     const r = await api("/api/auth/signup", { signupToken, name, pin, role: role === "shop" ? "shop" : "customer", lang, ...(elder ? { elderToken, relationship } : {}) });
     if (!r.ok) return fail(r.error);
+    // a personal account that chose the WhatsApp photo receipt: check that number now (or later, in Messages)
+    if (role === "customer" && !elder && wantWa && waAvailable) { setBusy(false); setStep("wa"); return; }
     signedIn();
   };
   const sendElderCode = async () => {
     setBusy(true); setErr("");
-    const r = await api<{ sentTo: string; preview?: { to: string; message: string } }>("/api/auth/elder/start", { phone: elderPhone, name: elderName, lang });
+    const r = await api<{ sentTo: string; preview?: CodePreview }>("/api/auth/elder/start", { phone: elderPhone, name: elderName, lang, channel: elderVia });
     if (!r.ok) return fail(r.error);
     setElderSentTo(r.sentTo); setElderSentAt(Date.now()); setElderPreview(r.preview ?? null); setElderCode(""); setStep("elder-code"); setBusy(false);
   };
@@ -333,6 +342,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     setErr(""); setPin(""); setCode("");
     if (step === "code" || step === "pin" || step === "newpin") { setResetting(false); setStep("enter"); }
     else if (step === "profile") setStep("enter");
+    else if (step === "wa") { signedIn(); return; }
     else if (step === "enter" && role === "shop" && !docsSent()) setStep("docs");
     else if (step === "elder-code") { setElderCode(""); setStep("elder"); }
     else if (step === "enter" && role === "customer" && kind === "elder") { setElderToken(""); setStep("elder"); }
@@ -353,6 +363,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
       kind: tr("Your own karné, or one you run for an elder in your family?"),
       elder: tr("First the elder's phone: a basic phone is enough."),
       "elder-code": tr("Ask the elder to read you the 4 digits."),
+      wa: tr("Photos of the items and a PIN, right in WhatsApp."),
       enter: tr("Your number stays private. I only send a code."),
       code: tr("Check your messages: 6 digits."),
       profile: tr("Nice to meet you! Pick a name and a secret PIN."),
@@ -496,18 +507,19 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                       </div>
                     </label>
                     {!err && <FieldHint check={checkPhone(elderPhone)} />}
-                    <p className="mt-2 text-[12.5px] text-ink-soft">{tr("A basic button phone is enough. At the shop, the elder reads the code from the SMS to approve each purchase.")}</p>
+                    <p className="mt-4 text-[13px] font-medium text-ink-soft">{tr("How will the elder confirm each purchase?")}</p>
+                    <ConfirmChoice value={elderVia === "whatsapp"} onChange={(w) => { setElderVia(w ? "whatsapp" : "sms"); setErr(""); }} waAvailable={waAvailable} off={{ title: tr("SMS code"), sub: tr("A basic button phone is enough. At the shop, the elder reads the code from the SMS to approve each purchase.") }} />
                     {err && <ErrLine text={tr(err)} />}
-                    <PrimaryButton className="mt-4" disabled={elderName.trim().length < 2 || checkPhone(elderPhone).state !== "ok" || busy} onClick={sendElderCode}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <MessageSquareText className="size-4" />}{tr("Text the code to the elder")}</PrimaryButton>
+                    <PrimaryButton className="mt-4" disabled={elderName.trim().length < 2 || checkPhone(elderPhone).state !== "ok" || busy} onClick={sendElderCode}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : elderVia === "whatsapp" ? <MessageCircle className="size-4" /> : <MessageSquareText className="size-4" />}{tr(elderVia === "whatsapp" ? "Send the WhatsApp PIN to the elder" : "Text the code to the elder")}</PrimaryButton>
                   </>
                 )}
 
                 {step === "elder-code" && (
                   <>
                     <h1 className="text-[28px] font-semibold tracking-[-0.045em]">{tr("Enter the elder's code")}</h1>
-                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Sent by SMS to")} <b dir="ltr" className="text-ink">{elderSentTo}</b>{tr(". Valid 5 minutes, 3 tries.")}</p>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr(elderVia === "whatsapp" ? "Sent on WhatsApp to" : "Sent by SMS to")} <b dir="ltr" className="text-ink">{elderSentTo}</b>{tr(". Valid 5 minutes, 3 tries.")}</p>
                     <Countdown from={elderSentAt} />
-                    {elderPreview && <SmsPreview p={elderPreview} />}
+                    {elderPreview && <CodePreviewView p={elderPreview} />}
                     <OtpInput4 value={elderCode} onChange={(v) => { setElderCode(v); setErr(""); if (v.length === 4 && !busy) verifyElderCode(v); }} disabled={busy} label={tr("Elder's 4-digit code")} />
                     {err && <ErrLine text={tr(err)} center />}
                     <button onClick={sendElderCode} disabled={busy} className="press mt-5 w-full text-center text-[14px] font-semibold text-majorelle-bright disabled:opacity-40">{tr("Send a new code")}</button>
@@ -602,10 +614,23 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     <p className="mt-1 text-[14px] text-ink-soft">{tr("Verified ✓ {v0}. Choose your name and a 4-digit PIN.", { v0: sentTo })}</p>
                     <input className={cn(inputCls, "mt-5")} placeholder={tr("Your full name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
                     {kind === "elder" && elderToken && <input className={cn(inputCls, "mt-3")} placeholder={tr("Your relationship to {v0} (optional, e.g. son)", { v0: elderName.trim() })} value={relationship} onChange={(e) => setRelationship(e.target.value)} maxLength={30} />}
+                    {role === "customer" && kind === "personal" && waAvailable && <>
+                      <p className="mt-5 text-[13px] font-medium text-ink-soft">{tr("How will you confirm purchases at the shop?")}</p>
+                      <ConfirmChoice value={wantWa} onChange={setWantWa} waAvailable={waAvailable} off={{ title: tr("In the app"), sub: tr("You sign each line on your phone with your PIN or fingerprint.") }} />
+                    </>}
                     <p className="mt-5 text-[13px] font-medium text-ink-soft">{tr("Your PIN (to sign in and approve receipts)")}</p>
                     <PinPad value={pin} onChange={(v) => { setPin(v); setErr(""); }} />
                     {err && <ErrLine text={tr(err)} center />}
                     <PrimaryButton className="mt-5" disabled={name.trim().length < 2 || pin.length !== 4 || busy} onClick={signup}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}{tr("Create my account")}</PrimaryButton>
+                  </>
+                )}
+
+                {step === "wa" && (
+                  <>
+                    <span className="grid size-14 place-items-center rounded-2xl bg-[#25d366] text-[#052e16] shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]"><MessageCircle className="size-7" /></span>
+                    <h1 className="mt-4 text-[28px] font-semibold leading-tight tracking-[-0.045em]">{tr("Your WhatsApp for purchases")}</h1>
+                    <p className="mt-1 mb-4 text-[14px] text-ink-soft">{tr("For each purchase you get a photo of the items, the total and a 4-digit PIN. Read the PIN to the shop to approve it.")}</p>
+                    <WhatsappPinSetup defaultPhone={channel === "phone" ? target : ""} onDone={signedIn} onCancel={signedIn} cancelLabel="Do it later" />
                   </>
                 )}
 
@@ -776,5 +801,26 @@ export function PreviewBubble({ p }: { p: Preview }) {
       </p>
       <p className="mt-1.5 text-[14px] leading-snug">{tr(p.message)}</p>
     </motion.div>
+  );
+}
+
+/** Two cards: the usual way (SMS code / in the app) or the WhatsApp photo receipt + 4-digit PIN. */
+function ConfirmChoice({ value, onChange, waAvailable, off }: { value: boolean; onChange: (whatsapp: boolean) => void; waAvailable: boolean; off: { title: string; sub: string } }) {
+  const tr = useT();
+  const opts = [
+    { wa: false, title: off.title, sub: off.sub, icon: <MessageSquareText className="size-5" /> },
+    { wa: true, title: tr("WhatsApp photo receipt + 4-digit PIN"), sub: tr("Best for elders & visual confirmation: photos of the items, the total, and the PIN to read to the shop."), icon: <MessageCircle className="size-5" /> },
+  ];
+  return (
+    <div role="radiogroup" aria-label={tr("How purchases are confirmed")} className="mt-2 grid gap-2">
+      {opts.filter((o) => !o.wa || waAvailable).map((o) => (
+        <button key={String(o.wa)} type="button" role="radio" aria-checked={value === o.wa} data-choice={o.wa ? "whatsapp" : "default"} onClick={() => onChange(o.wa)}
+          className={cn("press flex items-start gap-3 rounded-2xl border p-3 text-start transition-colors", value === o.wa ? "border-mint/50 bg-mint/[0.08]" : "border-white/[0.08] bg-white/[0.03]")}>
+          <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", o.wa ? "bg-[#25d366]/15 text-[#25d366]" : "bg-majorelle/20 text-majorelle-bright")}>{o.icon}</span>
+          <span className="min-w-0 flex-1"><b className="block text-[14.5px] leading-snug">{o.title}</b><span className="block text-[12px] text-ink-soft">{o.sub}</span></span>
+          {value === o.wa && <CircleCheck className="mt-1 size-5 shrink-0 text-mint" />}
+        </button>
+      ))}
+    </div>
   );
 }

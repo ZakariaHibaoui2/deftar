@@ -43,9 +43,34 @@ export type User = {
   elderPhoneVerifiedAt?: number;
   /** the caregiver's relationship to the elder (optional, free text) */
   relationship?: string;
+  /**
+   * How this account's purchases are confirmed at the shop counter. Missing = the default: IN_APP_PIN for a
+   * personal account (co-sign in the app), SMS_OTP for a Close Elder account (code texted to the elder).
+   * WHATSAPP_VISUAL_PIN: a photo receipt of the items + a 4-digit PIN on WhatsApp (for people who don't read).
+   */
+  verificationChannel?: VerificationChannel;
+  /** E.164 WhatsApp number that receives the visual receipt + PIN (the elder's phone for a Close Elder account) */
+  whatsappPhone?: string;
+  /** when that WhatsApp number answered a 4-digit test PIN */
+  whatsappVerifiedAt?: number;
 };
 
-export type PublicUser = Pick<User, "id" | "name" | "email" | "phone" | "emailVerified" | "phoneVerified" | "customerId" | "cards" | "accountType" | "elderName"> & { hasPin: boolean };
+export type VerificationChannel = "IN_APP_PIN" | "SMS_OTP" | "WHATSAPP_VISUAL_PIN";
+/** The account's effective counter verification (defaults by account type). */
+export const verificationOf = (u: Pick<User, "accountType" | "verificationChannel">): VerificationChannel =>
+  u.verificationChannel ?? (u.accountType === "CLOSE_ELDER" ? "SMS_OTP" : "IN_APP_PIN");
+/**
+ * What the shops' ledgers store for this account (Customer.counter): "whatsapp" once a WhatsApp number answered its
+ * test PIN, "sms" for a personal account that chose SMS codes, nothing otherwise (a Close Elder karné is SMS by default).
+ */
+export function counterOf(u: Pick<User, "accountType" | "verificationChannel" | "whatsappPhone" | "whatsappVerifiedAt" | "phone" | "phoneVerified">): "sms" | "whatsapp" | undefined {
+  const v = verificationOf(u);
+  if (v === "WHATSAPP_VISUAL_PIN" && u.whatsappPhone && u.whatsappVerifiedAt) return "whatsapp";
+  if (v === "SMS_OTP" && u.accountType !== "CLOSE_ELDER" && u.phone && u.phoneVerified) return "sms";
+  return undefined;
+}
+
+export type PublicUser = Pick<User, "id" | "name" | "email" | "phone" | "emailVerified" | "phoneVerified" | "customerId" | "cards" | "accountType" | "elderName" | "whatsappPhone"> & { hasPin: boolean; verificationChannel: VerificationChannel };
 
 export type PendingCard = { id: string; uid: string; brand: CardBrand; last4: string; exp: string; holder: string; code: CodeRecord; createdAt: number };
 export type Lock = { fails: number; until: number; at: number };
@@ -146,6 +171,8 @@ export function toPublic(u: User): PublicUser {
     cards: u.cards.map((c) => ({ ...c })),
     hasPin: Boolean(u.pinHash),
     ...(u.accountType === "CLOSE_ELDER" ? { accountType: u.accountType, elderName: u.elderName } : {}),
+    verificationChannel: verificationOf(u),
+    ...(u.whatsappPhone && u.whatsappVerifiedAt ? { whatsappPhone: u.whatsappPhone } : {}),
   };
 }
 

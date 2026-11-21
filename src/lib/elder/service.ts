@@ -1,24 +1,31 @@
 import "server-only";
-import { maskPhone, normalizePhone } from "@/lib/auth/core";
-import { read as readAuth, type User } from "@/lib/auth/store";
+import { maskPhone, normalizePhone, signToken, verifyToken } from "@/lib/auth/core";
+import { secret } from "@/lib/auth/session";
+import { counterOf, mutate as mutateAuth, read as readAuth, verificationOf, type User } from "@/lib/auth/store";
+import { renderVisualReceipt, type ReceiptCardLine } from "@/lib/counter/visual-receipt";
+import { pinBody, sendVisualPin, waConfig } from "@/lib/counter/whatsapp-cloud";
+import { readItemImage } from "@/lib/items/storage";
 import { database } from "@/lib/live/database";
-import { balanceOf } from "@/lib/live/model";
-import { dispatch, snapshot } from "@/lib/live/server-store";
+import { balanceOf, type ConfirmedBy, type Entry, type LiveState } from "@/lib/live/model";
+import { dispatch, snapshot, syncCounter } from "@/lib/live/server-store";
 import { amountText, mail } from "@/lib/notify/hooks";
 import { itemsSummary, renderCaregiverSms, renderElderCounterSms, renderElderVerifySms, type NotifyLang } from "@/lib/notify/messages";
 import { notifyConfig, sendSms } from "@/lib/notify/providers";
-import { canResendElderOtp, checkElderOtp, createElderOtp, ELDER_OTP_MAX_ATTEMPTS, ELDER_OTP_MAX_SENDS, ELDER_OTP_RESEND_MS, generateElderCode, type ElderOtpRecord } from "./otp";
+import { canResendElderOtp, checkElderOtp, createElderOtp, ELDER_OTP_MAX_ATTEMPTS, ELDER_OTP_MAX_SENDS, ELDER_OTP_RESEND_MS, ELDER_OTP_TTL_MS, generateElderCode, type ElderOtpRecord } from "./otp";
 
 /**
- * Close Elder accounts, server side:
- *  - sign-up: a 4-digit SMS code proves the elder's phone is active and that the elder agrees;
- *  - counter: a credit on an elder's karné stays "pending_elder_otp" (off the balance, out of the audit chain)
- *    until the shop types the 4-digit code the elder received by SMS. Right code → sealed + caregiver told;
- *    5 minutes or 3 wrong codes → "expired" / "rejected", it never counts.
+ * Counter codes, server side (Close Elder accounts and counter-confirmed customers):
+ *  - Close Elder sign-up: a 4-digit code (SMS, or WhatsApp photo + PIN) proves the elder's phone is active and that
+ *    the elder agrees;
+ *  - counter: a credit on a counter-confirmed karné stays "pending_elder_otp" (off the balance, out of the audit chain)
+ *    until the shop types the 4-digit code the person received, by SMS or as a WhatsApp visual receipt (photos of the
+ *    items + "Deftar PIN: 1234"). Right code → sealed + caregiver told; 5 minutes or 3 wrong codes → "expired" /
+ *    "rejected", it never counts. WhatsApp unavailable → the same code goes by SMS.
+ *  - account settings: a WhatsApp number is checked with a 4-digit test PIN before it is used.
  * Codes are stored only as salted SHA-256 hashes, in their own table (never in the ledger state sent to apps).
  */
 
-const g = globalThis as unknown as { __elderInit?: boolean; __elderTimers?: Map<string, ReturnType<typeof setTimeout>> };
+const g = globalThis as unknown as { __elderInit?: boolean; __elderTimers?: Map<string, ReturnType<typeof setTimeout>>; __waPreviews?: Map<string, { png: Buffer; exp: number }>; __waVerifyCard?: Promise<Buffer> };
 const timers = (g.__elderTimers ??= new Map());
 
 function db() {
@@ -44,7 +51,13 @@ const langOf = (l: unknown): NotifyLang => (l === "fr" || l === "en" ? l : "ar")
 /** Development / test machines only (DAFTER_ALLOW_SCREEN_CODES=1): a code that couldn't really be sent is shown. */
 const screenCodes = () => process.env.DAFTER_ALLOW_SCREEN_CODES === "1";
 
-export type ElderPreview = { channel: "sms"; to: string; message: string; code: string };
+export type Channel = "sms" | "whatsapp";
+/**
+ * A code that didn't really leave the server, shown on screen: SMS on a test machine (DAFTER_ALLOW_SCREEN_CODES=1),
+ * WhatsApp only in mock mode (WHATSAPP_MODE=mock), where `imageUrl` is the exact receipt photo the person would get.
+ */
+export type CounterPreview = { channel: Channel; to: string; message: string; code: string; imageUrl?: string };
+export type ElderPreview = CounterPreview;
 
 /** Sends one SMS (one retry when the provider says it's worth it). Delivered = really left the server. */
 async function text(phone: string, message: string): Promise<{ delivered: boolean; error?: string }> {
@@ -55,16 +68,72 @@ async function text(phone: string, message: string): Promise<{ delivered: boolea
 }
 
 /* ------------------------------------------------------------------ */
+/* WhatsApp mock previews (demo / test viewer)                         */
+/* ------------------------------------------------------------------ */
+
+const previews = (g.__waPreviews ??= new Map());
+const PREVIEW_TTL_MS = ELDER_OTP_TTL_MS + 60_000;
+
+/** Keeps the mock-mode PNG for a while and returns a signed, expiring URL to it. */
+async function previewUrl(key: string, png: Buffer) {
+  const now = Date.now();
+  for (const [k, v] of previews) if (v.exp < now) previews.delete(k);
+  previews.set(key, { png, exp: now + PREVIEW_TTL_MS });
+  const t = signToken({ purpose: "wa_preview", k: key, exp: now + PREVIEW_TTL_MS }, await secret());
+  return `/api/counter/preview?k=${encodeURIComponent(key)}&t=${encodeURIComponent(t)}`;
+}
+
+/** The PNG behind a signed preview URL (null when the link is wrong or expired). */
+export async function previewImage(key: string, token: string): Promise<Buffer | null> {
+  const t = verifyToken<{ purpose: string; k: string; exp: number }>(token, await secret(), Date.now());
+  if (!t || t.purpose !== "wa_preview" || t.k !== key) return null;
+  const p = previews.get(key);
+  return p && p.exp > Date.now() ? p.png : null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Delivery: SMS or WhatsApp visual receipt (with SMS fallback)        */
+/* ------------------------------------------------------------------ */
+
+type Delivery = { ok: boolean; channel: Channel; delivered: boolean; preview?: CounterPreview; fellBack?: boolean; error?: string; notOnWhatsApp?: boolean };
+
+async function deliver(o: { channel: Channel; code: string; smsPhone?: string; waPhone?: string; smsText: string; png: () => Promise<Buffer>; previewKey: string }): Promise<Delivery> {
+  const bySms = async (fellBack = false): Promise<Delivery> => {
+    if (!o.smsPhone) return { ok: false, channel: "sms", delivered: false, error: "There's no phone number to text the code to." };
+    const r = await text(o.smsPhone, o.smsText);
+    if (r.delivered) return { ok: true, channel: "sms", delivered: true, fellBack };
+    if (screenCodes()) return { ok: true, channel: "sms", delivered: false, fellBack, preview: { channel: "sms", to: maskPhone(o.smsPhone), message: o.smsText, code: o.code } };
+    return { ok: false, channel: "sms", delivered: false, fellBack, error: "We couldn't send the SMS. Try again in a moment." };
+  };
+  if (o.channel === "sms" || !o.waPhone) return bySms(o.channel === "whatsapp");
+  const cfg = waConfig();
+  if (cfg.mode === "off") return bySms(true);
+  let png: Buffer;
+  try { png = await o.png(); } catch (e) { console.error("[counter] receipt image failed", e); return bySms(true); }
+  const r = await sendVisualPin(o.waPhone, png, o.code, cfg);
+  if (r.ok && r.mode === "live") return { ok: true, channel: "whatsapp", delivered: true };
+  if (r.ok && r.mode === "mock") return { ok: true, channel: "whatsapp", delivered: false, preview: { channel: "whatsapp", to: maskPhone(o.waPhone), message: pinBody(o.code), code: o.code, imageUrl: await previewUrl(o.previewKey, png) } };
+  console.error("[counter] WhatsApp not sent:", !r.ok ? r.error : "");
+  if (o.smsPhone) return bySms(true);
+  return { ok: false, channel: "whatsapp", delivered: false, notOnWhatsApp: !r.ok && r.notOnWhatsApp, error: !r.ok && r.notOnWhatsApp ? "This number can't get WhatsApp messages." : "We couldn't send the WhatsApp message. Try again in a moment." };
+}
+
+/** The WhatsApp test card is the same for everyone: drawn once. */
+const verifyCard = () => (g.__waVerifyCard ??= renderVisualReceipt({ kind: "verify", shop: "Deftar" }).catch((e) => { g.__waVerifyCard = undefined; throw e; }));
+
+/* ------------------------------------------------------------------ */
 /* Sign-up: the elder's phone                                          */
 /* ------------------------------------------------------------------ */
 
 const signupKey = (phone: string) => `signup:${phone}`;
 
-export async function startElderPhoneCheck(phoneInput: unknown, nameInput: unknown, lang: unknown): Promise<{ ok: true; sentTo: string; phone: string; preview?: ElderPreview } | { ok: false; error: string; status: number; retryAfter?: number }> {
+export async function startElderPhoneCheck(phoneInput: unknown, nameInput: unknown, lang: unknown, channelInput?: unknown): Promise<{ ok: true; sentTo: string; phone: string; channel: Channel; preview?: CounterPreview } | { ok: false; error: string; status: number; retryAfter?: number }> {
   const phone = normalizePhone(phoneInput);
   if (!phone) return { ok: false, error: "Enter the elder's Moroccan mobile number (06… or 07…)", status: 400 };
   const name = cleanName(nameInput);
   if (!name) return { ok: false, error: "Enter the elder's name (2 to 40 characters)", status: 400 };
+  const channel: Channel = channelInput === "whatsapp" ? "whatsapp" : "sms";
+  if (channel === "whatsapp" && waConfig().mode === "off") return { ok: false, error: "WhatsApp isn't available yet. Choose the SMS code for now.", status: 503 };
   const now = Date.now();
   const prev = getRec(signupKey(phone));
   if (prev && now < prev.expiresAt) {
@@ -72,16 +141,23 @@ export async function startElderPhoneCheck(phoneInput: unknown, nameInput: unkno
     if (!gate.ok) return { ok: false, error: gate.error, status: 429, retryAfter: gate.retryAfter };
   }
   const code = generateElderCode();
-  putRec(signupKey(phone), createElderOtp(code, now, prev && now < prev.expiresAt ? prev.sends + 1 : 1));
+  putRec(signupKey(phone), createElderOtp(code, now, prev && now < prev.expiresAt ? prev.sends + 1 : 1, channel));
+  if (channel === "whatsapp") {
+    // the WhatsApp test: a check-mark card + "Deftar PIN: 1234" (no SMS: this proves the WhatsApp number works)
+    const d = await deliver({ channel: "whatsapp", code, waPhone: phone, smsText: "", png: verifyCard, previewKey: `signup:${phone}` });
+    if (d.ok && d.channel === "whatsapp") return { ok: true, sentTo: maskPhone(phone), phone, channel, ...(d.preview ? { preview: d.preview } : {}) };
+    dropRec(signupKey(phone));
+    return { ok: false, error: d.notOnWhatsApp ? "This number can't get WhatsApp messages. Choose the SMS code." : "We couldn't send the WhatsApp message. Try again, or choose the SMS code.", status: 502 };
+  }
   const message = renderElderVerifySms(langOf(lang), { name, code });
   const r = await text(phone, message);
-  if (r.delivered) return { ok: true, sentTo: maskPhone(phone), phone };
-  if (screenCodes()) return { ok: true, sentTo: maskPhone(phone), phone, preview: { channel: "sms", to: maskPhone(phone), message, code } };
+  if (r.delivered) return { ok: true, sentTo: maskPhone(phone), phone, channel };
+  if (screenCodes()) return { ok: true, sentTo: maskPhone(phone), phone, channel, preview: { channel: "sms", to: maskPhone(phone), message, code } };
   dropRec(signupKey(phone));
   return { ok: false, error: "We couldn't send the SMS to the elder's phone. Try again in a moment.", status: 502 };
 }
 
-export function verifyElderPhone(phoneInput: unknown, code: unknown): { ok: true; phone: string } | { ok: false; error: string; status: number } {
+export function verifyElderPhone(phoneInput: unknown, code: unknown): { ok: true; phone: string; channel: Channel } | { ok: false; error: string; status: number } {
   const phone = normalizePhone(phoneInput);
   if (!phone) return { ok: false, error: "Enter the elder's Moroccan mobile number (06… or 07…)", status: 400 };
   const key = signupKey(phone);
@@ -92,7 +168,7 @@ export function verifyElderPhone(phoneInput: unknown, code: unknown): { ok: true
     return { ok: false, error: res.spent && res.reason !== "missing" ? "This code can't be used any more. Ask for a new one." : res.error, status: 400 };
   }
   dropRec(key);
-  return { ok: true, phone };
+  return { ok: true, phone, channel: rec?.channel === "whatsapp" ? "whatsapp" : "sms" };
 }
 
 export const cleanName = (v: unknown) => {
@@ -101,15 +177,94 @@ export const cleanName = (v: unknown) => {
 };
 
 /* ------------------------------------------------------------------ */
-/* Counter: a purchase on an elder's karné                             */
+/* Account settings: how purchases are confirmed at the counter        */
+/* ------------------------------------------------------------------ */
+
+const waKey = (uid: string) => `wa:${uid}`;
+type Fail = { ok: false; error: string; status: number; retryAfter?: number };
+
+/** Sends a 4-digit test PIN by WhatsApp (a check-mark card) to the number that will get the visual receipts. */
+export async function startWhatsappCheck(uid: string, phoneInput: unknown, lang: unknown): Promise<{ ok: true; sentTo: string; preview?: CounterPreview } | Fail> {
+  void lang;
+  const u = (await readAuth()).users.find((x) => x.id === uid);
+  if (!u?.customerId) return { ok: false, error: "Only a customer account can do this", status: 403 };
+  // a Close Elder karné: the receipts go to the elder's own phone
+  const phone = u.accountType === "CLOSE_ELDER" ? u.elderPhone : normalizePhone(phoneInput) ?? (u.phoneVerified ? u.phone : undefined);
+  if (!phone) return { ok: false, error: "Enter a Moroccan mobile number (06… or 07…) that has WhatsApp", status: 400 };
+  if (waConfig().mode === "off") return { ok: false, error: "WhatsApp isn't available yet. Choose the SMS code for now.", status: 503 };
+  const now = Date.now();
+  const prev = getRec(waKey(uid));
+  if (prev && now < prev.expiresAt && prev.to === phone) {
+    const gate = canResendElderOtp(prev, now);
+    if (!gate.ok) return { ok: false, error: gate.error, status: 429, retryAfter: gate.retryAfter };
+  }
+  const code = generateElderCode();
+  putRec(waKey(uid), { ...createElderOtp(code, now, prev && now < prev.expiresAt && prev.to === phone ? prev.sends + 1 : 1, "whatsapp"), to: phone });
+  const d = await deliver({ channel: "whatsapp", code, waPhone: phone, smsText: "", png: verifyCard, previewKey: waKey(uid) });
+  if (d.ok && d.channel === "whatsapp") return { ok: true, sentTo: maskPhone(phone), ...(d.preview ? { preview: d.preview } : {}) };
+  dropRec(waKey(uid));
+  return { ok: false, error: d.notOnWhatsApp ? "This number can't get WhatsApp messages." : "We couldn't send the WhatsApp message. Try again in a moment.", status: 502 };
+}
+
+/** The test PIN was right: purchases are now confirmed with the WhatsApp visual receipt, in every shop. */
+export async function verifyWhatsappCheck(uid: string, code: unknown): Promise<{ ok: true; user: User } | Fail> {
+  const key = waKey(uid);
+  const rec = getRec(key);
+  const res = checkElderOtp(rec, code, Date.now());
+  if (!res.ok) {
+    if (res.spent) dropRec(key); else if (rec) putRec(key, rec);
+    return { ok: false, error: res.spent && res.reason !== "missing" ? "This code can't be used any more. Ask for a new one." : res.error, status: 400 };
+  }
+  dropRec(key);
+  const user = await mutateAuth((d, now) => {
+    const u = d.users.find((x) => x.id === uid);
+    if (!u || !rec?.to) return null;
+    u.verificationChannel = "WHATSAPP_VISUAL_PIN";
+    u.whatsappPhone = rec.to;
+    u.whatsappVerifiedAt = now;
+    return { ...u };
+  });
+  if (!user) return { ok: false, error: "Account not found", status: 404 };
+  if (user.customerId) await syncCounter(user.customerId, counterOf(user) ?? null);
+  return { ok: true, user };
+}
+
+/** In the app (personal accounts) or an SMS code: no number check needed (the account's phone is already verified). */
+export async function setVerificationChannel(uid: string, channel: unknown): Promise<{ ok: true; user: User } | Fail> {
+  if (channel !== "IN_APP_PIN" && channel !== "SMS_OTP") return { ok: false, error: "Choose how purchases are confirmed", status: 400 };
+  const r = await mutateAuth((d) => {
+    const u = d.users.find((x) => x.id === uid);
+    if (!u?.customerId) return { error: "Only a customer account can do this" };
+    const elder = u.accountType === "CLOSE_ELDER";
+    if (elder && channel === "IN_APP_PIN") return { error: "An elder's purchases are confirmed with a code on the elder's phone" };
+    if (!elder && channel === "SMS_OTP" && !(u.phone && u.phoneVerified)) return { error: "Add and verify a phone number first" };
+    if (channel === (elder ? "SMS_OTP" : "IN_APP_PIN")) delete u.verificationChannel; else u.verificationChannel = channel;
+    return { user: { ...u } };
+  });
+  if ("error" in r) return { ok: false, error: r.error ?? "Error", status: 422 };
+  if (r.user.customerId) await syncCounter(r.user.customerId, counterOf(r.user) ?? null);
+  return { ok: true, user: r.user };
+}
+
+/* ------------------------------------------------------------------ */
+/* Counter: a purchase on a counter-confirmed karné                    */
 /* ------------------------------------------------------------------ */
 
 const counterKey = (storeId: string, entryId: string) => `counter:${storeId}:${entryId}`;
 
-/** The caregiver account that runs this karné (its customer id), if it is a Close Elder account. */
-async function elderAccount(customerId: string): Promise<User | undefined> {
+type CounterAccount = { user: User; elder: boolean; name: string; smsPhone?: string; waPhone?: string; channel: Channel };
+
+/** The account behind a counter-confirmed karné (Close Elder, or a customer who chose SMS / WhatsApp codes). */
+async function counterAccount(customerId: string): Promise<CounterAccount | undefined> {
   const u = (await readAuth()).users.find((x) => x.customerId === customerId);
-  return u?.accountType === "CLOSE_ELDER" && u.elderPhone ? u : undefined;
+  if (!u) return undefined;
+  const elder = u.accountType === "CLOSE_ELDER" && !!u.elderPhone;
+  const v = verificationOf(u);
+  if (!elder && v === "IN_APP_PIN") return undefined;
+  const smsPhone = elder ? u.elderPhone : u.phone && u.phoneVerified ? u.phone : undefined;
+  const waPhone = u.whatsappPhone && u.whatsappVerifiedAt ? u.whatsappPhone : undefined;
+  if (!smsPhone && !waPhone) return undefined;
+  return { user: u, elder, name: (elder ? u.elderName : u.name) ?? u.name, smsPhone, waPhone, channel: v === "WHATSAPP_VISUAL_PIN" && waPhone ? "whatsapp" : "sms" };
 }
 
 async function pendingEntry(storeId: string, entryId: string) {
@@ -121,24 +276,33 @@ async function pendingEntry(storeId: string, entryId: string) {
 export type CounterStatus = {
   entryId: string;
   status: "pending_elder_otp" | "signed" | "expired" | "rejected" | "missing";
+  /** how the current code was sent */
+  channel?: Channel;
   sentTo?: string;
   expiresAt?: number;
   resendAt?: number;
   attemptsLeft?: number;
   canResend?: boolean;
+  /** a WhatsApp code can be re-sent by SMS instead */
+  canUseSms?: boolean;
+  /** WhatsApp wasn't possible, so the code went by SMS */
+  fellBack?: boolean;
   amount?: number;
   elderName?: string;
-  preview?: ElderPreview;
+  preview?: CounterPreview;
   error?: string;
 };
 
-function statusOf(entryId: string, entryStatus: string | undefined, rec: ElderOtpRecord | undefined, phone?: string): CounterStatus {
+function statusOf(entryId: string, entryStatus: string | undefined, rec: ElderOtpRecord | undefined, acct?: CounterAccount): CounterStatus {
   if (!entryStatus) return { entryId, status: "missing" };
   if (entryStatus !== "pending_elder_otp") return { entryId, status: entryStatus === "signed" ? "signed" : entryStatus === "expired" ? "expired" : "rejected" };
+  const channel: Channel = rec?.channel === "whatsapp" ? "whatsapp" : "sms";
+  const phone = channel === "whatsapp" ? acct?.waPhone : acct?.smsPhone;
   return {
-    entryId, status: "pending_elder_otp", sentTo: phone ? maskPhone(phone) : undefined, expiresAt: rec?.expiresAt,
+    entryId, status: "pending_elder_otp", channel, sentTo: phone ? maskPhone(phone) : undefined, expiresAt: rec?.expiresAt,
     resendAt: rec ? rec.sentAt + ELDER_OTP_RESEND_MS : undefined, attemptsLeft: rec ? Math.max(0, ELDER_OTP_MAX_ATTEMPTS - rec.attempts) : 0,
     canResend: !!rec && rec.sends < ELDER_OTP_MAX_SENDS,
+    canUseSms: !!rec && channel === "whatsapp" && !!acct?.smsPhone && rec.sends < ELDER_OTP_MAX_SENDS,
   };
 }
 
@@ -170,67 +334,88 @@ async function sweep(storeId: string, entryId: string) {
   if (!rec || Date.now() >= rec.expiresAt) await close(storeId, entryId, "expired");
 }
 
-/** Sends (or re-sends) the counter code to the elder's phone. Called right after the shop rang up the purchase. */
-export async function sendCounterOtp(storeId: string, entryId: string, resend = false): Promise<CounterStatus> {
+/** The visual receipt of one purchase: its lines, with the shop's own item photos when it has them. */
+async function receiptCard(state: LiveState, entry: Entry) {
+  const lines = entry.lines?.length ? entry.lines : [{ name: entry.items || "Purchase", qty: 1, price: entry.amount }];
+  const out: ReceiptCardLine[] = [];
+  for (const l of lines) {
+    const own = (state.items ?? []).find((i) => i.name === l.name)?.image?.match(/^\/api\/items\/([\w-]+)\/image/)?.[1];
+    const photo = own ? await readItemImage(own) : null;
+    out.push({ name: l.name, qty: l.qty, price: l.price, ...(photo ? { photo } : {}) });
+  }
+  return renderVisualReceipt({ shop: state.merchant.name || "Deftar", lines: out, total: entry.amount });
+}
+
+/**
+ * Sends (or re-sends) the counter code for a purchase, right after the shop rang it up. `via` switches the channel
+ * (the shop's "Send by SMS instead"); otherwise the purchase keeps the channel it started with.
+ */
+export async function sendCounterOtp(storeId: string, entryId: string, resend = false, via?: Channel): Promise<CounterStatus> {
   const { state, entry } = await pendingEntry(storeId, entryId);
   if (!entry || entry.status !== "pending_elder_otp") return statusOf(entryId, entry?.status, undefined);
-  const elder = await elderAccount(entry.customerId);
-  if (!elder) { await close(storeId, entryId, "rejected"); return { entryId, status: "rejected", error: "This karné has no elder phone to send the code to" }; }
+  const acct = await counterAccount(entry.customerId);
+  if (!acct) { await close(storeId, entryId, "rejected"); return { entryId, status: "rejected", error: "This karné has no phone to send the code to" }; }
   const key = counterKey(storeId, entryId);
   const now = Date.now();
   const prev = getRec(key);
-  if (prev && !resend) return statusOf(entryId, entry.status, prev, elder.elderPhone); // already sent (a retried request)
-  if (resend) {
+  if (prev && !resend && !via) return statusOf(entryId, entry.status, prev, acct); // already sent (a retried request)
+  if (resend || via) {
     const gate = canResendElderOtp(prev, now);
-    if (!gate.ok) {
+    // switching to SMS doesn't wait the 60 s (the WhatsApp message may never come); it still counts as a send
+    const waitOnly = !gate.ok && gate.retryAfter !== undefined;
+    if (!gate.ok && !(via === "sms" && prev?.channel === "whatsapp" && waitOnly)) {
       if (!prev || now >= prev.expiresAt) { await close(storeId, entryId, "expired"); return { entryId, status: "expired", error: gate.error }; }
-      return { ...statusOf(entryId, entry.status, prev, elder.elderPhone), error: gate.error };
+      return { ...statusOf(entryId, entry.status, prev, acct), error: gate.error };
     }
   }
+  const channel: Channel = via ?? prev?.channel ?? entry.counterChannel ?? acct.channel;
   const code = generateElderCode();
   // a new code replaces the old one: a fresh 5 minutes and 3 tries
-  const rec = createElderOtp(code, now, (prev?.sends ?? 0) + 1);
+  const rec = createElderOtp(code, now, (prev?.sends ?? 0) + 1, channel);
   putRec(key, rec, storeId, entryId);
   armTimer(storeId, entryId, rec.expiresAt);
   const lines = entry.lines?.length ? entry.lines : [{ name: entry.items || "Purchase", qty: 1 }];
-  const message = renderElderCounterSms(langOf(elder.lang), { shop: state.merchant.name || "Deftar", items: itemsSummary(lines), amount: amountText(entry.amount), code });
-  const r = await text(elder.elderPhone!, message);
-  const out = statusOf(entryId, entry.status, rec, elder.elderPhone);
-  if (r.delivered) return out;
-  if (screenCodes()) return { ...out, preview: { channel: "sms", to: maskPhone(elder.elderPhone!), message, code } };
+  const smsText = renderElderCounterSms(langOf(acct.user.lang), { shop: state.merchant.name || "Deftar", items: itemsSummary(lines), amount: amountText(entry.amount), code });
+  const d = await deliver({ channel, code, smsPhone: acct.smsPhone, waPhone: acct.waPhone, smsText, png: () => receiptCard(state, entry), previewKey: key });
+  if (d.channel !== channel) { rec.channel = d.channel; putRec(key, rec, storeId, entryId); }
+  const out = { ...statusOf(entryId, entry.status, rec, acct), ...(d.fellBack && channel === "whatsapp" ? { fellBack: true } : {}) };
+  if (d.ok && acct.elder && d.channel === "whatsapp" && !resend && !via) notifyCaregiverPending(state, entry, acct.user);
+  if (d.delivered) return out;
+  if (d.preview) return { ...out, preview: d.preview };
   // the code never left: let the shop try again right away
   putRec(key, { ...rec, sentAt: now - ELDER_OTP_RESEND_MS }, storeId, entryId);
-  return { ...out, resendAt: now, error: "We couldn't send the SMS to the elder's phone. Try again in a moment." };
+  return { ...out, resendAt: now, error: d.error ?? "We couldn't send the code. Try again in a moment." };
 }
 
 export async function counterStatus(storeId: string, entryId: string): Promise<CounterStatus> {
   await sweep(storeId, entryId);
   const { entry } = await pendingEntry(storeId, entryId);
-  const elder = entry ? await elderAccount(entry.customerId) : undefined;
-  return { ...statusOf(entryId, entry?.status, getRec(counterKey(storeId, entryId)), elder?.elderPhone), amount: entry?.amount, elderName: elder?.elderName };
+  const acct = entry ? await counterAccount(entry.customerId) : undefined;
+  return { ...statusOf(entryId, entry?.status, getRec(counterKey(storeId, entryId)), acct), amount: entry?.amount, elderName: acct?.name };
 }
 
-/** The shop types the code the elder reads aloud. */
+/** The shop types the code the person reads aloud. */
 export async function verifyCounterOtp(storeId: string, entryId: string, code: unknown): Promise<CounterStatus & { ok: boolean }> {
   const { entry } = await pendingEntry(storeId, entryId);
   if (!entry || entry.status !== "pending_elder_otp") return { ok: entry?.status === "signed", ...statusOf(entryId, entry?.status, undefined) };
   const key = counterKey(storeId, entryId);
   const rec = getRec(key);
   const res = checkElderOtp(rec, code, Date.now());
+  const acct = await counterAccount(entry.customerId);
   if (!res.ok) {
     if (res.spent) {
       await close(storeId, entryId, res.reason === "attempts" ? "rejected" : "expired");
       return { ok: false, entryId, status: res.reason === "attempts" ? "rejected" : "expired", error: res.error };
     }
     if (rec) putRec(key, rec, storeId, entryId);
-    const elder = await elderAccount(entry.customerId);
-    return { ok: false, ...statusOf(entryId, entry.status, rec, elder?.elderPhone), error: res.error };
+    return { ok: false, ...statusOf(entryId, entry.status, rec, acct), error: res.error };
   }
   dropRec(key);
   clearTimer(storeId, entryId);
-  const done = await dispatch(storeId, { type: "confirmElderOtp", entryId });
+  const by: ConfirmedBy = rec?.channel === "whatsapp" ? "WHATSAPP_VISUAL_PIN" : acct?.elder === false ? "SMS_OTP" : "ELDER_SMS_OTP";
+  const done = await dispatch(storeId, { type: "confirmElderOtp", entryId, by });
   if (!done.ok) return { ok: false, entryId, status: "rejected", error: done.error };
-  void notifyCaregiver(storeId, entryId).catch((e) => console.error("[elder] caregiver not notified", e));
+  if (acct?.elder) void notifyCaregiver(storeId, entryId).catch((e) => console.error("[elder] caregiver not notified", e));
   return { ok: true, entryId, status: "signed" };
 }
 
@@ -240,6 +425,12 @@ export async function cancelCounterOtp(storeId: string, entryId: string): Promis
   return statusOf(entryId, (await pendingEntry(storeId, entryId)).entry?.status, undefined);
 }
 
+/** A WhatsApp purchase is waiting for the elder's PIN: the caregiver hears about it by email (no SMS: it costs). */
+function notifyCaregiverPending(state: LiveState, entry: Entry, u: User) {
+  if (!(u.email && u.emailVerified)) return;
+  mail({ uid: u.id }, "elder_pending", { shop: state.merchant.name, name: u.elderName, amount: entry.amount, lines: entry.lines, ref: entry.id, at: entry.createdAt, link: "/c" }, `elder_pending:${entry.id}`);
+}
+
 /**
  * The elder confirmed: the caregiver gets the itemised receipt, the new balance and a link to the receipt in the
  * app (PDF download there). Email when the account has one, else an SMS. The live karné updates by itself in the app.
@@ -247,8 +438,9 @@ export async function cancelCounterOtp(storeId: string, entryId: string): Promis
 async function notifyCaregiver(storeId: string, entryId: string) {
   const { state, entry } = await pendingEntry(storeId, entryId);
   if (!entry) return;
-  const u = await elderAccount(entry.customerId);
-  if (!u) return;
+  const acct = await counterAccount(entry.customerId);
+  if (!acct?.elder) return;
+  const u = acct.user;
   const shop = state.merchant.name;
   const balance = Math.max(0, balanceOf(state, entry.customerId));
   const link = `/c?receipt=${encodeURIComponent(entry.id)}`;

@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { applyAction, balanceOf, pendingOf, seedState, MERCHANT_ID, type Action, type LiveState } from "./model";
+import { applyAction, balanceOf, pendingOf, seedState, MERCHANT_ID, type Action, type CounterChannel, type LiveState } from "./model";
 import { summarize, type LiveEvent, type Snapshot } from "./events";
 import { scoreTransfer } from "./fraud-model";
 import { commitStore, deleteDemoTransactions, deleteStore, loadStores } from "./database";
@@ -217,15 +217,20 @@ export async function openStore(ownerUid: string, a: Extract<Action, { type: "op
  * Gives a customer a karné in a shop (same customer id in every shop). Used when a customer joins a shop,
  * and at sign-up / sign-in when there is only one open shop (the app's original single-shop behaviour).
  */
-export async function joinStore(storeId: string, u: { customerId: string; name: string; phone?: string; accountType?: "PERSONAL" | "CLOSE_ELDER"; elderName?: string; elderPhone?: string }, pin: string): Promise<{ ok: boolean; error?: string; already?: boolean }> {
+export async function joinStore(storeId: string, u: { customerId: string; name: string; phone?: string; accountType?: "PERSONAL" | "CLOSE_ELDER"; elderName?: string; elderPhone?: string; counter?: CounterChannel }, pin: string): Promise<{ ok: boolean; error?: string; already?: boolean }> {
   const s = await getStore(storeId);
   if (!s) return { ok: false, error: "This shop doesn't exist" };
-  if (s.state.customers.some((c) => c.id === u.customerId)) return { ok: true, already: true };
+  const had = s.state.customers.find((c) => c.id === u.customerId);
+  if (had) {
+    // keep the shop's copy of "how purchases are confirmed" in step with the account
+    if ((had.counter ?? null) !== (u.counter ?? null)) await dispatch(storeId, { type: "setCounter", customerId: u.customerId, counter: u.counter ?? null });
+    return { ok: true, already: true };
+  }
   // a Close Elder karné is the elder's: the shop sees the elder's name and phone
   const elder = u.accountType === "CLOSE_ELDER" && !!u.elderName;
   const phone = elder ? u.elderPhone : u.phone;
   const masked = phone ? `${phone.slice(0, 5)} ${phone[5]}•• •• ${phone.slice(-2)}` : "—";
-  return dispatch(storeId, { type: "addCustomer", id: u.customerId, name: elder ? u.elderName! : u.name, phone: masked, limit: 500, pin: /^\d{4}$/.test(pin) ? pin : String(Math.floor(1000 + Math.random() * 9000)), ...(elder ? { accountType: "CLOSE_ELDER" as const } : {}) });
+  return dispatch(storeId, { type: "addCustomer", id: u.customerId, name: elder ? u.elderName! : u.name, phone: masked, limit: 500, pin: /^\d{4}$/.test(pin) ? pin : String(Math.floor(1000 + Math.random() * 9000)), ...(elder ? { accountType: "CLOSE_ELDER" as const } : {}), ...(u.counter ? { counter: u.counter } : {}) });
 }
 
 /**
@@ -234,6 +239,16 @@ export async function joinStore(storeId: string, u: { customerId: string; name: 
  */
 export async function ensureCustomer(_u: { customerId?: string; name: string; phone?: string }, _pin?: string) { // eslint-disable-line @typescript-eslint/no-unused-vars
   return;
+}
+
+/** The account changed how its purchases are confirmed at the counter: every shop's karné follows. */
+export async function syncCounter(customerId: string, counter: CounterChannel | null) {
+  const h = hub();
+  await h.loaded;
+  for (const s of h.stores.values()) {
+    const c = s.state.customers.find((x) => x.id === customerId);
+    if (c && (c.counter ?? null) !== counter) await dispatch(s.id, { type: "setCounter", customerId, counter });
+  }
 }
 
 /** Server-side PIN reset: the new PIN signs lines in every shop the customer has a karné in. */

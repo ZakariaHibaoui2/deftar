@@ -1,0 +1,136 @@
+/**
+ * WhatsApp Cloud API client for the visual receipt + 4-digit PIN.
+ *
+ * One Meta template does everything: a UTILITY template (AUTHENTICATION templates can't carry an image header)
+ * named WHATSAPP_TEMPLATE_NAME (default "deftar_visual_pin_receipt"):
+ *   header: IMAGE           ← the receipt PNG, uploaded first (POST /{version}/{phone-number-id}/media → media id)
+ *   body:   "Deftar PIN: {{1}}"   ← nothing else, so the 4 digits sit right under the photo
+ *
+ * Modes (WHATSAPP_MODE):
+ *   live  real sends; needs WHATSAPP_ACCESS_TOKEN (or WHATSAPP_TOKEN) + WHATSAPP_PHONE_NUMBER_ID
+ *   mock  nothing leaves the server: the exact payload and PNG are kept in memory for the demo / test viewer
+ *   (unset) live when configured and NOTIFY_DRY_RUN=0, otherwise "off" (the caller falls back to SMS)
+ *
+ * Pure module (relative imports only, no "server-only") so node:test can exercise it directly.
+ */
+
+export type WaMode = "live" | "mock" | "off";
+
+export function waConfig(e: NodeJS.ProcessEnv = process.env) {
+  const token = e.WHATSAPP_ACCESS_TOKEN || e.WHATSAPP_TOKEN || "";
+  const phoneNumberId = e.WHATSAPP_PHONE_NUMBER_ID || "";
+  const configured = !!token && !!phoneNumberId;
+  const asked = (e.WHATSAPP_MODE || "").toLowerCase();
+  const dryRun = e.NOTIFY_DRY_RUN !== "0" && e.NOTIFY_DRY_RUN !== "false";
+  const mode: WaMode = asked === "mock" ? "mock" : asked === "live" ? (configured ? "live" : "off") : configured && !dryRun ? "live" : "off";
+  return {
+    mode,
+    token,
+    phoneNumberId,
+    businessAccountId: e.WHATSAPP_BUSINESS_ACCOUNT_ID || "",
+    template: e.WHATSAPP_TEMPLATE_NAME || "deftar_visual_pin_receipt",
+    /** the language the template was approved in (its body is digits, so one language serves everyone) */
+    templateLang: e.WHATSAPP_TEMPLATE_LANG || "en",
+    version: e.WHATSAPP_API_VERSION || "v21.0",
+    base: (e.WHATSAPP_API_BASE || "https://graph.facebook.com").replace(/\/$/, ""),
+  };
+}
+
+/** The text WhatsApp shows under the photo: only the code. */
+export const pinBody = (pin: string) => `Deftar PIN: ${pin}`;
+
+/** The template message (image header + one body variable), exactly as Meta's /messages expects it. */
+export function buildVisualPinPayload(toE164: string, mediaId: string, pin: string, template = "deftar_visual_pin_receipt", lang = "en") {
+  if (!/^\+?\d{8,15}$/.test(toE164)) throw new Error("Invalid WhatsApp number");
+  if (!/^\d{4}$/.test(pin)) throw new Error("The PIN must be 4 digits");
+  if (!mediaId) throw new Error("Missing media id");
+  return {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: toE164.replace(/^\+/, ""),
+    type: "template",
+    template: {
+      name: template,
+      language: { code: lang },
+      components: [
+        { type: "header", parameters: [{ type: "image", image: { id: mediaId } }] },
+        { type: "body", parameters: [{ type: "text", text: pin }] },
+      ],
+    },
+  };
+}
+
+export type WaSend =
+  | { ok: true; mode: "live"; delivered: true; providerId: string; mediaId: string }
+  | { ok: true; mode: "mock"; delivered: false; providerId: string; mediaId: string; payload: ReturnType<typeof buildVisualPinPayload> }
+  | { ok: false; mode: WaMode; error: string; retryable: boolean; notOnWhatsApp?: boolean };
+
+// "this number can't get WhatsApp messages from us" (not on WhatsApp, not in the test allow-list, Meta chose not to deliver)
+const WA_UNREACHABLE = new Set([131026, 131030, 131049]);
+const WA_RETRYABLE = new Set([1, 2, 4, 80007, 130429, 131000, 131016, 131048, 131056, 133004]);
+
+type MockSent = { id: string; at: number; to: string; payload: ReturnType<typeof buildVisualPinPayload>; png: Buffer };
+const g = globalThis as unknown as { __waMock?: MockSent[] };
+/** What mock mode "sent" (newest last, 50 kept): for the demo viewer and the tests. */
+export const mockOutbox = (): MockSent[] => (g.__waMock ??= []);
+
+const rid = () => Math.random().toString(36).slice(2, 10);
+
+async function call(url: string, init: RequestInit) {
+  try {
+    const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
+    const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+    return { status: r.status, body };
+  } catch (e) {
+    return { status: 0, body: {} as Record<string, unknown>, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+function failure(status: number, body: Record<string, unknown>, what: string, netError?: string): Extract<WaSend, { ok: false }> {
+  if (status === 0) return { ok: false, mode: "live", error: `WhatsApp network error (${what}): ${netError ?? "no answer"}`, retryable: true };
+  const err = (body.error ?? {}) as { code?: number; message?: string; error_data?: { details?: string } };
+  const code = Number(err.code ?? 0);
+  return {
+    ok: false, mode: "live",
+    error: `WhatsApp ${what} ${status} #${code}: ${err.error_data?.details || err.message || "refused"}`.slice(0, 300),
+    retryable: status >= 500 || status === 429 || WA_RETRYABLE.has(code),
+    notOnWhatsApp: WA_UNREACHABLE.has(code),
+  };
+}
+
+/** Uploads the PNG to Meta (it keeps media 30 days) and returns its id. */
+export async function uploadMedia(png: Buffer, cfg = waConfig()): Promise<{ ok: true; id: string } | Extract<WaSend, { ok: false }>> {
+  const form = new FormData();
+  form.append("messaging_product", "whatsapp");
+  form.append("type", "image/png");
+  form.append("file", new Blob([new Uint8Array(png)], { type: "image/png" }), "deftar-receipt.png");
+  const r = await call(`${cfg.base}/${cfg.version}/${cfg.phoneNumberId}/media`, { method: "POST", headers: { Authorization: `Bearer ${cfg.token}` }, body: form });
+  const id = typeof r.body.id === "string" ? r.body.id : "";
+  return r.status >= 200 && r.status < 300 && id ? { ok: true, id } : failure(r.status, r.body, "media upload", r.error);
+}
+
+/** Sends the receipt photo + "Deftar PIN: 1234" to one WhatsApp number. */
+export async function sendVisualPin(toE164: string, png: Buffer, pin: string, cfg = waConfig()): Promise<WaSend> {
+  if (png.length > 5 * 1024 * 1024) return { ok: false, mode: cfg.mode, error: "The receipt image is over WhatsApp's 5 MB limit", retryable: false };
+  if (cfg.mode === "off") return { ok: false, mode: "off", error: "WhatsApp is not configured (WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID)", retryable: false };
+  if (cfg.mode === "mock") {
+    const mediaId = `mock-media-${rid()}`;
+    const payload = buildVisualPinPayload(toE164, mediaId, pin, cfg.template, cfg.templateLang);
+    const id = `mock-wamid-${rid()}`;
+    const box = mockOutbox();
+    box.push({ id, at: Date.now(), to: toE164, payload, png });
+    if (box.length > 50) box.splice(0, box.length - 50);
+    return { ok: true, mode: "mock", delivered: false, providerId: id, mediaId, payload };
+  }
+  const up = await uploadMedia(png, cfg);
+  if (!up.ok) return up;
+  const payload = buildVisualPinPayload(toE164, up.id, pin, cfg.template, cfg.templateLang);
+  const r = await call(`${cfg.base}/${cfg.version}/${cfg.phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const id = (r.body.messages as { id?: string }[] | undefined)?.[0]?.id;
+  if (r.status >= 200 && r.status < 300 && id) return { ok: true, mode: "live", delivered: true, providerId: id, mediaId: up.id };
+  return failure(r.status, r.body, "message", r.error);
+}

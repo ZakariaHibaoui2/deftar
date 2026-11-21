@@ -21,6 +21,7 @@ import { initials } from "./merchant";
 import { Companion, DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
 import { ShopPhoto } from "./shop-photo";
 import { NotifySettings } from "./notify-settings";
+import { CounterSettings } from "./counter-settings";
 import { ShopShelf } from "./items";
 import { PaymentRequests } from "./payment-requests";
 import { FreshShopNote, GetStarted, MyShopsSheet, ShopSwitcher, useMyShops } from "./my-shops";
@@ -341,7 +342,7 @@ function MyTab({ s, id, onSign, onTopUp, onReceipt, onProfile }: { s: LiveState;
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate text-[14.5px] font-medium", (e.status === "rejected" || e.status === "expired") && "line-through opacity-50")}>{tr(label(e))}</span>
-                    <span className="text-[12px] text-ink-soft">{relTime(e.createdAt, now)}{e.status === "pending_elder_otp" ? tr(" · waiting for the elder's SMS code") : e.status === "expired" ? tr(" · expired, not added") : e.confirmedBy === "ELDER_SMS_OTP" ? tr(" · confirmed by the elder's code") : e.status === "rejected" ? tr(" · refused") : e.lines ? tr(" · {v0} item{v1}", { v0: e.lines.length, v1: e.lines.length > 1 ? "s" : "" }) : ""}</span>
+                    <span className="text-[12px] text-ink-soft">{relTime(e.createdAt, now)}{e.status === "pending_elder_otp" ? tr(e.counterChannel === "whatsapp" ? " · waiting for the WhatsApp PIN" : " · waiting for the elder's SMS code") : e.status === "expired" ? tr(" · expired, not added") : e.confirmedBy === "WHATSAPP_VISUAL_PIN" ? tr(" · confirmed with the WhatsApp PIN") : e.confirmedBy === "SMS_OTP" ? tr(" · confirmed with the SMS code") : e.confirmedBy ? tr(" · confirmed by the elder's code") : e.status === "rejected" ? tr(" · refused") : e.lines ? tr(" · {v0} item{v1}", { v0: e.lines.length, v1: e.lines.length > 1 ? "s" : "" }) : ""}</span>
                   </span>
                   <span className={cn("tnum text-[15px] font-semibold", plus ? "text-ink" : "text-mint-deep")}>{money(plus || top ? e.amount : -e.amount, 2, undefined, true)}</span>
                 </button>
@@ -667,6 +668,7 @@ function More({ s, id }: { s: LiveState; id: string }) {
     <div className="mx-auto max-w-xl">
       <ScreenHead title={tr("Messages & statement")} kicker={tr("What the shop sends you, and every line of your month.")} />
       <Rise i={0}><NotifySettings /></Rise>
+      <Rise i={1}><CounterSettings /></Rise>
       <Rise i={1}>
         <a href={`/statement?c=${id}`} target="_blank" rel="noreferrer" className="press glass mt-4 flex items-center gap-3 rounded-[24px] p-4">
           <span className="grid size-10 place-items-center rounded-xl bg-majorelle/25 text-majorelle-bright"><ReceiptText className="size-5" /></span>

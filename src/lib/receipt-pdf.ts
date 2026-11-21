@@ -153,7 +153,7 @@ export async function createReceiptPdf(s: LiveState, e: Entry, options: ReceiptO
   const method = e.kind === "credit" ? "On credit" : ({ qr: "QR code", tap: "Tap to pay", cash: "Cash", wallet: "Wallet" }[e.source as string] ?? "Payment");
   paragraph(`${t("Payment method")}: ${t(method)}`, 14);
   paragraph(`${t("Status")}: ${t({ signed: "Co-signed", settled: "Paid", rejected: "Refused by the customer", queued: "Pending sync", pending: "Waiting for the customer's signature", pending_elder_otp: "Waiting for the elder's SMS code", expired: "Not added: the elder's code was not given in time" }[e.status])}`, 14);
-  if (e.confirmedBy === "ELDER_SMS_OTP") paragraph(t("Confirmed with the elder's SMS code"), 13, muted);
+  if (e.confirmedBy) paragraph(t(e.confirmedBy === "WHATSAPP_VISUAL_PIN" ? "Confirmed with the WhatsApp PIN" : e.confirmedBy === "SMS_OTP" ? "Confirmed with the SMS code" : "Confirmed with the elder's SMS code"), 13, muted);
   if (e.signedWith) paragraph(`${t("Signature")}: ${t(e.signedWith)}`, 13, muted);
   y += 8;
   paragraph(t("Transaction ID"), 12, muted);

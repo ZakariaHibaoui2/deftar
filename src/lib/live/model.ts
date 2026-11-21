@@ -70,7 +70,16 @@ export type Customer = {
   grants?: Grant[];
   /** a Close Elder karné: run by a caregiver's account; each credit needs the elder's SMS code at the counter */
   accountType?: "CLOSE_ELDER";
+  /**
+   * How a credit on this karné is confirmed at the counter (set by the server from the account's choice):
+   * "sms" = 4-digit code by SMS, "whatsapp" = WhatsApp photo receipt + 4-digit PIN. Missing = the customer
+   * co-signs in the app (a Close Elder karné without it uses "sms").
+   */
+  counter?: CounterChannel;
 };
+export type CounterChannel = "sms" | "whatsapp";
+/** Who finalized a counter purchase: the elder's SMS code, a customer's SMS code, or the WhatsApp visual receipt PIN. */
+export type ConfirmedBy = "ELDER_SMS_OTP" | "SMS_OTP" | "WHATSAPP_VISUAL_PIN";
 export type Grant = { id: string; lender: string; scope: "score" | "score+totals"; at: number; until: number; revokedAt?: number };
 
 export type Entry = {
@@ -82,13 +91,18 @@ export type Entry = {
   /** itemised receipt: what was actually taken, so the customer can check before signing */
   lines?: ReceiptLine[];
   source: "manual" | PayMethod;
-  /** pending_elder_otp: a Close Elder purchase waiting for the elder's SMS code (not on the balance, not in the audit chain) */
+  /**
+   * pending_elder_otp: a counter purchase waiting for its 4-digit code (Close Elder SMS code, or the WhatsApp visual
+   * receipt PIN): not on the balance, not in the audit chain until the shop types the right code.
+   */
   status: "pending" | "signed" | "rejected" | "settled" | "queued" | "pending_elder_otp" | "expired";
   createdAt: number;
   signedWith?: SignMethod;
   signedAt?: number;
-  /** a Close Elder purchase finalized with the code the elder read aloud at the counter */
-  confirmedBy?: "ELDER_SMS_OTP";
+  /** a counter purchase finalized with the code read aloud at the counter */
+  confirmedBy?: ConfirmedBy;
+  /** how the counter code of this purchase was first sent (a Close Elder or counter-confirmed karné) */
+  counterChannel?: CounterChannel;
   /** when a Close Elder purchase was refused or its code expired */
   closedAt?: number;
   offline?: boolean;
@@ -170,9 +184,11 @@ export type Action =
   | { type: "grantConsent"; id: string; customerId: string; lender: string; scope: Grant["scope"]; hours: number }
   | { type: "revokeConsent"; customerId: string; grantId: string }
   | { type: "sync" } // settles queued offline payments
-  | { type: "addCustomer"; id: string; name: string; phone: string; limit: number; pin: string; accountType?: "CLOSE_ELDER" }
-  /** server only: the elder's SMS code was right (seals the purchase), or it expired / was refused */
-  | { type: "confirmElderOtp"; entryId: string }
+  | { type: "addCustomer"; id: string; name: string; phone: string; limit: number; pin: string; accountType?: "CLOSE_ELDER"; counter?: CounterChannel }
+  /** server only: the counter code was right (seals the purchase), or it expired / was refused */
+  | { type: "confirmElderOtp"; entryId: string; by?: ConfirmedBy }
+  /** server only: the account chose how its purchases are confirmed at the counter (null = in the app) */
+  | { type: "setCounter"; customerId: string; counter: CounterChannel | null }
   | { type: "closeElderOtp"; entryId: string; status: "expired" | "rejected" }
   | { type: "setLimit"; customerId: string; limit: number }
   | { type: "setCustomerPin"; customerId: string; pin: string } // server only (PIN reset)
@@ -469,21 +485,24 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
       if (!money(amt)) return fail(s, "Enter an amount above 0");
       if (s.entries.some((x) => x.id === a.id)) return ok(s);
       const elder = c.accountType === "CLOSE_ELDER";
-      if (elder && a.offline) return fail(s, "An elder's purchase needs a connection: the elder confirms it with an SMS code");
+      // a counter-confirmed karné: the purchase waits for a 4-digit code (SMS, or WhatsApp photo receipt + PIN)
+      const hold: CounterChannel | undefined = c.counter ?? (elder ? "sms" : undefined);
+      if (hold && a.offline) return fail(s, hold === "whatsapp" ? "This purchase needs a connection: the customer confirms it with a WhatsApp PIN" : "An elder's purchase needs a connection: the elder confirms it with an SMS code");
       const amount = round2(amt);
       const exposure = balanceOf(s, c.id) + pendingOf(s, c.id).reduce((t, x) => t + x.amount, 0) + elderPendingOf(s, c.id).reduce((t, x) => t + x.amount, 0);
       if (exposure + amount > c.limit) return fail(s, `Over ${c.name.split(" ")[0]}'s limit of ${c.limit} DH`);
       const items = a.items?.trim() || (lines?.length ? lines.map((l) => (l.qty > 1 ? `${l.name} ×${l.qty}` : l.name)).join(", ") : undefined);
-      const entry: Entry = { id: a.id, customerId: c.id, kind: "credit", amount, items, lines: lines?.length ? lines : undefined, source: a.source, status: elder ? "pending_elder_otp" : "pending", createdAt: now, offline: a.offline };
+      const entry: Entry = { id: a.id, customerId: c.id, kind: "credit", amount, items, lines: lines?.length ? lines : undefined, source: a.source, status: hold ? "pending_elder_otp" : "pending", createdAt: now, offline: a.offline, ...(hold ? { counterChannel: hold } : {}) };
       return ok({ ...s, entries: [entry, ...s.entries] });
     }
 
     case "confirmElderOtp": {
       const entry = s.entries.find((x) => x.id === a.entryId);
       if (!entry || entry.kind !== "credit") return fail(s, "Entry not found");
-      if (entry.status === "signed" && entry.confirmedBy === "ELDER_SMS_OTP") return ok(s);
+      if (entry.status === "signed" && entry.confirmedBy) return ok(s);
       if (entry.status !== "pending_elder_otp") return fail(s, "This purchase can no longer be confirmed");
-      return ok({ ...s, entries: s.entries.map((x) => (x.id === entry.id ? { ...x, status: "signed", signedWith: "sms", signedAt: now, confirmedBy: "ELDER_SMS_OTP" } : x)) });
+      const by: ConfirmedBy = a.by === "WHATSAPP_VISUAL_PIN" || a.by === "SMS_OTP" ? a.by : "ELDER_SMS_OTP";
+      return ok({ ...s, entries: s.entries.map((x) => (x.id === entry.id ? { ...x, status: "signed", signedWith: "sms", signedAt: now, confirmedBy: by } : x)) });
     }
 
     case "closeElderOtp": {
@@ -581,7 +600,17 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
       if (!money(a.limit)) return fail(s, "Set a credit limit");
       if (s.customers.some((x) => x.id === a.id)) return ok(s);
       const hue = (s.customers.length * 67 + 40) % 360;
-      return ok({ ...s, customers: [...s.customers, { id: a.id, name, phone: a.phone || "—", hue, limit: round2(a.limit), since: "2026", pin: a.pin, wallet: 0, ...(a.accountType === "CLOSE_ELDER" ? { accountType: a.accountType } : {}) }] });
+      return ok({ ...s, customers: [...s.customers, { id: a.id, name, phone: a.phone || "—", hue, limit: round2(a.limit), since: "2026", pin: a.pin, wallet: 0, ...(a.accountType === "CLOSE_ELDER" ? { accountType: a.accountType } : {}), ...(a.counter === "sms" || a.counter === "whatsapp" ? { counter: a.counter } : {}) }] });
+    }
+
+    case "setCounter": {
+      if (a.counter !== null && a.counter !== "sms" && a.counter !== "whatsapp") return fail(s, "Invalid action");
+      if (!s.customers.some((x) => x.id === a.customerId)) return fail(s, "Customer not found");
+      return ok({ ...s, customers: s.customers.map((x) => {
+        if (x.id !== a.customerId) return x;
+        const { counter: _old, ...rest } = x; // eslint-disable-line @typescript-eslint/no-unused-vars
+        return a.counter ? { ...rest, counter: a.counter } : rest;
+      }) });
     }
 
     case "setLimit": {

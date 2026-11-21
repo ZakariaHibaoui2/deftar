@@ -28,16 +28,17 @@ export function summarize(a: Action, s: LiveState, ok: boolean, error?: string):
     case "addCredit":
     {
       const amt = a.lines?.length ? linesTotal(a.lines) : a.amount;
-      if (s.entries.find((x) => x.id === a.id)?.status === "pending_elder_otp") return { summary: `Credit ${dh(amt)} for ${name(a.customerId)}, awaiting the elder's SMS code`, customerId: a.customerId, amount: amt };
+      const made = s.entries.find((x) => x.id === a.id);
+      if (made?.status === "pending_elder_otp") return { summary: made.counterChannel === "whatsapp" ? `Credit ${dh(amt)} for ${name(a.customerId)}, awaiting the WhatsApp PIN` : `Credit ${dh(amt)} for ${name(a.customerId)}, awaiting the elder's SMS code`, customerId: a.customerId, amount: amt };
       return { summary: `Credit ${dh(amt)} for ${name(a.customerId)}, awaiting signature`, customerId: a.customerId, amount: amt };
     }
     case "confirmElderOtp": {
       const e = s.entries.find((x) => x.id === a.entryId);
-      return { summary: `${name(e?.customerId)} confirmed ${dh(e?.amount ?? 0)} with the SMS code`, customerId: e?.customerId, amount: e?.amount };
+      return { summary: `${name(e?.customerId)} confirmed ${dh(e?.amount ?? 0)} with the ${e?.confirmedBy === "WHATSAPP_VISUAL_PIN" ? "WhatsApp PIN" : "SMS code"}`, customerId: e?.customerId, amount: e?.amount };
     }
     case "closeElderOtp": {
       const e = s.entries.find((x) => x.id === a.entryId);
-      return { summary: a.status === "expired" ? `A ${dh(e?.amount ?? 0)} purchase for ${name(e?.customerId)} expired without the SMS code` : `A ${dh(e?.amount ?? 0)} purchase for ${name(e?.customerId)} was cancelled`, customerId: e?.customerId, amount: e?.amount };
+      return { summary: a.status === "expired" ? `A ${dh(e?.amount ?? 0)} purchase for ${name(e?.customerId)} expired without the ${e?.counterChannel === "whatsapp" ? "WhatsApp PIN" : "SMS code"}` : `A ${dh(e?.amount ?? 0)} purchase for ${name(e?.customerId)} was cancelled`, customerId: e?.customerId, amount: e?.amount };
     }
     case "sign": {
       const e = s.entries.find((x) => x.id === a.entryId);
@@ -60,6 +61,8 @@ export function summarize(a: Action, s: LiveState, ok: boolean, error?: string):
       return { summary: `New customer ${a.name} added (limit ${dh(a.limit)})` };
     case "anonymizeCustomer":
       return { summary: "A customer deleted their account", customerId: a.customerId };
+    case "setCounter":
+      return { summary: `${name(a.customerId)} now confirms purchases ${a.counter === "whatsapp" ? "with a WhatsApp photo + PIN" : a.counter === "sms" ? "with an SMS code" : "in the app"}`, customerId: a.customerId };
     case "setCustomerPin":
       return { summary: `${name(a.customerId)} reset their PIN`, customerId: a.customerId };
     case "setLimit":

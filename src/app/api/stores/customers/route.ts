@@ -2,7 +2,7 @@ import { detectChannel, normalizeTarget } from "@/lib/auth/core";
 import { rateLimit as accountLimit } from "@/lib/rate-limit";
 import { body, fail, json, sameOrigin } from "@/lib/auth/http";
 import { getSession } from "@/lib/auth/session";
-import { findByTarget, read } from "@/lib/auth/store";
+import { counterOf, findByTarget, read } from "@/lib/auth/store";
 import { dispatch, joinStore, storeName, storeOfOwner } from "@/lib/live/server-store";
 import { mail } from "@/lib/notify/hooks";
 import { sendSms } from "@/lib/notify/providers";
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (user.id === session.uid) return fail("You can't add yourself as a customer", 422);
 
   const limit = Number(b.data.limit);
-  const r = await joinStore(storeId, { ...user, customerId: user.customerId }, "");
+  const r = await joinStore(storeId, { ...user, customerId: user.customerId, counter: counterOf(user) }, "");
   if (!r.ok) return fail(r.error ?? "Couldn't add", 422);
   if (Number.isFinite(limit) && limit > 0) await dispatch(storeId, { type: "setLimit", customerId: user.customerId, limit });
   // tell the customer right away: email if they have one, otherwise a text message to their verified phone

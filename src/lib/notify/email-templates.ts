@@ -9,7 +9,7 @@
 export type EmailLang = "ar" | "fr" | "en";
 export type EmailKind =
   | "welcome" | "shop_opened" | "credit_added" | "purchase" | "payment_received" | "refund"
-  | "line_signed" | "line_rejected" | "topup" | "item_published" | "security" | "fraud_blocked" | "payment_request" | "login_code" | "shop_joined" | "elder_purchase";
+  | "line_signed" | "line_rejected" | "topup" | "item_published" | "security" | "fraud_blocked" | "payment_request" | "login_code" | "shop_joined" | "elder_purchase" | "elder_pending";
 export type SecurityWhat = "signin" | "card_added" | "card_removed" | "email_added" | "phone_added" | "pass_shared" | "pass_revoked" | "pin_changed" | "account_deleted";
 
 export type EmailData = {
@@ -90,9 +90,14 @@ const COPY: Record<EmailKind, Record<EmailLang, Copy>> = {
     ar: { chip: "توقّع", subject: "وقّعتي سطر ديال {amount} عند {shop}", title: "السطر توقّع", intro: "وقّعتي سطر ديال {amount} عند {shop}. دابا عندك نفس النسخة اللي عند الحانوت.", cta: "شوف الكارني ديالي", path: "/c" },
   },
   elder_purchase: {
-    en: { chip: "Confirmed at the counter", subject: "{name} bought {amount} at {shop}", title: "{name} confirmed a purchase", intro: "{name} gave the SMS code at {shop}, so this purchase is now on the karné you manage. Check the items, download the receipt and settle it from your wallet or a saved card.", cta: "See the receipt", path: "/c" },
-    fr: { chip: "Confirmé au comptoir", subject: "{name} a acheté {amount} chez {shop}", title: "{name} a confirmé un achat", intro: "{name} a donné le code SMS chez {shop} : cet achat est maintenant sur le carnet que vous gérez. Vérifiez les articles, téléchargez le reçu et réglez-le depuis votre portefeuille ou une carte enregistrée.", cta: "Voir le reçu", path: "/c" },
-    ar: { chip: "تأكد فالحانوت", subject: "{name} شرا ب{amount} عند {shop}", title: "{name} أكّد شرية", intro: "{name} عطى الكود ديال SMS عند {shop}، دابا هاد الشرية فالكارني اللي كتسيّر. شوف السلعة، حمّل الوصل وخلّصو من البزطام ولا من كارطة مسجلة.", cta: "شوف الوصل", path: "/c" },
+    en: { chip: "Confirmed at the counter", subject: "{name} bought {amount} at {shop}", title: "{name} confirmed a purchase", intro: "{name} gave the code at {shop}, so this purchase is now on the karné you manage. Check the items, download the receipt and settle it from your wallet or a saved card.", cta: "See the receipt", path: "/c" },
+    fr: { chip: "Confirmé au comptoir", subject: "{name} a acheté {amount} chez {shop}", title: "{name} a confirmé un achat", intro: "{name} a donné le code chez {shop} : cet achat est maintenant sur le carnet que vous gérez. Vérifiez les articles, téléchargez le reçu et réglez-le depuis votre portefeuille ou une carte enregistrée.", cta: "Voir le reçu", path: "/c" },
+    ar: { chip: "تأكد فالحانوت", subject: "{name} شرا ب{amount} عند {shop}", title: "{name} أكّد شرية", intro: "{name} عطى الكود عند {shop}، دابا هاد الشرية فالكارني اللي كتسيّر. شوف السلعة، حمّل الوصل وخلّصو من البزطام ولا من كارطة مسجلة.", cta: "شوف الوصل", path: "/c" },
+  },
+  elder_pending: {
+    en: { chip: "Waiting for the PIN", subject: "{name} has a {amount} purchase waiting at {shop}", title: "A purchase is waiting for {name}'s PIN", intro: "{shop} sent {name} a WhatsApp photo of the items with a 4-digit PIN. It goes on the karné you manage only once {name} reads that PIN to the shop. If it isn't right, ask the shop to cancel it: without the PIN it never counts.", cta: "See the karné", path: "/c" },
+    fr: { chip: "En attente du code", subject: "{name} a un achat de {amount} en attente chez {shop}", title: "Un achat attend le code de {name}", intro: "{shop} a envoyé à {name} une photo des articles sur WhatsApp avec un code à 4 chiffres. L'achat n'entre sur le carnet que vous gérez qu'une fois ce code donné au magasin. Si ce n'est pas juste, demandez au magasin de l'annuler : sans le code, il ne compte jamais.", cta: "Voir le carnet", path: "/c" },
+    ar: { chip: "كنتسناو الكود", subject: "{name} عندو(ها) شرية ديال {amount} كتسنى عند {shop}", title: "شرية كتسنى الكود ديال {name}", intro: "{shop} صيفط ل{name} تصويرة ديال السلعة فواتساب مع كود ديال 4 أرقام. الشرية ما كتدخلش للكارني اللي كتسيّر حتى يعطي {name} الكود للحانوت. إلا ما كانتش صحيحة، قول للحانوت يلغيها: بلا الكود عمرها ما كتحسب.", cta: "شوف الكارني", path: "/c" },
   },
   line_rejected: {
     en: { chip: "Refused", subject: "You refused a {amount} line at {shop}", title: "Line refused", intro: "You refused a {amount} line at {shop}. It does not count on your karné. Talk to the shop if something was wrong.", cta: "See my karné", path: "/c" },
@@ -218,7 +223,7 @@ const SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif";
 export type Character = "dafti" | "flous" | "aman";
 const CHARACTER: Record<EmailKind, Character> = {
   welcome: "dafti", shop_opened: "dafti", shop_joined: "dafti", credit_added: "dafti", line_signed: "dafti", line_rejected: "dafti", item_published: "dafti",
-  purchase: "flous", elder_purchase: "flous", payment_received: "flous", refund: "flous", topup: "flous", payment_request: "flous",
+  purchase: "flous", elder_purchase: "flous", elder_pending: "aman", payment_received: "flous", refund: "flous", topup: "flous", payment_request: "flous",
   security: "aman", fraud_blocked: "aman", login_code: "aman",
 };
 const CHAR_NAME: Record<Character, string> = { dafti: "Dafti", flous: "Flous", aman: "Aman" };
@@ -232,7 +237,8 @@ const SAYS: Record<EmailKind, L3> = {
   line_rejected: t3("Refused: it doesn't count on your karné.", "Refusé : ça ne compte pas sur ton carnet.", "ترفض: ما كيتحسبش فالكارني ديالك."),
   shop_joined: t3("A new karné, just for you. Every line waits for your signature.", "Un nouveau carnet, rien que pour toi. Chaque ligne attend ta signature.", "كارني جديد ليك. كل سطر كيتسنى التوقيع ديالك."),
   item_published: t3("Something new on the shelf. Have a look!", "Du nouveau en rayon. Jette un œil !", "حاجة جديدة فالرف. شوف!"),
-  elder_purchase: t3("Your elder said yes with the SMS code. Here is the receipt.", "Votre proche a dit oui avec le code SMS. Voici le reçu.", "الوالد(ة) قال(ت) إيه بالكود ديال SMS. ها هو الوصل."),
+  elder_purchase: t3("Your elder said yes with the code. Here is the receipt.", "Votre proche a dit oui avec le code. Voici le reçu.", "الوالد(ة) قال(ت) إيه بالكود. ها هو الوصل."),
+  elder_pending: t3("Nothing counts until your elder gives the PIN.", "Rien ne compte tant que votre proche n'a pas donné le code.", "والو ما كيتحسب حتى يعطي الوالد(ة) الكود."),
   purchase: t3("Your receipt, counted on both sides.", "Ton reçu, compté des deux côtés.", "الوصل ديالك، محسوب عند جوج الجهات."),
   payment_received: t3("Payment received, your karné is up to date.", "Paiement reçu, ton carnet est à jour.", "توصّلنا بالخلاص، الكارني ديالك محيّن."),
   refund: t3("Your money is back, nothing lost.", "Ton argent est revenu, rien de perdu.", "الفلوس ديالك رجعات، والو ما ضاع."),
@@ -283,7 +289,7 @@ export function renderEmail(kind: EmailKind, lang: EmailLang, d: EmailData, base
     rows.push([LBL.language[lang], LANG_NAME[d.account.lang]]);
     rows.push([LBL.since[lang], dateText(d.account.since, lang)]);
   }
-  const showAmount = d.amount !== undefined && ["credit_added", "elder_purchase", "purchase", "payment_received", "refund", "topup", "fraud_blocked", "payment_request"].includes(kind);
+  const showAmount = d.amount !== undefined && ["credit_added", "elder_purchase", "elder_pending", "purchase", "payment_received", "refund", "topup", "fraud_blocked", "payment_request"].includes(kind);
   // the receipt already names the shop; repeat it in the details only when there is no receipt
   if (d.shop && kind !== "shop_opened" && !showAmount) rows.push([LBL.shop[lang], d.shop]);
   if (d.method) rows.push([LBL.method[lang], METHOD[d.method]?.[lang] ?? d.method]);

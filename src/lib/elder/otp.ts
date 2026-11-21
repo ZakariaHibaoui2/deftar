@@ -13,18 +13,18 @@ export const ELDER_OTP_RESEND_MS = 60_000;
 export const ELDER_OTP_MAX_SENDS = 3;
 
 /** Signed proof (15 min) that the elder's phone answered the sign-up code; /api/auth/signup consumes it. */
-export type ElderToken = { purpose: "elder"; phone: string; name: string; verifiedAt: number; exp: number };
+export type ElderToken = { purpose: "elder"; phone: string; name: string; verifiedAt: number; exp: number; /** how the code reached the elder (and how later purchases are confirmed); missing = SMS */ channel?: "sms" | "whatsapp" };
 
-export type ElderOtpRecord ={ hash: string; salt: string; expiresAt: number; attempts: number; sentAt: number; sends: number };
+export type ElderOtpRecord = { hash: string; salt: string; expiresAt: number; attempts: number; sentAt: number; sends: number; /** how this code was sent (missing = SMS) */ channel?: "sms" | "whatsapp"; /** the number it was sent to (WhatsApp number checks) */ to?: string };
 
 /** Cryptographically random, 0000 to 9999. */
 export const generateElderCode = () => randomInt(0, 10_000).toString().padStart(4, "0");
 
 export const hashElderCode = (code: string, salt: string) => createHash("sha256").update(`${salt}:${code}`).digest("hex");
 
-export function createElderOtp(code: string, now: number, sends = 1): ElderOtpRecord {
+export function createElderOtp(code: string, now: number, sends = 1, channel?: "sms" | "whatsapp"): ElderOtpRecord {
   const salt = randomBytes(16).toString("hex");
-  return { hash: hashElderCode(code, salt), salt, expiresAt: now + ELDER_OTP_TTL_MS, attempts: 0, sentAt: now, sends };
+  return { hash: hashElderCode(code, salt), salt, expiresAt: now + ELDER_OTP_TTL_MS, attempts: 0, sentAt: now, sends, ...(channel ? { channel } : {}) };
 }
 
 export type ElderOtpCheck =

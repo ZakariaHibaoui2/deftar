@@ -16,6 +16,6 @@ export async function POST(req: Request) {
   const r = verifyElderPhone(b.data.phone, b.data.code);
   if (!r.ok) return fail(r.error, r.status);
   const now = Date.now();
-  const elderToken = signToken({ purpose: "elder", phone: r.phone, name, verifiedAt: now, exp: now + SIGNUP_TOKEN_TTL_MS } satisfies ElderToken, await secret());
+  const elderToken = signToken({ purpose: "elder", phone: r.phone, name, verifiedAt: now, exp: now + SIGNUP_TOKEN_TTL_MS, channel: r.channel } satisfies ElderToken, await secret());
   return json({ ok: true, elderToken });
 }

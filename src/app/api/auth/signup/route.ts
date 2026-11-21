@@ -54,6 +54,8 @@ export async function POST(req: Request) {
       cards: [],
       createdAt: now,
       ...(elder ? { accountType: "CLOSE_ELDER" as const, elderName: elder.name, elderPhone: elder.phone, elderPhoneVerifiedAt: elder.verifiedAt, ...(relationship ? { relationship } : {}) } : {}),
+      // the elder's code came as a WhatsApp test: purchases will be confirmed with the WhatsApp visual receipt + PIN
+      ...(elder?.channel === "whatsapp" ? { verificationChannel: "WHATSAPP_VISUAL_PIN" as const, whatsappPhone: elder.phone, whatsappVerifiedAt: elder.verifiedAt } : {}),
     };
     d.users.push(user);
     return user;
