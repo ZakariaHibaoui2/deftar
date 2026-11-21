@@ -65,14 +65,14 @@ const entryOf = (state, id) => state.entries.find((e) => e.id === id);
 const custOf = (state, id) => state.customers.find((c) => c.id === id);
 const wrong = (code) => (code === "0000" ? "1111" : "0000");
 
-/** Fetches a preview image URL and checks it is the 1200×628 PNG receipt card. */
+/** Fetches a preview image URL and checks it is the receipt card PNG (1200 wide, at least 628 tall). */
 async function pngAt(url) {
   const r = await fetch(BASE + url);
   assert.equal(r.status, 200, url);
   assert.equal(r.headers.get("content-type"), "image/png");
   const b = Buffer.from(await r.arrayBuffer());
   assert.deepEqual([...b.subarray(1, 4)].map((c) => String.fromCharCode(c)).join(""), "PNG");
-  assert.equal(b.readUInt32BE(16), 1200); assert.equal(b.readUInt32BE(20), 628);
+  assert.equal(b.readUInt32BE(16), 1200); assert.ok(b.readUInt32BE(20) >= 628);
   assert.ok(b.length < 5 * 1024 * 1024);
   return b;
 }

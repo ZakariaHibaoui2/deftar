@@ -65,7 +65,7 @@ export function WhatsappPreview({ p, collapsible }: { p: CodePreview; collapsibl
         <motion.div initial={collapsible ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }} className={cn("rounded-[22px] border border-[#25d366]/25 bg-[#0b141a] p-2.5", collapsible && "mt-2")}>
           <p className="flex items-center gap-1.5 px-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7ff0a8]"><MessageCircle className="size-3.5" />{tr("WhatsApp to {v0} · simulated", { v0: p.to })}</p>
           <div className="max-w-[440px] rounded-2xl rounded-ss-md bg-[#202c33] p-1.5 shadow-lg">
-            {p.imageUrl && <img src={p.imageUrl} alt={tr("Photo receipt of the items")} width={1200} height={628} className="block aspect-[1200/628] w-full rounded-xl bg-black/30 object-cover" />}
+            {p.imageUrl && <img src={p.imageUrl} alt={tr("Photo receipt of the items")} width={1200} className="block h-auto w-full rounded-xl bg-black/30" />}
             <p dir="ltr" className="px-2 pb-1 pt-2 text-[17px] font-semibold tracking-wide text-[#e9edef]">{p.message}</p>
           </div>
         </motion.div>

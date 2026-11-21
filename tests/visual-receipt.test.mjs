@@ -15,7 +15,7 @@ async function check(png) {
   assert.ok(png.length < 5 * 1024 * 1024, "under WhatsApp's 5 MB image limit");
   const m = await sharp(png).metadata();
   assert.equal(m.format, "png");
-  assert.equal(m.width, CARD_W); assert.equal(m.height, CARD_H);
+  assert.equal(m.width, CARD_W); assert.ok(m.height >= CARD_H, `height ${m.height}`);
   assert.equal(m.depth, "uchar", "8-bit channels");
   assert.ok(m.channels === 3 || m.channels === 4, "RGB / RGBA");
   return m;
@@ -29,15 +29,16 @@ async function avg(png, left, top, width, height) {
   return c.map((v) => v / n);
 }
 
-test("1 item: a valid 1200×628 PNG with the photo, the price and the total", async () => {
+test("1 item: a valid PNG (1200 wide) with the photo, the price and the total", async () => {
   const lines = [L("Tea 200g", 1, 15)];
   const png = await renderVisualReceipt({ shop: "Hanout Si Ahmed", lines, total: total(lines) });
   await check(png);
   // the bottom strip is saffron (the total badge)
-  const [r, g, b] = await avg(png, 300, CARD_H - 100, 200, 40);
+  const H = (await sharp(png).metadata()).height;
+  const [r, g, b] = await avg(png, 600, H - 92, 150, 30);
   assert.ok(r > 200 && g > 130 && b < 90, `total strip is saffron (${r | 0},${g | 0},${b | 0})`);
   // the centre card holds a real photo: not the flat card colour
-  const [pr, pg, pb] = await avg(png, CARD_W / 2 - 60, 200, 120, 80);
+  const [pr, pg, pb] = await avg(png, CARD_W / 2 - 60, 380, 120, 80);
   assert.ok(Math.abs(pr - 0x1d) + Math.abs(pg - 0x1b) + Math.abs(pb - 0x52) > 30, "the product photo is composited");
 });
 
@@ -48,18 +49,24 @@ test("3 items with quantities: one card each, side by side", async () => {
   await check(png);
 });
 
-test("6 to 10 items: two rows, every product shown; above 10: 9 cards + a \"+N\" card", async () => {
+test("long baskets: every product is drawn (rows of 5, the image grows); only above 40 a \"+N\" card", async () => {
   const lines = [L("Milk 1L", 2, 7), L("Bread", 4, 1.5), L("Tea 200g", 1, 15), L("Sugar 2kg", 1, 14), L("Olive oil 1L", 1, 72.5), L("Eggs ×6", 1, 9), L("Flour 5kg", 1, 30), L("Rice 1kg", 2, 12), L("Couscous 1kg", 1, 14), L("Coffee 250g", 1, 28)];
   assert.deepEqual(cardsFor(lines.slice(0, 5)), { shown: lines.slice(0, 5), more: 0 }, "5 lines: one row");
-  assert.deepEqual(cardsFor(lines.slice(0, 7)), { shown: lines.slice(0, 7), more: 0 }, "7 lines: all shown");
   assert.deepEqual(cardsFor(lines), { shown: lines, more: 0 }, "10 lines: all shown");
   const twelve = [...lines, L("Soap", 1, 6), L("Water 1.5L", 3, 6)];
-  const { shown, more } = cardsFor(twelve);
-  assert.equal(shown.length, MAX_CARDS - 1); assert.equal(more, 3);
+  assert.deepEqual(cardsFor(twelve), { shown: twelve, more: 0 }, "12 lines: all shown");
+  const many = Array.from({ length: 45 }, (_, i) => L(`Item ${i + 1}`, 1, 2));
+  const { shown, more } = cardsFor(many);
+  assert.equal(shown.length, MAX_CARDS - 1); assert.equal(more, 6);
+  // the image grows with the list: more rows → taller, never cut
+  const h = async (ls) => (await sharp(await renderVisualReceipt({ shop: "Hanout", lines: ls, total: total(ls) })).metadata()).height;
+  const h10 = await h(lines), h12 = await h(twelve), h45 = await h(many);
+  assert.ok(h12 > h10 && h45 > h12, `heights ${h10} < ${h12} < ${h45}`);
+  assert.ok(h45 < 2600, "still a reasonable image");
   for (const ls of [lines.slice(0, 7), lines, twelve]) await check(await renderVisualReceipt({ shop: "حانوت السي أحمد", lines: ls, total: total(ls) }));
   // the tenth product's photo is really drawn (bottom-right card of the second row)
   const png = await renderVisualReceipt({ shop: "Hanout", lines, total: total(lines) });
-  const [r, g, b] = await avg(png, 960, 400, 60, 30);
+  const [r, g, b] = await avg(png, 980, 600, 60, 30);
   assert.ok(Math.abs(r - 0x1d) + Math.abs(g - 0x1b) + Math.abs(b - 0x52) > 25, "the 10th product photo is composited");
 });
 
@@ -82,7 +89,7 @@ test("the shop's own item photo is used when it has one; a broken photo doesn't 
   const own = await sharp({ create: { width: 400, height: 300, channels: 3, background: "#ff0000" } }).jpeg().toBuffer();
   const png = await renderVisualReceipt({ shop: "Hanout", lines: [{ ...L("Homemade msemen", 2, 3), photo: own }], total: 6 });
   await check(png);
-  const [r, g, b] = await avg(png, CARD_W / 2 - 40, 220, 80, 60);
+  const [r, g, b] = await avg(png, CARD_W / 2 - 40, 400, 80, 60);
   assert.ok(r > 200 && g < 60 && b < 60, "the red uploaded photo is on the card");
   // a corrupt upload falls back to the catalog photo for that name (Bread): the receipt still goes out
   await check(await renderVisualReceipt({ shop: "Hanout", lines: [{ ...L("Bread", 1, 3), photo: Buffer.from("not an image") }], total: 3 }));
@@ -91,7 +98,7 @@ test("the shop's own item photo is used when it has one; a broken photo doesn't 
 test("the WhatsApp number test card", async () => {
   const png = await renderVisualReceipt({ kind: "verify" });
   await check(png);
-  const [r, g, b] = await avg(png, CARD_W / 2 - 30, 290, 60, 20);
+  const [r, g, b] = await avg(png, 520, 430, 30, 20);
   assert.ok(g > 180 && r < 150, `the big mint check mark (${r | 0},${g | 0},${b | 0})`);
 });
 
@@ -105,4 +112,14 @@ test("item names map to the right studio photo in English, French, Darija and Ar
 
 test("amounts are digits only, left to right", () => {
   assert.equal(dh(15), "15"); assert.equal(dh(7.5), "7.50"); assert.equal(dh(1234.5), "1,234.50"); assert.equal(dh(0.1 + 0.2), "0.30");
+});
+
+test("the receipt uses the fonts shipped with the app (the server has none of its own)", async () => {
+  const { readFileSync, existsSync } = await import("node:fs");
+  assert.ok(process.env.FONTCONFIG_FILE, "font config set at load");
+  const conf = readFileSync(process.env.FONTCONFIG_FILE, "utf8");
+  const dir = conf.match(/<dir>([^<]+)<\/dir>/)[1];
+  for (const f of ["NotoKufiArabic-Regular.ttf", "NotoKufiArabic-Bold.ttf", "InstrumentSerif-Regular.ttf"]) assert.ok(existsSync(`${dir}/${f}`), f);
+  const { RECEIPT_MESSAGE } = await import("../src/lib/counter/visual-receipt.ts");
+  assert.ok(/[؀-ۿ]/.test(RECEIPT_MESSAGE.ar) && RECEIPT_MESSAGE.fr && RECEIPT_MESSAGE.en, "the message is in Darija, French and English");
 });
