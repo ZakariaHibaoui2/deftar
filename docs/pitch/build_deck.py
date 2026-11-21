@@ -9,6 +9,9 @@ Techniques, all native so they stay sharp at any resolution and editable in Powe
   * Gradient masks and vignettes (multi-stop alpha gradients), dark-mode type with sampled accents
   * Continuous circular motion path (With Previous, Auto Reverse, repeat until end of slide)
   * Push and Checkerboard transitions, staged entrance animations
+  * deck_business.py: Morph progress tracker on every slide, an "Edit Points" blob (same node count on every
+    slide) that Morph reshapes and finally turns into a shield, click-driven progressive disclosure that dims
+    earlier points, and stacked easing (fade + overshooting motion path + grow, decelerated)
 Run:  python docs/pitch/build_deck.py   ->  docs/pitch/Deftar-pitch.pptx
 """
 import io, math, os
@@ -104,7 +107,7 @@ def rect_cmds(x, y, w, h):  # clockwise in y-down: opposite winding to the glyph
 # ---------------------------------------------------------------- slide builder
 class Slide:
     def __init__(self, deck, slide):
-        self.deck, self.s, self.next_id, self.effects, self.bld = deck, slide, 2, [], []
+        self.deck, self.s, self.next_id, self.effects, self.bld, self.groups = deck, slide, 2, [], [], [[]]
         self.tree = slide.shapes._spTree
         self.transition_xml = None
     def _id(self):
@@ -225,11 +228,23 @@ class Slide:
 
     # ------------------------------------------------ animation
     def fade_in(self, spid, delay=0, dur=600, text=True):
-        self.effects.append(("fade", spid, delay, dur)); self.bld.append(spid) if text else None
+        self._fx(("fade", spid, delay, dur)); self.bld.append(spid) if text else None
     def spin(self, spid, deg, dur):
-        self.effects.append(("spin", spid, deg, dur))
+        self._fx(("spin", spid, deg, dur))
     def orbit(self, spid, rx=0.010, ry=0.018, dur=5200):
-        self.effects.append(("orbit", spid, rx, ry, dur))
+        self._fx(("orbit", spid, rx, ry, dur))
+    def rise(self, spid, delay=0, dur=900, dy=0.05):
+        """Stacked easing: fade + overshooting motion path (back-out curve) + grow from 90 %, all decelerated."""
+        self._fx(("rise", spid, delay, dur, dy))
+    def dim(self, spid, delay=0, to=0.32):
+        """Progressive disclosure: an earlier point drops to `to` opacity when the next one arrives."""
+        self._fx(("dim", spid, delay, to))
+    def click(self):
+        """Everything added after this waits for the next click (one click group)."""
+        self.groups.append([])
+    def _fx(self, e):
+        if not hasattr(self, "groups"): self.groups = [[]]
+        self.groups[-1].append(e); self.effects.append(e)
     def transition(self, kind="morph", dur=1600, auto_ms=None):
         adv = f' advTm="{auto_ms}"' if auto_ms is not None else ""
         if kind == "morph":
@@ -254,19 +269,55 @@ class Slide:
             node = parse_xml(self._timing()); anchor.addnext(node)
 
     def _timing(self):
-        n = [4]
+        n = [2]
         def nid(): n[0] += 1; return n[0]
+        groups_xml = []
+        for gi, group in enumerate(self.groups):
+            if not group: continue
+            outer, inner = nid(), nid()
+            parts = []
+            for ei, e in enumerate(group):
+                node = "clickEffect" if gi > 0 and ei == 0 else "withEffect"
+                parts.append(self._effect_xml(e, nid, node))
+            start = '<p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>' if gi == 0 else '<p:cond delay="indefinite"/>'
+            groups_xml.append(f'<p:par><p:cTn id="{outer}" fill="hold"><p:stCondLst>{start}</p:stCondLst><p:childTnLst>'
+                              f'<p:par><p:cTn id="{inner}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>{"".join(parts)}</p:childTnLst></p:cTn></p:par>'
+                              f'</p:childTnLst></p:cTn></p:par>')
+        bld = "".join(f'<p:bldP spid="{s}" grpId="0" animBg="1"/>' for s in dict.fromkeys(self.bld))
+        return (f'<p:timing {NS}><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
+                f'<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
+                f'{"".join(groups_xml)}</p:childTnLst></p:cTn>'
+                f'<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+                f'<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>'
+                f'</p:childTnLst></p:cTn></p:par></p:tnLst>{"<p:bldLst>" + bld + "</p:bldLst>" if bld else ""}</p:timing>')
+
+    def _effect_xml(self, e, nid, node):
+        tgt = lambda spid: f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl>'
+        if e[0] == "rise":
+            _, spid, delay, dur, dy = e; a, b, c, d, f_ = nid(), nid(), nid(), nid(), nid()
+            path = f"M 0 {dy:.4f} C 0 {-dy * 0.22:.4f} 0 {-dy * 0.08:.4f} 0 0 E"
+            return (f'<p:par><p:cTn id="{a}" presetID="0" presetClass="entr" presetSubtype="0" fill="hold" nodeType="{node}"><p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>'
+                    f'<p:set><p:cBhvr><p:cTn id="{b}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>{tgt(spid)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>'
+                    f'<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{c}" dur="{int(dur * 0.6)}"/>{tgt(spid)}</p:cBhvr></p:animEffect>'
+                    f'<p:animMotion origin="layout" path="{path}" pathEditMode="relative" rAng="0"><p:cBhvr><p:cTn id="{d}" dur="{dur}" decel="70000" fill="hold"/>{tgt(spid)}<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr><p:rCtr x="0" y="0"/></p:animMotion>'
+                    f'<p:animScale><p:cBhvr><p:cTn id="{f_}" dur="{int(dur * 0.8)}" decel="100000" fill="hold"/>{tgt(spid)}</p:cBhvr><p:from x="90000" y="90000"/><p:to x="100000" y="100000"/></p:animScale>'
+                    f'</p:childTnLst></p:cTn></p:par>')
+        if e[0] == "dim":
+            _, spid, delay, to = e; a, b = nid(), nid()
+            return (f'<p:par><p:cTn id="{a}" presetID="9" presetClass="emph" presetSubtype="0" fill="hold" nodeType="{node}"><p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>'
+                    f'<p:set><p:cBhvr><p:cTn id="{b}" dur="indefinite"/>{tgt(spid)}<p:attrNameLst><p:attrName>style.opacity</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="{to}"/></p:to></p:set>'
+                    f'</p:childTnLst></p:cTn></p:par>')
         parts = []
-        for e in self.effects:
+        for e in [e]:
             if e[0] == "fade":
                 _, spid, delay, dur = e; a, b, c = nid(), nid(), nid()
                 grp = ' grpId="0"' if spid in self.bld else ""
-                parts.append(f'<p:par><p:cTn id="{a}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold"{grp} nodeType="withEffect"><p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>'
+                parts.append(f'<p:par><p:cTn id="{a}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold"{grp} nodeType="{node}"><p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>'
                              f'<p:set><p:cBhvr><p:cTn id="{b}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>'
                              f'<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{c}" dur="{dur}"/><p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>')
             elif e[0] == "spin":
                 _, spid, deg, dur = e; a, b = nid(), nid()
-                parts.append(f'<p:par><p:cTn id="{a}" presetID="8" presetClass="emph" presetSubtype="0" repeatCount="indefinite" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+                parts.append(f'<p:par><p:cTn id="{a}" presetID="8" presetClass="emph" presetSubtype="0" repeatCount="indefinite" fill="hold" nodeType="{node}"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
                              f'<p:animRot by="{int(deg * 60000)}"><p:cBhvr><p:cTn id="{b}" dur="{dur}" fill="hold"/><p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl><p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot></p:childTnLst></p:cTn></p:par>')
             elif e[0] == "orbit":
                 _, spid, rx, ry, dur = e; a, b = nid(), nid()
@@ -280,17 +331,9 @@ class Slide:
                     (-rx, -ry + k * ry, -k * rx, 0, 0, 0),
                 ]
                 path = "M 0 0 " + " ".join("C {:.5f} {:.5f} {:.5f} {:.5f} {:.5f} {:.5f}".format(*s) for s in segs) + " E"
-                parts.append(f'<p:par><p:cTn id="{a}" presetID="0" presetClass="path" presetSubtype="0" repeatCount="indefinite" accel="20000" decel="20000" autoRev="1" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+                parts.append(f'<p:par><p:cTn id="{a}" presetID="0" presetClass="path" presetSubtype="0" repeatCount="indefinite" accel="20000" decel="20000" autoRev="1" fill="hold" nodeType="{node}"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
                              f'<p:animMotion origin="layout" path="{path}" pathEditMode="relative" rAng="0" ptsTypes="AAAAA"><p:cBhvr><p:cTn id="{b}" dur="{dur}" fill="hold"/><p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr><p:rCtr x="0" y="0"/></p:animMotion></p:childTnLst></p:cTn></p:par>')
-        bld = "".join(f'<p:bldP spid="{s}" grpId="0" animBg="1"/>' for s in self.bld)
-        return (f'<p:timing {NS}><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
-                f'<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
-                f'<p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst>'
-                f'<p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>{"".join(parts)}</p:childTnLst></p:cTn></p:par>'
-                f'</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn>'
-                f'<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
-                f'<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>'
-                f'</p:childTnLst></p:cTn></p:par></p:tnLst>{"<p:bldLst>" + bld + "</p:bldLst>" if bld else ""}</p:timing>')
+        return "".join(parts)
 
 
 # ---------------------------------------------------------------- deck
@@ -298,12 +341,12 @@ prs = Presentation()
 prs.slide_width, prs.slide_height = Emu(W), Emu(H)
 blank = prs.slide_layouts[6]
 
-PLAN = ["title", "problem", "solution",
+PLAN = ["title", "problem", "market", "solution",
         "hub0", "z-karne", "karne",
         "hub1", "z-pay", "pay",
         "hub2", "z-trust", "trust",
         "hub3", "z-grow", "grow",
-        "hub4", "demo", "stack", "close"]
+        "hub4", "demo", "compete", "model", "plan", "stack", "rules", "impact", "team", "close"]
 raw = {k: prs.slides.add_slide(blank) for k in PLAN}
 SL = {k: Slide(prs, raw[k]) for k in PLAN}
 TOTAL = len(PLAN)
@@ -584,6 +627,8 @@ d = s.picture("!!dafti", DAFTI, 10.25, 4.2, 2.45, 2.45, descr="Dafti, the Deftar
 s.orbit(d)
 s.transition("morph", 1600)
 s.s.notes_slide.notes_text_frame.text = "Deftar: the karné neighbours already trust, now with proof, payments and a future. Thank you. Shukran."
+
+exec(open(os.path.join(HERE, "deck_business.py"), encoding="utf-8").read())
 
 for k in PLAN: SL[k].finish()
 prs.core_properties.title = "Deftar pitch"
