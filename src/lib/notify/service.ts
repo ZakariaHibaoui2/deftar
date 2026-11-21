@@ -180,8 +180,8 @@ export async function startOtp(customerId: string, channel: NotifyChannel, phone
   d.prepare("INSERT OR REPLACE INTO notification_otps (key, record, sends) VALUES (?, ?, '[]')").run(otpKey(customerId, channel, phone), JSON.stringify(createCodeRecord(code, now)));
 
   const text = renderOtpSms(lang, code);
-  let r: SendResult = channel === "whatsapp" ? await sendWhatsAppTemplate(phone, OTP.template, WA_LANG[lang], [code], code) : await sendSms(phone, text);
-  if (!r.ok && r.retryable) r = channel === "whatsapp" ? await sendWhatsAppTemplate(phone, OTP.template, WA_LANG[lang], [code], code) : await sendSms(phone, text);
+  let r: SendResult = channel === "whatsapp" ? await sendWhatsAppTemplate(phone, OTP.template, WA_LANG[lang], [code], code) : await sendSms(phone, text, "code");
+  if (!r.ok && r.retryable) r = channel === "whatsapp" ? await sendWhatsAppTemplate(phone, OTP.template, WA_LANG[lang], [code], code) : await sendSms(phone, text, "code");
   logOtp(customerId, channel, phone, lang, r);
   if (!r.ok) return { ok: false, error: r.notOnWhatsApp ? "This number can't receive WhatsApp messages. Try SMS." : "We couldn't send the code. Try again in a moment.", status: 502 };
   return { ok: true, sentTo: maskE164(phone), dryRun: r.dryRun, ...(r.dryRun ? { preview: { channel, to: maskE164(phone), message: text, code } } : {}) };

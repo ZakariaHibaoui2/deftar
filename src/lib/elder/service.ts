@@ -48,8 +48,8 @@ export type ElderPreview = { channel: "sms"; to: string; message: string; code: 
 
 /** Sends one SMS (one retry when the provider says it's worth it). Delivered = really left the server. */
 async function text(phone: string, message: string): Promise<{ delivered: boolean; error?: string }> {
-  let r = await sendSms(phone, message);
-  if (!r.ok && r.retryable) r = await sendSms(phone, message);
+  let r = await sendSms(phone, message, "code");
+  if (!r.ok && r.retryable) r = await sendSms(phone, message, "code");
   if (!r.ok) { console.error("[elder] SMS not sent:", r.error); return { delivered: false, error: r.error }; }
   return { delivered: !r.dryRun };
 }

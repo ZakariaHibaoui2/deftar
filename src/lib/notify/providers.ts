@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { database } from "@/lib/live/database";
 
 /** All secrets come from env vars (see .env.example). Read on every call so tests can switch them. */
 export function notifyConfig() {
@@ -103,13 +104,52 @@ export function verifyMetaSignature(raw: string, header: string | null, appSecre
 /* ------------------------------------------------------------------ */
 /* SMS: Twilio or Infobip                                              */
 /* ------------------------------------------------------------------ */
-export async function sendSms(toE164: string, text: string): Promise<SendResult> {
+/**
+ * SMS budget. The free textbee plan stops at 50 SMS a day and 300 a month; past that EVERY SMS fails, sign-in
+ * codes included. So we count each SMS that really left (per UTC day, in SQLite, survives restarts) and, once the
+ * budget gets close, stop "info" texts (receipts, reminders: those customers also get email) to keep the rest
+ * for "code" texts (sign-in, elder counter codes). Limits: SMS_DAILY_LIMIT / SMS_MONTHLY_LIMIT (0 = no limit).
+ */
+export type SmsKind = "code" | "info";
+const SMS_RESERVE_DAY = 15, SMS_RESERVE_MONTH = 40;
+const smsLimits = () => ({ day: Number(process.env.SMS_DAILY_LIMIT ?? 50), month: Number(process.env.SMS_MONTHLY_LIMIT ?? 300) });
+const gu = globalThis as unknown as { __smsUsageInit?: boolean };
+function usageDb() {
+  const d = database();
+  if (!gu.__smsUsageInit) { d.exec("CREATE TABLE IF NOT EXISTS sms_usage (day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, kind))"); gu.__smsUsageInit = true; }
+  return d;
+}
+const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+/** SMS really sent today and in the last 30 days (rolling, whatever day the provider's month starts). */
+export function smsUsage(): { today: number; month: number; limits: { day: number; month: number } } {
+  try {
+    const d = usageDb();
+    const today = Number((d.prepare("SELECT COALESCE(SUM(n),0) AS n FROM sms_usage WHERE day=?").get(utcDay()) as { n: number }).n);
+    const month = Number((d.prepare("SELECT COALESCE(SUM(n),0) AS n FROM sms_usage WHERE day>=?").get(utcDay(Date.now() - 29 * 86400_000)) as { n: number }).n);
+    return { today, month, limits: smsLimits() };
+  } catch { return { today: 0, month: 0, limits: smsLimits() }; }
+}
+function countSms(kind: SmsKind) {
+  try { usageDb().prepare("INSERT INTO sms_usage (day, kind, n) VALUES (?,?,1) ON CONFLICT(day, kind) DO UPDATE SET n=n+1").run(utcDay(), kind); } catch (e) { console.error("[sms] usage not counted", e); }
+}
+function overBudget(kind: SmsKind): string | null {
+  const u = smsUsage(), { day, month } = u.limits;
+  if (kind === "info" && ((day > 0 && u.today >= day - SMS_RESERVE_DAY) || (month > 0 && u.month >= month - SMS_RESERVE_MONTH)))
+    return `SMS budget kept for sign-in codes (${u.today}/${day} today, ${u.month}/${month} in 30 days)`;
+  return null;
+}
+
+export async function sendSms(toE164: string, text: string, kind: SmsKind = "info"): Promise<SendResult> {
   const c = notifyConfig();
   const provider = c.sms.provider;
   if (c.dryRun) return dry(provider);
-  if (provider === "textbee") return sendTextbee(toE164, text);
-  if (provider === "httpsms") return sendHttpSms(toE164, text);
-  return provider === "infobip" ? sendInfobip(toE164, text) : provider === "android" ? sendAndroid(toE164, text) : sendTwilio(toE164, text);
+  const held = overBudget(kind);
+  if (held) { console.warn(`[sms] ${kind} SMS not sent: ${held}`); return { ok: false, provider, error: held, retryable: false }; }
+  const r = provider === "textbee" ? await sendTextbee(toE164, text)
+    : provider === "httpsms" ? await sendHttpSms(toE164, text)
+    : provider === "infobip" ? await sendInfobip(toE164, text) : provider === "android" ? await sendAndroid(toE164, text) : await sendTwilio(toE164, text);
+  if (r.ok && !r.dryRun) countSms(kind);
+  return r;
 }
 
 async function sendTwilio(to: string, text: string): Promise<SendResult> {

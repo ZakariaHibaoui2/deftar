@@ -35,7 +35,7 @@ export async function deliverCode(channel: Channel, to: string, code: string, la
   const devScreen = process.env.DAFTER_ALLOW_SCREEN_CODES === "1";
   if (channel === "phone") {
     const message = `Deftar: your code is ${code}. It is valid for 5 minutes. Never share it.`;
-    const r = await sendSms(to, message);
+    const r = await sendSms(to, message, "code");
     if (r.ok && !r.dryRun) return { delivered: true, ...(r.provider === "textbee" ? { smsId: r.providerId } : {}) };
     if (!r.ok) console.error("[dafter-auth] SMS code not sent:", r.error);
     return { delivered: false, error: "SMS codes aren't available yet. Sign in with your email.", ...(devScreen ? { preview: { channel: "sms", to: maskTarget("phone", to), message, code } } : {}) };
