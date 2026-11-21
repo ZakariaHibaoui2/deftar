@@ -78,9 +78,12 @@ body {
   color: var(--color-ink);
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-majorelle-bright);
-  outline-offset: 2px;
+/* layered so utilities like `outline-none` (inputs inside a focus-within wrapper) can override it */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-majorelle-bright);
+    outline-offset: 2px;
+  }
 }
 
 .tnum {
