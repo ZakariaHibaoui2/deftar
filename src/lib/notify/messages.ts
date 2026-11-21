@@ -97,7 +97,8 @@ export const MESSAGES: Record<NotifyEvent, EventConfig> = {
  * Verification code (AUTHENTICATION template on WhatsApp, plain SMS otherwise).
  * Wording tested on 2026-11-21: Moroccan networks silently drop SMS from a phone number that read like bulk OTP
  * traffic ("your code is 123456… never share it": 10 of 10 never delivered to one number), while these
- * wordings arrived in 4-6 s. Keep "Deftar:" in Latin letters first and avoid the word "code" in code SMS.
+ * wordings arrived in 4-6 s. Keep "Deftar:" in Latin letters first, avoid the word "code", and in Arabic avoid
+ * "عطيه غير…" (also dropped on that network).
  */
 export const OTP = {
   template: "dafter_otp",
@@ -161,13 +162,13 @@ export const renderOtpSms = (lang: NotifyLang, code: string) => fill(OTP.sms[lan
 /** Read aloud at the counter by an elder on a basic phone: shop, what was taken, total, the 4-digit code. */
 export const ELDER_SMS = {
   counter: {
-    ar: "Deftar - {shop}: {items}. المجموع: {amount} درهم. الرقم: {code}. عطيه غير إلا كنتي متافق.",
+    ar: "Deftar - {shop}: {items}. المجموع: {amount} درهم. الرقم: {code}.",
     fr: "Deftar - {shop}: {items}. Total: {amount} DH. Numéro: {code}. Donnez-le SEULEMENT si vous êtes d'accord.",
     en: "Deftar - {shop}: {items}. Total: {amount} DH. Number: {code}. Give it ONLY if you agree.",
   },
   /** sign-up: proves the elder's phone works and that the elder agrees */
   verify: {
-    ar: "Deftar: {name}، {code} هو رقم الكارني ديالك. صالح 5 دقايق. عطيه غير للعائلة ديالك.",
+    ar: "Deftar: {name}، {code} هو رقم الكارني ديالك. صالح 5 دقايق.",
     fr: "Deftar : {name}, {code} est le numéro de votre carnet. Valable 5 min. Donnez-le seulement à votre proche.",
     en: "Deftar: {name}, {code} is your karné number. Valid 5 min. Give it only to your relative.",
   },
