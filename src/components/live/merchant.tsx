@@ -549,13 +549,14 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
   const sending = useAction();
   // a Close Elder karné: the purchase waits for the 4-digit code the elder got by SMS
   const [elderEntry, setElderEntry] = useState<string | null>(null);
+  const [elderPreview, setElderPreview] = useState<{ to: string; message: string } | undefined>(undefined);
   const elder = c?.accountType === "CLOSE_ELDER";
   const submit = async () => {
     if (!c || !lines.length) return;
     let r: Awaited<ReturnType<typeof live.send>> = { ok: false };
     const id = newId("e");
     await sending.run(async () => { r = await live.send({ type: "addCredit", id, customerId: c.id, amount: total, lines, source: "manual" }); return r.ok; });
-    if (r.ok && elder) { setElderEntry(id); return; }
+    if (r.ok && elder) { setElderPreview(r.elderPreview); setElderEntry(id); return; }
     if (r.ok) {
       toast(live.offline ? tr("Saved offline. {v0} signs when you're back online.", { v0: c.name.split(" ")[0] }) : tr("Receipt sent to {v0} to co-sign", { v0: c.name.split(" ")[0] }), "ok");
       fx.burst("success"); fx.react("happy", tr("Sent! Waiting for the signature."));
@@ -575,7 +576,7 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
   if (elderEntry && c) return (
     // closing the sheet leaves the purchase waiting: it expires by itself when the code runs out
     <Sheet open={open} onClose={() => { setElderEntry(null); onClose(); }} title={tr("Elder's SMS code")}>
-      <ElderOtpPanel entryId={elderEntry} elderName={c.name} total={dhs(total)} onDone={(confirmed) => {
+      <ElderOtpPanel entryId={elderEntry} elderName={c.name} total={dhs(total)} preview={elderPreview} onDone={(confirmed) => {
         if (confirmed) toast(tr("Confirmed by {v0}", { v0: c.name }), "ok");
         setElderEntry(null);
         if (confirmed) onClose();

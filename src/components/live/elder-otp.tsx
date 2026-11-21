@@ -55,7 +55,7 @@ export type CounterStatus = {
  * the shop types it here. Right code → the purchase is sealed on the karné and the caregiver is told.
  * The code lives 5 minutes, 3 tries; "Resend SMS" after 60 s; "Cancel" drops the purchase.
  */
-export function ElderOtpPanel({ entryId, elderName, total, onDone }: { entryId: string; elderName: string; total: string; onDone: (confirmed: boolean) => void }) {
+export function ElderOtpPanel({ entryId, elderName, total, preview, onDone }: { entryId: string; elderName: string; total: string; preview?: { to: string; message: string }; onDone: (confirmed: boolean) => void }) {
   const tr = useT();
   const now = useNow(1000);
   const [st, setSt] = useState<CounterStatus | null>(null);
@@ -139,7 +139,7 @@ export function ElderOtpPanel({ entryId, elderName, total, onDone }: { entryId: 
         {tr("Code expires in")}
         <DotMatrix text={clock} dot={2} gap={1} color={left < 60 ? "#ff9a90" : "#5cf0c8"} ariaLabel={clock} className="text-[15px] font-semibold" />
       </p>
-      {st.preview && <SmsPreview p={st.preview} />}
+      {(st.preview ?? preview) && <SmsPreview p={(st.preview ?? preview)!} />}
       <OtpInput4 value={code} onChange={(v) => { setCode(v); setErr(""); if (v.length === 4 && !busy) verify(v); }} disabled={busy} label={tr("Elder's 4-digit code")} />
       {err && <p role="alert" className="mt-3 rounded-xl bg-stamp-soft px-3 py-2 text-[13px] font-medium text-stamp-deep">{tr(err)}</p>}
       {!err && st.attemptsLeft !== undefined && st.attemptsLeft < 3 && <p className="mt-3 text-[13px] text-ink-soft">{tr("{v0} tries left", { v0: st.attemptsLeft })}</p>}
