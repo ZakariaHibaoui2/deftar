@@ -32,6 +32,7 @@ import { AutoRemind } from "./notify-settings";
 import { ProductPhoto, ShopPhoto } from "./shop-photo";
 import { OwnerItems } from "./items";
 import { LoopVideo, MEDIA } from "./media";
+import { WithdrawSheet } from "./withdraw";
 
 type TabId = "today" | "book" | "items" | "collect" | "grow" | "transactions";
 const dhs = (n: number) => money(n);
@@ -58,10 +59,18 @@ function Merchant() {
 
   // announce signatures / refusals / payments that arrive from other devices
   const seen = useRef<Map<string, Entry["status"]>>(new Map());
+  const seenConfirm = useRef<Map<string, Entry["confirm"]>>(new Map());
   useEffect(() => {
     if (!s) return;
     const first = seen.current.size === 0;
     for (const e of s.entries) {
+      const was = seenConfirm.current.get(e.id);
+      if (!first && was === "waiting" && e.confirm !== was) {
+        const who = tr(s.customers.find((c) => c.id === e.customerId)?.name.split(" ")[0] ?? "Customer");
+        if (e.confirm === "confirmed") { toast(tr("{v0} confirmed the cash payment of {v1} ✓", { v0: who, v1: dhs(e.amount) }), "ok"); fx.react("happy"); }
+        else toast(tr("{v0} says the cash payment of {v1} isn't right", { v0: who, v1: dhs(e.amount) }), "warn");
+      }
+      seenConfirm.current.set(e.id, e.confirm);
       const prev = seen.current.get(e.id);
       if (!first && prev !== e.status) {
         const who = tr(s.customers.find((c) => c.id === e.customerId)?.name.split(" ")[0] ?? "Customer");
@@ -144,6 +153,7 @@ function Today({ s, onOpen }: { s: LiveState; onOpen: (id: string) => void }) {
   });
   const digital = digitalToday(s, now);
   const takings = s.merchant.cashToday + digital;
+  const [withdrawing, setWithdrawing] = useState(false);
   const date = new Date(now).toLocaleDateString(uiLang === "ar" ? "ar-MA-u-nu-latn" : uiLang === "fr" ? "fr-MA" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
   return (
     <div>
@@ -176,32 +186,35 @@ function Today({ s, onOpen }: { s: LiveState; onOpen: (id: string) => void }) {
         </Rise>
         <div className="col-span-2 grid grid-cols-2 gap-3 @min-[640px]:col-span-2 @min-[640px]:grid-cols-1">
           <Rise i={1}><Kpi icon={<Banknote className="size-4" />} tone="text-[#ffcc6b] bg-saffron-soft" label={tr("Takings today")} value={takings} note={tr("{v0}% digital", { v0: takings ? Math.round((digital / takings) * 100) : 0 })} /></Rise>
-          <Rise i={2}><Kpi icon={<Wallet className="size-4" />} tone="text-[#5cf0c8] bg-mint-soft" label={tr("Deftar wallet")} value={walletBalance(s)} note={tr("Settled instantly")} /></Rise>
+          <Rise i={2}><Kpi icon={<Wallet className="size-4" />} tone="text-[#5cf0c8] bg-mint-soft" label={tr("Deftar wallet")} value={walletBalance(s)} note={tr("Tap to withdraw")} onClick={() => setWithdrawing(true)} /></Rise>
         </div>
 
         <Attention s={s} now={now} onOpen={onOpen} />
         <WeekFlow s={s} now={now} />
       </div>
-
+      <WithdrawSheet s={s} open={withdrawing} onClose={() => setWithdrawing(false)} />
     </div>
   );
 }
 
-function Kpi({ label, value, note, icon, tone }: { label: string; value: number; note: string; icon: React.ReactNode; tone: string }) {
-  return (
-    <div className="glass h-full rounded-[24px] p-4 sm:p-5">
+function Kpi({ label, value, note, icon, tone, onClick }: { label: string; value: number; note: string; icon: React.ReactNode; tone: string; onClick?: () => void }) {
+  const body = (
+    <>
       <p className="flex items-center gap-2 text-[13px] text-ink-soft"><span className={cn("grid size-7 place-items-center rounded-xl", tone)}>{icon}</span>{label}</p>
       <DotMoney value={value} digits={0} className="mt-3 text-[22px]" />
-      <p className="mt-1.5 text-[12px] text-ink-soft">{note}</p>
-    </div>
+      <p className={cn("mt-1.5 text-[12px]", onClick ? "font-semibold text-mint-deep" : "text-ink-soft")}>{note}</p>
+    </>
   );
+  return onClick
+    ? <button onClick={onClick} className="glass press block h-full w-full rounded-[24px] p-4 text-start sm:p-5">{body}</button>
+    : <div className="glass h-full rounded-[24px] p-4 sm:p-5">{body}</div>;
 }
 
 /** What the shopkeeper should act on now: unsigned lines and debts older than 30 days. */
 function Attention({ s, now, onOpen }: { s: LiveState; now: number; onOpen: (id: string) => void }) {
   const tr = useT();
   const relTime = useRelTime();
-  const pending = s.entries.filter((e) => e.status === "pending");
+  const pending = s.entries.filter((e) => e.status === "pending" || e.confirm === "disputed");
   const late = s.customers.filter((c) => balanceOf(s, c.id) > 0 && oldestOpenDays(s, c.id, now) > 30);
   return (
     <section className="glass col-span-2 rounded-[26px] p-5 @min-[640px]:col-span-3">
@@ -214,11 +227,19 @@ function Attention({ s, now, onOpen }: { s: LiveState; now: number; onOpen: (id:
             const c = s.customers.find((x) => x.id === e.customerId)!;
             return (
               <li key={e.id}>
+                {e.confirm === "disputed" ? (
+                  <button onClick={() => onOpen(c.id)} className="press flex w-full items-center gap-3 rounded-2xl border border-stamp/25 bg-stamp-soft px-3 py-2.5 text-start">
+                    <X className="size-4 shrink-0 text-stamp-deep" />
+                    <span className="min-w-0 flex-1 truncate text-[13px]">{tr("{v0} says the cash payment of {v1} isn't right", { v0: tr(c.name.split(" ")[0]), v1: dhs(e.amount) })}</span>
+                    <span className="shrink-0 text-[12px] text-ink-soft">{relTime(e.createdAt, now)}</span>
+                  </button>
+                ) : (
                 <button onClick={() => onOpen(c.id)} className="press flex w-full items-center gap-3 rounded-2xl border border-saffron/25 bg-saffron-soft px-3 py-2.5 text-start">
                   <LoaderCircle className="size-4 shrink-0 animate-spin text-saffron-deep" />
                   <span className="min-w-0 flex-1 truncate text-[13px]"><b className="font-semibold">{tr(c.name.split(" ")[0])}</b> {tr("hasn't signed")} <span className="tnum">{dhs(e.amount)}</span> {tr("yet")}</span>
                   <span className="shrink-0 text-[12px] text-ink-soft">{relTime(e.createdAt, now)}</span>
                 </button>
+                )}
               </li>
             );
           })}
@@ -290,7 +311,9 @@ export function StatusChip({ e }: { e: Entry }) {
     pending_elder_otp: { t: "Waiting for the elder's SMS code", c: "text-saffron-deep", i: <LoaderCircle className="size-3 animate-spin" /> },
     expired: { t: "Expired", c: "text-stamp-deep", i: <X className="size-3" /> },
   };
-  const m = map[e.status];
+  // a cash repayment shows whether the customer confirmed it
+  const cash = { waiting: { t: "Waiting for the customer to confirm", c: "text-saffron-deep", i: <LoaderCircle className="size-3 animate-spin" /> }, confirmed: { t: "Confirmed by the customer", c: "text-majorelle-bright", i: <Check className="size-3" /> }, disputed: { t: "The customer says this isn't right", c: "text-stamp-deep", i: <X className="size-3" /> } };
+  const m = e.confirm && e.status !== "queued" ? cash[e.confirm] : map[e.status];
   return <span className={cn("mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium", m.c)}>{m.i}{tr(m.t)}</span>;
 }
 
@@ -409,7 +432,7 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
   const recordCash = async () => {
     const amount = parseAmount(cash);
     const r = await live.send({ type: "pay", id: newId("p"), customerId: c.id, amount, method: "cash" });
-    if (r.ok) { toast(tr("Cash payment of {v0} recorded", { v0: dhs(amount) }), "ok"); fx.burst("coins"); fx.react("happy"); setCash(""); } else { fx.react("sad"); toast(r.error ?? "Couldn't record", "err"); }
+    if (r.ok) { toast(tr("Cash payment of {v0} recorded. {v1} confirms it on their phone.", { v0: dhs(amount), v1: tr(c.name.split(" ")[0]) }), "ok"); fx.burst("coins"); fx.react("happy"); setCash(""); } else { fx.react("sad"); toast(r.error ?? "Couldn't record", "err"); }
   };
   return (
     <Sheet open={!!id} onClose={onClose} title={tr(c.name)} wide>
@@ -682,12 +705,13 @@ function Collect({ s, offline, onCheckout }: { s: LiveState; offline: boolean; o
   const url = base ? `${base}/c?pay=${s.merchant.id}` : "";
   const tap = async () => {
     const amount = parseAmount(tapAmt);
+    const extra = Math.round((amount - balanceOf(s, tapFor)) * 100) / 100;
     setTapping(true);
     fx.react("think");
     await new Promise((r) => setTimeout(r, 650));
     const r = await live.send({ type: "pay", id: newId("p"), customerId: tapFor, amount, method: "tap" });
     setTapping(false);
-    if (r.ok) { toast(offline ? tr("Tap accepted offline ({v0}). It will sync later.", { v0: dhs(amount) }) : tr("Tap payment {v0} settled", { v0: dhs(amount) }), "ok"); fx.burst("coins"); fx.react("happy"); setTapAmt(""); }
+    if (r.ok) { toast(offline ? tr("Tap accepted offline ({v0}). It will sync later.", { v0: dhs(amount) }) : extra > 0.009 ? tr("Tap payment {v0} settled. {v1} went to the customer's wallet.", { v0: dhs(amount), v1: dhs(extra) }) : tr("Tap payment {v0} settled", { v0: dhs(amount) }), "ok"); fx.burst("coins"); fx.react("happy"); setTapAmt(""); }
     else { fx.burst("error"); fx.react("sad"); toast(r.error ?? "Payment refused", "err"); }
   };
   return (

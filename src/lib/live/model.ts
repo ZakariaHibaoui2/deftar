@@ -94,7 +94,14 @@ export type Entry = {
   offline?: boolean;
   /** An immediate purchase, separate from repayment of an existing credit tab. */
   checkoutId?: string;
+  /** a cash repayment the shop recorded: the customer confirms it on their phone, or says it isn't right */
+  confirm?: "waiting" | "confirmed" | "disputed";
 };
+
+/** The shop's bank account for withdrawals. The ledger is visible to the shop's customers, so only the bank code and last 4 digits are kept. */
+export type PayoutAccount = { holder: string; bank: string; last4: string; addedAt: number; demo?: true };
+/** Money the shop owner takes out of their Deftar balance: to their bank account, or as cash at an agent. */
+export type Payout = { id: string; amount: number; fee: number; to: "bank" | "agent"; speed: "instant" | "nextday"; createdAt: number; eta: number; failedAt?: number; reason?: string };
 
 export type FraudAlert = {
   /** which model scored it (kind, trees, held-out AUC, training rows) */
@@ -148,6 +155,8 @@ export type LiveState = {
   offer: Offer | null;
   /** months of signed history before the app (seeded) — feeds the score */
   historyMonths: number;
+  payoutAccount?: PayoutAccount;
+  payouts?: Payout[];
 };
 
 export type Action =
@@ -174,7 +183,12 @@ export type Action =
   /** a signed-in user opens the store; ownerUid is set by the server from the session, never by the client */
   | { type: "openShop"; name: string; city: string; owner: string; ownerUid: string }
   | { type: "saveItem"; id: string; name: string; price: number; description: string; image?: string; stock: number | null; status: StoreItem["status"] }
-  | { type: "deleteItem"; id: string };
+  | { type: "deleteItem"; id: string }
+  /** the shop owner's bank account (RIB, 24 digits): it can receive money 24 h after it was added */
+  | { type: "setPayoutAccount"; rib: string }
+  | { type: "withdraw"; id: string; amount: number; to: Payout["to"]; speed: Payout["speed"] }
+  /** admin only: the bank sent a next-day transfer back; the money returns to the shop's balance */
+  | { type: "failPayout"; id: string; reason?: string };
 
 export type ApplyResult = { state: LiveState; error?: string };
 
@@ -271,9 +285,50 @@ export function digitalToday(s: LiveState, now: number): number {
   return round2(s.entries.filter((x) => x.kind === "payment" && x.createdAt >= start && x.source !== "cash" && x.status !== "rejected").reduce((a, x) => a + x.amount, 0));
 }
 
-export function walletBalance(s: LiveState): number {
-  return round2(s.entries.filter((x) => x.kind === "payment" && x.status === "settled" && x.source !== "cash").reduce((a, x) => a + x.amount, 0));
+const DAY = 86400e3;
+const dayStart = (now: number) => now - (now % DAY);
+
+/** cash repayments waiting for this customer to confirm them */
+export function toConfirmOf(s: LiveState, customerId: string): Entry[] {
+  return s.entries.filter((x) => x.customerId === customerId && x.kind === "payment" && x.confirm === "waiting");
 }
+
+/* ---------------------------- Withdrawals ---------------------------- */
+
+/** instant bank transfer or cash pickup; next-day bank transfers are free */
+export const PAYOUT_FEE = 2;
+export const PAYOUT_MIN = 10;
+/** a new bank account, and payments from a customer with a blocked fraud attempt, wait 24 h */
+export const HOLD_MS = 24 * 3600_000;
+/** how much the shop can withdraw per day: more once the Deftar Score is strong */
+export const payoutLimit = (s: LiveState) => (scoreOf(s).score >= 700 ? 5000 : 2000);
+
+/** A Moroccan RIB: 24 digits (bank 3, city 3, account 16, key 2), the whole number divisible by 97. */
+export function validRib(rib: string): boolean {
+  if (!/^\d{24}$/.test(rib)) return false;
+  let r = 0;
+  for (const d of rib) r = (r * 10 + Number(d)) % 97;
+  return r === 0;
+}
+
+export const payoutStatus = (p: Payout, now: number): "processing" | "paid" | "failed" => (p.failedAt ? "failed" : now >= p.eta ? "paid" : "processing");
+
+/** Digital money the shop received and hasn't withdrawn (a failed withdrawal comes back). */
+export function walletBalance(s: LiveState): number {
+  const received = s.entries.filter((x) => x.kind === "payment" && x.status === "settled" && x.source !== "cash").reduce((a, x) => a + x.amount, 0);
+  const out = (s.payouts ?? []).filter((p) => !p.failedAt).reduce((a, p) => a + p.amount + p.fee, 0);
+  return round2(received - out);
+}
+
+/** Digital payments from a customer with an open (blocked) fraud attempt stay on hold for 24 h, or until the case is reviewed. */
+export function heldBalance(s: LiveState, now: number): number {
+  const flagged = new Set(s.alerts.filter((x) => x.status === "blocked").map((x) => x.customerId));
+  return round2(s.entries.filter((x) => x.kind === "payment" && x.status === "settled" && x.source !== "cash" && flagged.has(x.customerId) && now - x.createdAt < HOLD_MS).reduce((a, x) => a + x.amount, 0));
+}
+
+export const withdrawable = (s: LiveState, now: number) => round2(Math.max(0, walletBalance(s) - heldBalance(s, now)));
+
+export const withdrawnToday = (s: LiveState, now: number) => round2((s.payouts ?? []).filter((p) => !p.failedAt && p.createdAt >= dayStart(now)).reduce((a, p) => a + p.amount, 0));
 
 /** Deftar Score 300–850 from signed history, co-sign rate and repayments. Explainable on purpose. */
 export function scoreOf(s: LiveState): { score: number; factors: { label: string; value: string; weight: number }[] } {
@@ -441,17 +496,26 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
     }
 
     case "sign": {
+      // a credit line is signed; a cash repayment is confirmed (both sides then hold the same record)
       const entry = s.entries.find((x) => x.id === a.entryId);
-      if (!entry || entry.kind !== "credit") return fail(s, "Entry not found");
-      if (entry.status === "signed") return ok(s);
-      if (entry.status !== "pending") return fail(s, "This entry can no longer be signed");
+      const cash = entry?.kind === "payment" && !!entry.confirm;
+      if (!entry || (entry.kind !== "credit" && !cash)) return fail(s, "Entry not found");
+      if (cash ? entry.confirm === "confirmed" : entry.status === "signed") return ok(s);
+      if (!cash && entry.status !== "pending") return fail(s, "This entry can no longer be signed");
       const c = s.customers.find((x) => x.id === entry.customerId)!;
       if (a.method === "pin" && a.pin !== c.pin) return fail(s, "Wrong PIN");
-      return ok({ ...s, entries: s.entries.map((x) => (x.id === entry.id ? { ...x, status: "signed", signedWith: a.method, signedAt: now } : x)) });
+      const done = cash ? { confirm: "confirmed" as const } : { status: "signed" as const };
+      return ok({ ...s, entries: s.entries.map((x) => (x.id === entry.id ? { ...x, ...done, signedWith: a.method, signedAt: now } : x)) });
     }
 
     case "reject": {
       const entry = s.entries.find((x) => x.id === a.entryId);
+      // "this cash payment isn't right": the shop is told; the amount stays until they sort it out together
+      if (entry?.kind === "payment" && entry.confirm) {
+        if (entry.confirm === "disputed") return ok(s);
+        if (entry.confirm !== "waiting") return fail(s, "This payment is already confirmed");
+        return ok({ ...s, entries: s.entries.map((x) => (x.id === entry.id ? { ...x, confirm: "disputed" } : x)) });
+      }
       if (!entry || entry.status !== "pending") return fail(s, "Entry not found");
       return ok({ ...s, entries: s.entries.map((x) => (x.id === entry.id ? { ...x, status: "rejected" } : x)) });
     }
@@ -467,16 +531,23 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
       const owed = balanceOf(s, c.id);
       if (owed <= 0) return fail(s, "Nothing to pay: the tab is settled");
       const amount = round2(Math.min(a.amount, owed));
-      if (a.amount - owed > 0.009) return fail(s, `The tab is only ${owed.toFixed(2)} DH`);
+      // paying more than the tab by card or tap: the rest goes to the customer's own wallet (never someone else's, never offline)
+      const extra = round2(a.amount - amount);
+      const toWallet = (a.method === "qr" || a.method === "tap") && !a.offline && (!a.payer || a.payer === c.id);
+      if (extra > 0.009 && !toWallet) return fail(s, `The tab is only ${owed.toFixed(2)} DH`);
+      if (extra > 5000) return fail(s, "Top up between 1 and 5,000 DH");
       if (a.offline && amount > 500) return fail(s, "Offline payments are capped at 500 DH");
       const entry: Entry = {
         id: a.id, customerId: c.id, kind: "payment", amount, source: a.method,
         status: a.offline ? "queued" : "settled", createdAt: now, offline: a.offline,
+        ...(a.method === "cash" ? { confirm: "waiting" as const } : {}),
       };
       if (a.method === "wallet" && c.wallet + 0.001 < amount) return fail(s, `Your wallet has only ${c.wallet.toFixed(2)} DH. Top up first.`);
+      const topup: Entry[] = extra > 0.009 ? [{ id: `${a.id}-wallet`, customerId: c.id, kind: "topup", amount: extra, source: a.method, status: "settled", createdAt: now }] : [];
+      const walletDelta = a.method === "wallet" ? -amount : topup.length ? extra : 0;
       const cashToday = a.method === "cash" ? s.merchant.cashToday + amount : s.merchant.cashToday;
-      const customers = a.method === "wallet" ? s.customers.map((x) => (x.id === c.id ? { ...x, wallet: round2(x.wallet - amount) } : x)) : s.customers;
-      return ok({ ...s, customers, merchant: { ...s.merchant, cashToday }, entries: [entry, ...s.entries] });
+      const customers = walletDelta ? s.customers.map((x) => (x.id === c.id ? { ...x, wallet: round2(x.wallet + walletDelta) } : x)) : s.customers;
+      return ok({ ...s, customers, merchant: { ...s.merchant, cashToday }, entries: [...topup, entry, ...s.entries] });
     }
 
     case "topUp": {
@@ -547,6 +618,46 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
 
     case "resolveFraud":
       return ok({ ...s, alerts: s.alerts.map((x) => (x.id === a.alertId ? { ...x, status: a.status } : x)) });
+
+    case "setPayoutAccount": {
+      const rib = String(a.rib ?? "").replace(/[\s-]/g, "");
+      if (!validRib(rib)) return fail(s, "This RIB isn't valid. Check the 24 digits.");
+      if (!s.merchant.owner) return fail(s, "Open your shop first");
+      const prev = s.payoutAccount;
+      if (prev && !prev.demo && prev.bank === rib.slice(0, 3) && prev.last4 === rib.slice(-4)) return { state: s };
+      return ok({ ...s, payoutAccount: { holder: s.merchant.owner, bank: rib.slice(0, 3), last4: rib.slice(-4), addedAt: now } });
+    }
+
+    case "withdraw": {
+      if (!a.id || a.id.length > 100) return fail(s, "Invalid withdrawal");
+      if ((s.payouts ?? []).some((p) => p.id === a.id)) return { state: s };
+      if (a.to !== "bank" && a.to !== "agent") return fail(s, "Choose where the money goes");
+      const speed = a.to === "agent" ? "instant" : a.speed;
+      if (speed !== "instant" && speed !== "nextday") return fail(s, "Choose instant or tomorrow");
+      if (!money(a.amount) || a.amount < PAYOUT_MIN) return fail(s, "Withdraw at least 10 DH");
+      const amount = round2(a.amount);
+      if (a.to === "bank") {
+        if (!s.payoutAccount) return fail(s, "Add your bank account (RIB) first");
+        if (now < s.payoutAccount.addedAt + HOLD_MS) return fail(s, "A new bank account can receive money 24 hours after it was added");
+      }
+      const fee = speed === "instant" ? PAYOUT_FEE : 0;
+      const free = withdrawable(s, now);
+      if (amount + fee > free + 0.001) return fail(s, `You can withdraw up to ${Math.max(0, free - fee).toFixed(2)} DH`);
+      const left = payoutLimit(s) - withdrawnToday(s, now);
+      if (amount > left + 0.001) return fail(s, `Daily limit reached: ${Math.max(0, left).toFixed(2)} DH left today`);
+      // next-day transfers arrive at 09:00 Morocco time (08:00 UTC) the next day
+      const p: Payout = { id: a.id, amount, fee, to: a.to, speed, createdAt: now, eta: speed === "instant" ? now : dayStart(now) + DAY + 8 * 3600_000 };
+      return ok({ ...s, payouts: [p, ...(s.payouts ?? [])] });
+    }
+
+    case "failPayout": {
+      const p = (s.payouts ?? []).find((x) => x.id === a.id);
+      if (!p) return fail(s, "Withdrawal not found");
+      if (p.failedAt) return { state: s };
+      if (payoutStatus(p, now) !== "processing") return fail(s, "This withdrawal was already paid");
+      const reason = String(a.reason ?? "").trim().slice(0, 80) || "Returned by the bank";
+      return ok({ ...s, payouts: s.payouts!.map((x) => (x.id === p.id ? { ...x, failedAt: now, reason } : x)) });
+    }
 
     case "acceptOffer":
       if (!s.offer) return fail(s, "No offer yet");

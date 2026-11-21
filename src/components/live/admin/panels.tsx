@@ -2,11 +2,11 @@
 
 import { parseAmount } from "@/lib/digits";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Globe2, Pencil, RotateCcw, ShieldAlert, ShieldCheck, Siren, Terminal, Users, X } from "lucide-react";
+import { Check, Globe2, Landmark, Pencil, RotateCcw, ShieldAlert, ShieldCheck, Siren, Terminal, Users, X } from "lucide-react";
 import { useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { balanceOf, type Action, type LiveState } from "@/lib/live/model";
+import { balanceOf, payoutStatus, type Action, type LiveState } from "@/lib/live/model";
 import type { LiveEvent } from "@/lib/live/events";
 import { ease, relTimeT, useDh } from "../kit";
 import { Avatar, Panel } from "./bits";
@@ -145,6 +145,35 @@ export function CustomersPanel({ s, send, notify }: { s: LiveState; send: Send; 
             </li>
           );
         })}
+      </ul>
+    </Panel>
+  );
+}
+
+/* ------------------------------ Shop withdrawals ------------------------------ */
+
+/** Next-day bank transfers still on their way: the console can mark one returned by the bank (the money goes back to the shop). */
+export function PayoutsPanel({ s, now, send, notify }: { s: LiveState; now: number; send: Send; notify: (ok: boolean, msg: string) => void }) {
+  const { t, lang } = useLang();
+  const dh = useDh();
+  const open = (s.payouts ?? []).filter((p) => payoutStatus(p, Math.max(now, p.createdAt)) === "processing");
+  if (!open.length) return null;
+  const fail = async (id: string) => {
+    const r = await send({ type: "failPayout", id, reason: "Returned by the bank" });
+    notify(r.ok, r.ok ? "Withdrawal returned to the shop's balance" : r.error ?? "Error");
+  };
+  return (
+    <Panel id="payouts" title={t("Withdrawals on the way")} icon={<Landmark className="size-4 text-[#5ff0c8]" />}>
+      <ul className="divide-y divide-white/[0.04]">
+        {open.map((p) => (
+          <li key={p.id} className="flex items-center gap-2.5 px-4 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p dir="ltr" className="tnum font-mono text-[12.5px] font-semibold text-[#f3f4fa]">{dh(p.amount).replace(/[⁦⁩]/g, "")}</p>
+              <p className="text-[11px] text-[#6b6f86]">{t("To the bank")} · {relTimeT(t, p.createdAt, now, lang)}</p>
+            </div>
+            <button onClick={() => fail(p.id)} className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-[11px] text-[#ff9b93] hover:bg-white/5"><RotateCcw className="size-3" />{t("Mark returned")}</button>
+          </li>
+        ))}
       </ul>
     </Panel>
   );

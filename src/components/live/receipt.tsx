@@ -82,7 +82,8 @@ export function Receipt({ s, e, compact }: { s: LiveState; e: Entry; compact?: b
   const { t, dhs, ltr, locale, time } = useFmt();
   const c = s.customers.find((x) => x.id === e.customerId);
   const when = new Date(e.createdAt);
-  const lines = e.lines ?? (e.items ? [{ name: e.items, qty: 1, price: e.amount }] : [{ name: "On credit", qty: 1, price: e.amount }]);
+  const fallback = e.kind === "payment" ? (e.source === "cash" ? "Cash payment" : "Payment") : e.kind === "topup" ? "Wallet top-up" : "On credit";
+  const lines = e.lines ?? [{ name: e.items || fallback, qty: 1, price: e.amount }];
   const code = receiptCode(e);
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }} className="relative">
@@ -123,8 +124,14 @@ export function Receipt({ s, e, compact }: { s: LiveState; e: Entry; compact?: b
                 <p className="flex items-center gap-1 font-semibold text-saffron-deep"><Clock className="size-4" /> {t("Waiting for the elder's SMS code")}</p>
               ) : e.status === "expired" ? (
                 <p className="flex items-center gap-1 font-semibold text-stamp-deep"><X className="size-4" /> {t("Not added: the elder's code was not given in time")}</p>
-              ) : e.status === "signed" ? (
+              ) : e.status === "signed" || e.confirm === "confirmed" ? (
                 <p className="flex items-center gap-1 font-semibold text-mint-deep"><BadgeCheck className="size-4" /> {e.signedAt ? t("Co-signed by {method} at {time}", { method: t(String(e.signedWith)), time: ltr(time(e.signedAt)) }) : t("Co-signed by {method}", { method: t(String(e.signedWith)) })}</p>
+              ) : e.confirm === "waiting" ? (
+                <p className="flex items-center gap-1 font-semibold text-saffron-deep"><Clock className="size-4" /> {t("Waiting for the customer to confirm")}</p>
+              ) : e.confirm === "disputed" ? (
+                <p className="flex items-center gap-1 font-semibold text-stamp-deep"><X className="size-4" /> {t("The customer says this isn't right")}</p>
+              ) : e.kind !== "credit" ? (
+                <p className="flex items-center gap-1 font-semibold text-mint-deep"><BadgeCheck className="size-4" /> {t(e.status === "queued" ? "Offline · queued" : "Settled")}</p>
               ) : e.status === "rejected" ? (
                 <p className="flex items-center gap-1 font-semibold text-stamp-deep"><X className="size-4" /> {t("Refused by the customer")}</p>
               ) : (

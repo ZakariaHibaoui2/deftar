@@ -9,11 +9,13 @@ import { read as readAuth } from "@/lib/auth/store";
 import { needPin, pinFresh } from "@/lib/auth/devices";
 import { rateLimit, type LimitName } from "@/lib/rate-limit";
 import { sendCounterOtp } from "@/lib/elder/service";
+import { randomInt } from "node:crypto";
+import { amountText, smsOwner } from "@/lib/notify/hooks";
 
 /** Money-moving or account-changing: needs the PIN confirmed on this device in the last 10 minutes. */
 function needsPin(a: Action): boolean {
   switch (a.type) {
-    case "topUp": case "grantConsent": case "acceptOffer": case "setLimit": return true;
+    case "topUp": case "grantConsent": case "acceptOffer": case "setLimit": case "setPayoutAccount": case "withdraw": return true;
     case "pay": case "payCheckout": return a.method === "wallet";
     default: return false;
   }
@@ -42,7 +44,7 @@ const hits = new Map<string, number[]>();
 type Verdict = "ok" | "signin" | "forbidden";
 
 /** Actions only a shop owner runs, always on their own shop. */
-const SHOP_ACTIONS = new Set<Action["type"]>(["addCredit", "createCheckout", "setLimit", "sync", "addCustomer", "acceptOffer", "saveItem", "deleteItem"]);
+const SHOP_ACTIONS = new Set<Action["type"]>(["addCredit", "createCheckout", "setLimit", "sync", "addCustomer", "acceptOffer", "saveItem", "deleteItem", "setPayoutAccount", "withdraw"]);
 
 /** Who may do what: customers act on their own karné, each shop owner runs their own shop, admins run the console. */
 async function authorize(a: Action, s: Session | null, storeId: string): Promise<Verdict> {
@@ -75,7 +77,12 @@ async function authorize(a: Action, s: Session | null, storeId: string): Promise
       return asRole("shop");
     case "simulateFraud":
     case "resolveFraud":
+    case "failPayout":
       return asRole("admin");
+    case "setPayoutAccount":
+    case "withdraw":
+      // only the owner moves the shop's money out (not the admin console)
+      return asRole("shop");
     case "openShop":
       // any verified account may open its own shop (or only the listed owners: DAFTER_SHOP_OWNERS)
       // (customer accounts have a karné, not a shop: they can't open one)
@@ -152,5 +159,8 @@ export async function POST(req: Request) {
   const creditId = act.type === "addCredit" ? act.id : undefined;
   const elderOtp = res.ok && creditId && res.state.entries.find((e) => e.id === creditId)?.status === "pending_elder_otp"
     ? await sendCounterOtp(storeId, creditId) : undefined;
-  return Response.json(res.ok ? { ok: true, state: res.state, ...(elderOtp ? { elderOtp } : {}) } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers: noStore });
+  // cash pickup: a one-time code for the agent, shown once to the owner and texted to their phone (never kept in the shared ledger)
+  const pickupCode = res.ok && act.type === "withdraw" && act.to === "agent" ? String(randomInt(10_000_000, 100_000_000)) : undefined;
+  if (pickupCode && act.type === "withdraw") void smsOwner(user, "Deftar: your cash pickup code is {code}. Show it with your ID at any cash agent to collect {amount} DH. Never share it.", { code: pickupCode, amount: amountText(act.amount) });
+  return Response.json(res.ok ? { ok: true, state: res.state, ...(elderOtp ? { elderOtp } : {}), ...(pickupCode ? { pickupCode } : {}) } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers: noStore });
 }

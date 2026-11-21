@@ -14,7 +14,7 @@ import { logout, useMe } from "../auth-client";
 import { Panel } from "./bits";
 import { kpis, toTxns, type Txn } from "./derive";
 import { TxnDrawer } from "./drawer";
-import { CustomersPanel, DemoControls, FraudPanel, NetworkPanel, SwitchLog } from "./panels";
+import { CustomersPanel, DemoControls, FraudPanel, NetworkPanel, PayoutsPanel, SwitchLog } from "./panels";
 import { TxnTable } from "./table";
 
 export function AdminConsole() {
@@ -150,6 +150,7 @@ function Console() {
               <aside className="min-w-0 space-y-4">
                 <FraudPanel s={s} now={now} onSimulate={simulate} onResolve={resolve} onOpen={setOpenId} />
                 <CustomersPanel s={s} send={live.send} notify={notify} />
+                <PayoutsPanel s={s} now={now} send={live.send} notify={notify} />
                 <DemoControls queued={k.queued} onSync={sync} />
               </aside>
             </div>

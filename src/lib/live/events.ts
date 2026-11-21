@@ -41,10 +41,12 @@ export function summarize(a: Action, s: LiveState, ok: boolean, error?: string):
     }
     case "sign": {
       const e = s.entries.find((x) => x.id === a.entryId);
+      if (e?.kind === "payment") return { summary: `${name(e.customerId)} confirmed a cash payment of ${dh(e.amount)}`, customerId: e.customerId, amount: e.amount };
       return { summary: `${name(e?.customerId)} signed ${dh(e?.amount ?? 0)} by ${a.method}`, customerId: e?.customerId, amount: e?.amount };
     }
     case "reject": {
       const e = s.entries.find((x) => x.id === a.entryId);
+      if (e?.kind === "payment") return { summary: `${name(e.customerId)} says a cash payment of ${dh(e.amount)} isn't right`, customerId: e.customerId, amount: e.amount };
       return { summary: `${name(e?.customerId)} refused a ${dh(e?.amount ?? 0)} line`, customerId: e?.customerId, amount: e?.amount };
     }
     case "pay":
@@ -78,5 +80,11 @@ export function summarize(a: Action, s: LiveState, ok: boolean, error?: string):
       return { summary: `${name(a.customerId)} shared their Pass with ${a.lender} for ${a.hours} h`, customerId: a.customerId };
     case "revokeConsent":
       return { summary: `${name(a.customerId)} revoked a Pass share`, customerId: a.customerId };
+    case "setPayoutAccount":
+      return { summary: "Bank account added for withdrawals (usable in 24 h)" };
+    case "withdraw":
+      return { summary: a.to === "agent" ? `Withdrawal of ${dh(a.amount)} as cash at an agent` : `Withdrawal of ${dh(a.amount)} to the bank${a.speed === "nextday" ? ", arriving tomorrow" : ""}`, amount: a.amount };
+    case "failPayout":
+      return { summary: "A withdrawal was returned; the money is back in the balance" };
   }
 }

@@ -130,7 +130,10 @@ export function buildDemo(start: LiveState, now: number): { state: LiveState; co
       if (!payday) continue;
       const at = Math.min(base + 18 * 3600_000, now - 30 * 60_000);
       const amount = Math.round((r() < 0.6 ? due : due * (0.4 + r() * 0.4)) * 100) / 100;
-      run({ type: "pay", id: id("p"), customerId: p.id, amount, method: pick(["cash", "qr", "tap", "cash"]) as "cash" | "qr" | "tap" }, at);
+      const pid = id("p");
+      const method = pick(["cash", "qr", "tap", "cash"]) as "cash" | "qr" | "tap";
+      // the customer confirms most cash payments on their phone; the latest ones may still wait
+      if (run({ type: "pay", id: pid, customerId: p.id, amount, method }, at) && method === "cash" && (d > 1 || r() < 0.5)) run({ type: "sign", entryId: pid, method: "pin", pin: "1234" }, at + 120_000);
     }
   }
 
@@ -147,6 +150,8 @@ export function buildDemo(start: LiveState, now: number): { state: LiveState; co
   const today = new Date(now); today.setHours(0, 0, 0, 0);
   const cashToday = start.merchant.cashToday + s.entries.filter((e) => isDemoId(e.id) && e.kind === "payment" && e.source === "cash" && e.createdAt >= today.getTime()).reduce((a, e) => a + e.amount, 0);
   s = { ...s, merchant: { ...s.merchant, cashToday: Math.round(cashToday * 100) / 100 } };
+  // a bank account added a month ago, so withdrawals to the bank can be shown right away (the owner's own account is never replaced)
+  if (!s.payoutAccount) s = { ...s, payoutAccount: { holder: s.merchant.owner || "Demo owner", bank: "007", last4: "2396", addedAt: now - 30 * DAY, demo: true } };
   return { state: s, counts: { items, customers: people.length, lines } };
 }
 
@@ -164,6 +169,7 @@ export function clearDemo(s: LiveState): { state: LiveState; removedEntryIds: st
       customers: s.customers.filter((c) => !demoCustomers.has(c.id)),
       entries: s.entries.filter((e) => !removed.includes(e.id)),
       checkouts: (s.checkouts ?? []).filter((c) => !isDemoId(c.id)),
+      payoutAccount: s.payoutAccount?.demo ? undefined : s.payoutAccount,
     },
   };
 }

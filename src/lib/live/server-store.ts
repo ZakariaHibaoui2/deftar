@@ -20,7 +20,7 @@ type Store = { id: string; state: LiveState; events: LiveEvent[]; seq: number; l
 type Hub = { stores: Map<string, Store>; loaded: Promise<void> };
 
 const FILE = path.join(process.env.DAFTER_DATA_DIR || path.join(process.cwd(), ".data"), "live.json");
-const TYPES = new Set<Action["type"]>(["createCheckout", "payCheckout", "addCredit", "topUp", "sign", "reject", "pay", "sync", "addCustomer", "setLimit", "simulateFraud", "resolveFraud", "acceptOffer", "grantConsent", "revokeConsent", "openShop", "saveItem", "deleteItem"]);
+const TYPES = new Set<Action["type"]>(["createCheckout", "payCheckout", "addCredit", "topUp", "sign", "reject", "pay", "sync", "addCustomer", "setLimit", "simulateFraud", "resolveFraud", "acceptOffer", "grantConsent", "revokeConsent", "openShop", "saveItem", "deleteItem", "setPayoutAccount", "withdraw", "failPayout"]);
 
 const g = globalThis as unknown as { __dafterHub?: Hub };
 

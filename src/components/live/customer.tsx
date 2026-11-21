@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { money } from "@/lib/money";
 import { Avatar } from "@/components/dafter/ui";
 import { newId, useLive } from "@/lib/live/client";
-import { balanceOf, pendingOf, type Entry, type LiveState, type SignMethod } from "@/lib/live/model";
+import { balanceOf, pendingOf, toConfirmOf, type Entry, type LiveState, type SignMethod } from "@/lib/live/model";
 import { haptic, requestMotionPermission, tabTransition, tabVariants, useTabDirection } from "./kit";
 import { Tilt3D, AppShell, biometricAvailable, ConnectionPill, DotMoney, ease, GhostButton, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, Skeleton, useRelTime, Sheet, ToastProvider, useNow, useToast, verifyBiometric } from "./kit";
 import { initials } from "./merchant";
@@ -83,10 +83,10 @@ function Customer() {
   const known = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!s || !me) return;
-    const pend = pendingOf(s, me);
+    const pend = [...pendingOf(s, me), ...toConfirmOf(s, me)];
     const fresh = pend.filter((e) => !known.current.has(e.id));
     if (known.current.size > 0 && fresh.length) {
-      toast(tr("{v0} added {v1}. Please confirm.", { v0: s.merchant.name, v1: dhs(fresh[0].amount) }), "warn");
+      toast(tr(fresh[0].kind === "payment" ? "{v0} recorded your cash payment of {v1}. Please confirm." : "{v0} added {v1}. Please confirm.", { v0: s.merchant.name, v1: dhs(fresh[0].amount) }), "warn");
       fx.react("wow");
       setSigning(fresh[0].id);
     }
@@ -308,6 +308,14 @@ function MyTab({ s, id, onSign, onTopUp, onReceipt, onProfile }: { s: LiveState;
           <span className="rounded-full bg-saffron px-3 py-1.5 text-[12px] font-bold text-[#2a1a00]">{tr("Review")}</span>
         </motion.button>
       ))}
+      {/* cash I paid at the counter: I confirm it, so both sides hold the same record */}
+      {toConfirmOf(s, id).map((e) => (
+        <motion.button key={e.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} onClick={() => onSign(e.id)} className="cue press mt-3 flex w-full items-center gap-3 rounded-[24px] border border-mint/40 bg-mint-soft p-4 text-start">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-mint text-[#03302a]"><Wallet className="size-5" /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{tr("Confirm cash payment")} <span className="tnum">{dhs(e.amount)}</span></span><span className="block truncate text-[12px] text-ink-soft">{tr(s.merchant.name)} · {relTime(e.createdAt, now)}</span></span>
+          <span className="rounded-full bg-mint px-3 py-1.5 text-[12px] font-bold text-[#03302a]">{tr("Review")}</span>
+        </motion.button>
+      ))}
 
       {/* the store's items: published by the owner, next to the everyday catalog */}
       <Rise i={2}><ShopShelf s={s} /></Rise>
@@ -453,6 +461,8 @@ function SignSheet({ s, entryId, onClose }: { s: LiveState; entryId: string | nu
   const toast = useToast();
   const e: Entry | undefined = s.entries.find((x) => x.id === entryId);
   const c = e ? s.customers.find((x) => x.id === e.customerId) : undefined;
+  // a cash repayment the shop recorded: the customer confirms it the same way they sign a line
+  const cash = e?.kind === "payment";
   const [method, setMethod] = useState<SignMethod>("pin");
   const [bioOk, setBioOk] = useState(false);
   const [pin, setPin] = useState("");
@@ -480,24 +490,26 @@ function SignSheet({ s, entryId, onClose }: { s: LiveState; entryId: string | nu
   const reject = async () => {
     if (!e) return;
     const r = await live.send({ type: "reject", entryId: e.id });
-    toast(r.ok ? tr("Refused. {v0} has been told.", { v0: s.merchant.first }) : r.error ?? "Error", r.ok ? "warn" : "err");
+    toast(r.ok ? tr(cash ? "{v0} has been told the payment isn't right." : "Refused. {v0} has been told.", { v0: s.merchant.first }) : r.error ?? "Error", r.ok ? "warn" : "err");
     fx.react("think");
     onClose();
   };
 
   return (
-    <Sheet open={!!e} onClose={onClose} title={done ? undefined : tr("{v0} added a line", { v0: tr(s.merchant.name) })}>
-      {!e || !c ? null : done || e.status === "signed" ? (
+    <Sheet open={!!e} onClose={onClose} title={done ? undefined : cash ? tr("{v0} recorded a cash payment", { v0: tr(s.merchant.name) }) : tr("{v0} added a line", { v0: tr(s.merchant.name) })}>
+      {!e || !c ? null : done || (cash ? e.confirm === "confirmed" : e.status === "signed") ? (
         <div className="flex flex-col items-center py-6 text-center">
           <Celebrate />
-          <p className="mt-4 text-[30px] font-semibold tracking-[-0.04em]">{tr("Signed")}</p>
+          <p className="mt-4 text-[30px] font-semibold tracking-[-0.04em]">{tr(cash ? "Confirmed" : "Signed")}</p>
           <p className="text-[14px] text-ink-soft">{tr("By {v0}. You and {v1} now hold the same copy.", { v0: tr(done ?? e.signedWith ?? "PIN"), v1: tr(s.merchant.first) })}</p>
         </div>
       ) : (
         <>
-          <p className="flex items-center gap-2 text-[14px] font-medium"><ShieldCheck className="size-4 shrink-0 text-mint" />{tr("Check every item. Only sign if this is what you took.")}</p>
+          <p className="flex items-center gap-2 text-[14px] font-medium"><ShieldCheck className="size-4 shrink-0 text-mint" />{tr(cash ? "Only confirm if you gave this cash to the shop." : "Check every item. Only sign if this is what you took.")}</p>
           <div className="mt-3"><Receipt s={s} e={e} compact /></div>
-          <p className="mt-2 text-center text-[12px] text-ink-soft">{tr("Your tab becomes")} <b className="tnum text-ink">{dhs(balanceOf(s, c.id) + e.amount)}</b> {tr("after signing")}</p>
+          {cash
+            ? <p className="mt-2 text-center text-[12px] text-ink-soft">{tr("Your tab is now")} <b className="tnum text-ink">{dhs(balanceOf(s, c.id))}</b></p>
+            : <p className="mt-2 text-center text-[12px] text-ink-soft">{tr("Your tab becomes")} <b className="tnum text-ink">{dhs(balanceOf(s, c.id) + e.amount)}</b> {tr("after signing")}</p>}
           <div className="mt-4 grid grid-cols-3 rounded-2xl bg-white/[0.06] p-1 text-[12px] font-semibold" role="tablist">
             {([["fingerprint", "Fingerprint", Fingerprint], ["pin", "PIN", KeyRound], ["sms", "Basic phone", MessageSquareText]] as const).map(([m, label, Icon]) => (
               <button key={m} role="tab" aria-selected={method === m} onClick={() => { setMethod(m); setPin(""); }} className={cn("relative flex items-center justify-center gap-1.5 rounded-xl py-2.5 transition-colors", method === m ? "text-white" : "text-ink-soft")}>
@@ -516,14 +528,17 @@ function SignSheet({ s, entryId, onClose }: { s: LiveState; entryId: string | nu
           {method === "sms" && (
             <div className="mt-4">
               <div className="rounded-[14px] border-[3px] border-[#0b0c2c] bg-[oklch(0.86_0.05_130)] p-3 font-mono text-[12px] leading-snug text-[oklch(0.25_0.04_130)]" style={{ direction: "ltr" }}>
-                {tr("SMS · DEFTAR")}<br />{s.merchant.first} {tr("added")} {dhs(e.amount)}{e.items ? tr(" ({v0})", { v0: e.items }) : ""}{tr(". New total")} {dhs(balanceOf(s, c.id) + e.amount)}.<br />{tr("Reply 1 = OK · 2 = Not mine")}</div>
+                {tr("SMS · DEFTAR")}<br />
+                {cash
+                  ? <>{tr("{v0} recorded your cash payment of {v1}. Your tab is now {v2}.", { v0: s.merchant.first, v1: dhs(e.amount), v2: dhs(balanceOf(s, c.id)) })}<br />{tr("Reply 1 = OK · 2 = Not right")}</>
+                  : <>{s.merchant.first} {tr("added")} {dhs(e.amount)}{e.items ? tr(" ({v0})", { v0: e.items }) : ""}{tr(". New total")} {dhs(balanceOf(s, c.id) + e.amount)}.<br />{tr("Reply 1 = OK · 2 = Not mine")}</>}</div>
               <div className="mt-3 grid grid-cols-[1fr_2fr] gap-2">
                 <GhostButton onClick={reject}>{tr("Reply 2")}</GhostButton>
                 <PrimaryButton onClick={() => sign("sms")} disabled={busy}><MessageSquareText className="size-4" />{tr("Reply 1")}</PrimaryButton>
               </div>
             </div>
           )}
-          {method !== "sms" && <button onClick={reject} className="press mt-4 w-full rounded-2xl py-2 text-center text-[14px] font-semibold text-stamp-deep hover:bg-stamp-soft">{tr("Not mine, refuse this line")}</button>}
+          {method !== "sms" && <button onClick={reject} className="press mt-4 w-full rounded-2xl py-2 text-center text-[14px] font-semibold text-stamp-deep hover:bg-stamp-soft">{tr(cash ? "Not right, tell the shop" : "Not mine, refuse this line")}</button>}
         </>
       )}
     </Sheet>
@@ -545,18 +560,23 @@ function Pay({ s, id, locked, offline, cards, onAddCard }: { s: LiveState; id: s
   const amt = parseAmount(amount);
   const viaWallet = method === "wallet";
   const short = viaWallet && amt > c.wallet;
+  // more than the tab: by card the rest goes to my wallet; from the wallet itself (or offline) it can't
+  const extra = owed > 0 ? Math.round((amt - owed) * 100) / 100 : 0;
+  const over = extra > 0.009;
+  const [extraPaid, setExtraPaid] = useState(0);
   const pay = async () => {
     setPhase("processing");
     fx.react("think");
     await new Promise((r) => setTimeout(r, 900));
     const r = await live.send({ type: "pay", id: newId("p"), customerId: id, amount: amt, method: viaWallet ? "wallet" : "qr" });
-    if (r.ok) { setPaid(amt); setPhase("done"); setAmount(""); fx.burst("coins"); fx.react("happy", tr("Shukran! Your tab just got lighter.")); }
+    if (r.ok) { setPaid(amt); setExtraPaid(over ? extra : 0); setPhase("done"); setAmount(""); fx.burst("coins"); fx.react("happy", tr("Shukran! Your tab just got lighter.")); }
     else { setPhase("form"); fx.react("sad"); toast(r.error ?? "Payment refused", "err"); }
   };
 
   if (phase !== "form") {
     const steps = viaWallet ? ["Paid from your Deftar wallet", `Tab updated for you and ${s.merchant.first}`, offline ? "Queued: settles when you're back online" : `Settled to ${s.merchant.first} instantly`]
-      : ["Card tokenised on this device", "Authorised through the HPS switch", `Tab updated for you and ${s.merchant.first}`, offline ? "Queued: settles when you're back online" : `Settled to ${s.merchant.first} instantly`];
+      : ["Card tokenised on this device", "Authorised through the HPS switch", `Tab updated for you and ${s.merchant.first}`, offline ? "Queued: settles when you're back online" : `Settled to ${s.merchant.first} instantly`,
+        ...(phase === "done" && extraPaid > 0 ? [`${dhs(extraPaid)} added to your wallet`] : [])];
     return (
       <div className="relative mx-auto flex max-w-md flex-col items-center py-6 text-center">
         {phase === "done" ? <Celebrate /> : (
@@ -630,7 +650,10 @@ function Pay({ s, id, locked, offline, cards, onAddCard }: { s: LiveState; id: s
         </div>
       </Rise>
       {short && <p className="mt-3 rounded-2xl bg-saffron-soft px-4 py-3 text-[13px] text-saffron-deep">{tr("Your wallet has")} <span className="tnum">{dhs(c.wallet)}</span>{tr(". Top up or pay by card.")}</p>}
-      <PrimaryButton className="mt-5" onClick={pay} disabled={!(amt > 0) || owed <= 0 || short}>{amt > 0 ? tr("Pay {v0}", { v0: dhs(amt) }) : tr("Enter an amount")}</PrimaryButton>
+      {over && !short && (viaWallet || offline
+        ? <p className="mt-3 rounded-2xl bg-saffron-soft px-4 py-3 text-[13px] text-saffron-deep">{tr("The tab is only {amount}", { amount: dhs(owed) })}</p>
+        : <p className="mt-3 flex items-center gap-2 rounded-2xl bg-mint-soft px-4 py-3 text-[13px] text-mint-deep"><Wallet className="size-4 shrink-0" />{tr("{v0} pays your tab. The other {v1} goes to your wallet.", { v0: dhs(owed), v1: dhs(extra) })}</p>)}
+      <PrimaryButton className="mt-5" onClick={pay} disabled={!(amt > 0) || owed <= 0 || short || (over && (viaWallet || offline))}>{amt > 0 ? tr("Pay {v0}", { v0: dhs(amt) }) : tr("Enter an amount")}</PrimaryButton>
       {offline && <p className="mt-2 text-center text-[12px] text-saffron-deep">{tr("You're offline. Payments up to 500 DH are queued and settle when you reconnect.")}</p>}
     </div>
   );

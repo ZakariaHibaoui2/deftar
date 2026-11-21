@@ -3,7 +3,9 @@ import { translate } from "@/lib/i18n/translate";
 import { balanceOf, type Action, type LiveState } from "@/lib/live/model";
 import { getPrefs, notify, notifyEmail, notifyEmailAllCustomers, type EmailTarget, type NotifyResult } from "./service";
 import type { EmailData, EmailKind, EmailLang } from "./email-templates";
-import type { NotifyEvent } from "./messages";
+import type { NotifyEvent, NotifyLang } from "./messages";
+import { sendSms } from "./providers";
+import { read as readAuth } from "@/lib/auth/store";
 
 /** Plain amount for a text message: "1240" or "86.50" (Latin digits, read the same in every language). */
 export const amountText = (n: number) => (Math.round(n * 100) % 100 === 0 ? String(Math.round(n)) : n.toFixed(2));
@@ -24,6 +26,16 @@ export function notifyEvent(s: LiveState, customerId: string, event: NotifyEvent
 /** Fire-and-forget account email (never blocks or breaks the ledger action). */
 export function mail(target: EmailTarget, kind: EmailKind, data: EmailData, key: string, lang?: EmailLang) {
   void notifyEmail(target, kind, data, key, lang).catch((e) => console.error("[notify] email not queued", e));
+}
+
+/** A text to the shop owner, on their account phone and in their language. Never throws, never blocks the ledger. */
+export async function smsOwner(who: { phone?: string; lang?: NotifyLang } | string | undefined, text: string, vars: Record<string, string>) {
+  try {
+    const u = typeof who === "string" ? (await readAuth()).users.find((x) => x.id === who) : who;
+    if (!u?.phone) return;
+    const r = await sendSms(u.phone, translate(u.lang ?? "ar", text, vars));
+    if (!r.ok) console.error("[notify] owner SMS not sent", r);
+  } catch (e) { console.error("[notify] owner SMS not sent", e); }
 }
 
 /** Absolute URL for an item photo in emails. */
@@ -82,6 +94,12 @@ export function onLedgerAction(a: Action, s: LiveState) {
     case "simulateFraud": {
       const al = s.alerts.find((x) => x.id === a.id);
       return mail({ customerId: a.customerId }, "fraud_blocked", { amount: a.amount, detail: al ? `${al.city} · ${al.device}` : undefined, at: al?.at }, `fraud:${a.id}`);
+    }
+    case "failPayout": {
+      const p = s.payouts?.find((x) => x.id === a.id);
+      if (!p) return;
+      void smsOwner(s.merchant.ownerUid, "Deftar: your withdrawal of {amount} DH could not be paid. The money is back in your Deftar balance.", { amount: amountText(p.amount + p.fee) });
+      return;
     }
     case "openShop":
       return mail({ uid: a.ownerUid }, "shop_opened", { shop, name: s.merchant.owner }, `shop_opened:${a.ownerUid}:${shop}`);
