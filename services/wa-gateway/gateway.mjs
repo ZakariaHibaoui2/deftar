@@ -10,7 +10,8 @@
  *   POST /text  {to, text}                  → { ok, id }   (the language question, the bot's answers)        [token]
  *
  * Replies: a text someone sends to the linked number is forwarded to Deftar (POST DEFTAR_INBOUND_URL {from, text},
- * same token); Deftar answers only numbers it already wrote to, and the gateway sends that answer back.
+ * same token); Deftar answers only numbers it already wrote to or verified on an account (language, credit, last
+ * receipt, what's waiting), and the gateway sends that answer back (a photo with its caption for the receipt).
  *
  * Env: WA_GATEWAY_TOKEN (required, 24+ chars), WA_GATEWAY_PORT (3101), WA_GATEWAY_AUTH_DIR (./auth: the linked
  * session; keep it private), WA_GATEWAY_MAX_PER_MIN (20: stay well under WhatsApp's spam limits),
@@ -127,7 +128,9 @@ async function onInbound(msg) {
   lastReply.set(from, Date.now());
   rememberText(r.reply.slice(0, 2000).trim());
   if (lastReply.size > 5000) lastReply.clear();
-  const out = await sock.sendMessage(chat, { text: r.reply.slice(0, 2000) });
+  // the last receipt comes back as its photo, the answer as its caption
+  const img = typeof r.imageBase64 === "string" && r.imageBase64 ? Buffer.from(r.imageBase64, "base64") : null;
+  const out = await sock.sendMessage(chat, img && img.length < 5 * 1024 * 1024 ? { image: img, mimetype: "image/png", caption: r.reply.slice(0, 1000) } : { text: r.reply.slice(0, 2000) });
   remember(out?.key?.id);
   sent.push(Date.now());
 }

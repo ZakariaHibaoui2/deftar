@@ -3,14 +3,15 @@ import { maskPhone, normalizePhone, signToken, verifyToken } from "@/lib/auth/co
 import { secret } from "@/lib/auth/session";
 import { counterOf, mutate as mutateAuth, read as readAuth, verificationOf, type User } from "@/lib/auth/store";
 import { renderVisualReceipt, type ReceiptCardLine } from "@/lib/counter/visual-receipt";
-import { botReply, LANG_PROMPT, type WaLang } from "@/lib/counter/wa-lang";
+import { balanceText, COPY_MESSAGE, lastReceiptText, menu, NOT_LINKED, parseCommand, pendingText, type ShopBalance, type WaitingItem } from "@/lib/counter/wa-bot";
+import { LANG_CONFIRM, LANG_PROMPT, PIN_HERE, type WaLang } from "@/lib/counter/wa-lang";
 import { pinBody, sendVisualPin, sendWaText, waConfig } from "@/lib/counter/whatsapp-cloud";
 import { translate } from "@/lib/i18n/translate";
 import { localItemName } from "@/lib/items/local-name";
 import { readItemImage } from "@/lib/items/storage";
 import { database } from "@/lib/live/database";
 import { balanceOf, type ConfirmedBy, type Entry, type LiveState } from "@/lib/live/model";
-import { dispatch, snapshot, syncCounter } from "@/lib/live/server-store";
+import { dispatch, snapshot, storesOfCustomer, syncCounter } from "@/lib/live/server-store";
 import { amountText, mail } from "@/lib/notify/hooks";
 import { itemsSummary, renderCaregiverSms, renderElderCounterSms, renderElderVerifySms, type NotifyLang } from "@/lib/notify/messages";
 import { notifyConfig, sendSms } from "@/lib/notify/providers";
@@ -88,16 +89,87 @@ async function afterWaSend(phone: string) {
   if (!r.ok) console.error("[wa] language question not sent:", r.error);
 }
 
-/** One message someone sent to the Deftar WhatsApp number (from the gateway). Strangers never get an answer. */
-export function handleWaInbound(from: unknown, body: unknown): { reply: string | null; lang?: WaLang } {
+/**
+ * The Deftar account behind a WhatsApp number: the number must be verified on it (the account's phone, its WhatsApp
+ * receipts number, or a Close Elder's phone). WhatsApp itself vouches for who sends from a number.
+ */
+async function accountByPhone(phone: string): Promise<{ user: User; name: string } | undefined> {
+  const id = waId(phone);
+  const users = (await readAuth()).users.filter((u) => u.customerId);
+  const by = (f: (u: User) => boolean) => users.find(f);
+  const u =
+    by((u) => !!u.whatsappPhone && !!u.whatsappVerifiedAt && waId(u.whatsappPhone) === id) ??
+    by((u) => u.accountType === "CLOSE_ELDER" && !!u.elderPhone && waId(u.elderPhone) === id) ??
+    by((u) => !!u.phone && u.phoneVerified && waId(u.phone) === id);
+  if (!u) return undefined;
+  const elder = u.accountType === "CLOSE_ELDER" && !!u.elderPhone && waId(u.elderPhone) === id;
+  return { user: u, name: ((elder ? u.elderName : u.name) ?? u.name ?? "").split(" ")[0] };
+}
+
+/** What the person owes, their last purchase and what's waiting on them, in every shop that opened them a karné. */
+export async function accountSnapshot(customerId: string) {
+  const shops: ShopBalance[] = [];
+  const waiting: WaitingItem[] = [];
+  let last: { state: LiveState; entry: Entry } | null = null;
+  for (const st of await storesOfCustomer(customerId)) {
+    const { state } = await snapshot(st.id);
+    const mine = state.entries.filter((e) => e.customerId === customerId);
+    const shop = state.merchant.name || "Deftar";
+    const w: WaitingItem[] = [
+      ...mine.filter((e) => e.kind === "credit" && e.status === "pending_elder_otp").map((e) => ({ kind: "code" as const, shop, amount: e.amount, at: e.createdAt })),
+      ...mine.filter((e) => e.kind === "credit" && e.status === "pending").map((e) => ({ kind: "signature" as const, shop, amount: e.amount, at: e.createdAt })),
+      ...mine.filter((e) => e.kind === "payment" && e.confirm === "waiting" && e.status !== "rejected").map((e) => ({ kind: "cash" as const, shop, amount: e.amount, at: e.createdAt })),
+    ];
+    waiting.push(...w);
+    shops.push({ shop, balance: balanceOf(state, customerId), limit: st.limit, waiting: w.length });
+    for (const e of mine) if (e.kind === "credit" && (!last || e.createdAt > last.entry.createdAt)) last = { state, entry: e };
+  }
+  return { shops, waiting, last };
+}
+
+const NUDGE_MS = 10 * 60 * 1000;
+export type WaInboundReply = { reply: string | null; lang?: WaLang; image?: Buffer };
+
+/**
+ * One message someone sent to the Deftar WhatsApp number (from the gateway). Strangers never get an answer; a number
+ * Deftar wrote to can pick its language; a number verified on an account can also ask for its credit, last receipt
+ * and what's waiting. A message that isn't a command gets the menu, at most once every 10 minutes.
+ */
+export async function handleWaInbound(from: unknown, body: unknown): Promise<WaInboundReply> {
   const digits = typeof from === "string" ? from.replace(/\D/g, "") : "";
   if (digits.length < 8 || digits.length > 15) return { reply: null };
   const p = waPref(digits);
-  const r = botReply(body, { known: !!p, lang: p?.lang ?? null, promptedRecently: !!p?.promptedAt && Date.now() - p.promptedAt < 10 * 60 * 1000 });
-  if (r.setLang) saveWaPref(digits, { lang: r.setLang });
-  if (r.prompted) saveWaPref(digits, { promptedAt: Date.now() });
-  return { reply: r.reply, ...(r.setLang ? { lang: r.setLang } : {}) };
+  const acct = await accountByPhone(digits);
+  if (!p && !acct) return { reply: null };
+  const lang: WaLang = p?.lang ?? (acct ? langOf(acct.user.lang) : "ar");
+  const cmd = parseCommand(body);
+  if (cmd?.type === "lang") {
+    saveWaPref(digits, { lang: cmd.lang });
+    return { reply: LANG_CONFIRM[cmd.lang] + (acct ? `\n\n${menu(cmd.lang, acct.name)}` : ""), lang: cmd.lang };
+  }
+  if (cmd?.type === "pin") return { reply: PIN_HERE[lang] + (p?.lang || acct ? "" : `\n\n${PIN_HERE.fr}\n\n${PIN_HERE.en}`) };
+  if (cmd && cmd.type !== "menu") {
+    // no account: in their language, or all three while they haven't chosen one
+    if (!acct?.user.customerId) return { reply: p?.lang ? NOT_LINKED[p.lang] : [NOT_LINKED.ar, NOT_LINKED.fr, NOT_LINKED.en].join("\n\n") };
+    const snap = await accountSnapshot(acct.user.customerId);
+    if (cmd.type === "balance") return { reply: balanceText(lang, snap.shops, acct.name) };
+    if (cmd.type === "pending") return { reply: pendingText(lang, snap.waiting) };
+    const l = snap.last;
+    if (!l) return { reply: lastReceiptText(lang, null) };
+    const caption = lastReceiptText(lang, { shop: l.state.merchant.name || "Deftar", amount: l.entry.amount, at: l.entry.createdAt, status: l.entry.status, items: (l.entry.lines ?? []).reduce((a, x) => a + x.qty, 0) || 1 });
+    try {
+      return { reply: caption, image: await receiptCard(l.state, l.entry, lang, COPY_MESSAGE) };
+    } catch (e) {
+      console.error("[wa] receipt copy failed", e);
+      return { reply: caption };
+    }
+  }
+  if (cmd?.type !== "menu" && p?.promptedAt && Date.now() - p.promptedAt < NUDGE_MS) return { reply: null };
+  if (cmd?.type !== "menu") saveWaPref(digits, { promptedAt: Date.now() });
+  if (acct) return { reply: menu(lang, acct.name) };
+  return { reply: p?.lang ? LANG_CONFIRM[p.lang].split("\n").pop()! : LANG_PROMPT };
 }
+
 /** Development / test machines only (DAFTER_ALLOW_SCREEN_CODES=1): a code that couldn't really be sent is shown. */
 const screenCodes = () => process.env.DAFTER_ALLOW_SCREEN_CODES === "1";
 
@@ -391,7 +463,7 @@ async function sweep(storeId: string, entryId: string) {
  * The visual receipt of one purchase: its lines, with the shop's own item photos when it has them, each named in
  * `lang` (catalog names and plain product words are translated; anything more specific is printed as the shop typed it).
  */
-async function receiptCard(state: LiveState, entry: Entry, lang: WaLang) {
+async function receiptCard(state: LiveState, entry: Entry, lang: WaLang, message?: { ar: string; fr: string; en: string }) {
   const lines = entry.lines?.length ? entry.lines : [{ name: entry.items || "Purchase", qty: 1, price: entry.amount }];
   const out: ReceiptCardLine[] = [];
   for (const l of lines) {
@@ -399,7 +471,7 @@ async function receiptCard(state: LiveState, entry: Entry, lang: WaLang) {
     const photo = own ? await readItemImage(own) : null;
     out.push({ name: l.name, label: localItemName(lang, l.name, translate), qty: l.qty, price: l.price, ...(photo ? { photo } : {}) });
   }
-  return renderVisualReceipt({ shop: state.merchant.name || "Deftar", lines: out, total: entry.amount, lang });
+  return renderVisualReceipt({ shop: state.merchant.name || "Deftar", lines: out, total: entry.amount, lang, ...(message ? { message } : {}) });
 }
 
 /**

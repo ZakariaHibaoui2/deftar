@@ -50,19 +50,11 @@ export function parseLangChoice(input: unknown): WaLang | null {
   const s = clean(input);
   if (!s) return null;
   const first = s.split(" ")[0];
-  for (const lang of ["ar", "fr", "en"] as const) if (WORDS[lang].includes(s) || WORDS[lang].includes(first)) return lang;
+  // the whole message, or its first word when that word is a digit or a full language name ("English please");
+  // two-letter codes only alone ("en attente" is not English)
+  for (const lang of ["ar", "fr", "en"] as const) if (WORDS[lang].includes(s) || (WORDS[lang].includes(first) && (/^\d$/.test(first) || first.length > 2))) return lang;
   return null;
 }
 
 /** A message that is just a 4-digit code (spaces allowed: "12 34"). */
 export const looksLikePin = (input: unknown) => typeof input === "string" && /^\d{4}$/.test(latin(input).replace(/[\s-]/g, ""));
-
-/** What the bot answers to one inbound message. `known` = a number Deftar already wrote to (never reply to strangers). */
-export function botReply(text: unknown, o: { known: boolean; lang: WaLang | null; promptedRecently: boolean }): { reply: string | null; setLang?: WaLang; prompted?: boolean } {
-  if (!o.known) return { reply: null };
-  const choice = parseLangChoice(text);
-  if (choice) return { reply: LANG_CONFIRM[choice], setLang: choice };
-  if (looksLikePin(text)) return { reply: PIN_HERE[o.lang ?? "ar"] + (o.lang ? "" : `\n\n${PIN_HERE.fr}\n\n${PIN_HERE.en}`) };
-  if (o.promptedRecently) return { reply: null };
-  return { reply: LANG_PROMPT, prompted: true };
-}

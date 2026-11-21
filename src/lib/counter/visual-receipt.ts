@@ -36,7 +36,7 @@ export type ReceiptCardLine = {
 };
 export type ReceiptLang = "ar" | "fr" | "en";
 export type ReceiptCardInput =
-  | { kind?: "receipt"; shop: string; lines: ReceiptCardLine[]; total: number; /** the person's language: shown first */ lang?: ReceiptLang }
+  | { kind?: "receipt"; shop: string; lines: ReceiptCardLine[]; total: number; /** the person's language: shown first */ lang?: ReceiptLang; /** another message (a copy sent by the bot: no code to give) */ message?: { ar: string; fr: string; en: string } }
   /** the one-time test sent when a WhatsApp number is added: no items, a big check mark */
   | { kind: "verify"; shop?: string };
 
@@ -218,7 +218,7 @@ export async function renderVisualReceipt(input: ReceiptCardInput): Promise<Buff
   const ch = ph + nameH + pillH + pillGap * 2;
   const qH = big ? 54 : 40, qF = big ? 34 : 26;
 
-  const msg = messagePanel(HEADER_H + 18, RECEIPT_MESSAGE, input.lang);
+  const msg = messagePanel(HEADER_H + 18, input.message ?? RECEIPT_MESSAGE, input.lang);
   const gridTop = HEADER_H + 18 + msg.h + 22;
   const gridH = rows * ch + (rows - 1) * gy;
   const stripY = gridTop + gridH + 26, stripH = 104;
