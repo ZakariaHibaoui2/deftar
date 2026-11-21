@@ -65,7 +65,7 @@ def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None, fi
         page.locator("input[inputmode=tel]").fill(phone)
     page.get_by_role("button", name=re.compile("Send me a code")).click(); page.wait_for_timeout(1500)
     try:
-        msg = page.get_by_text(re.compile(r"(your code is|Deftar code is) \d{6}")).first.inner_text(timeout=8000)
+        msg = page.get_by_text(re.compile(r"(your code is|Deftar code is) \d{6}|\d{6} is your sign-in")).first.inner_text(timeout=8000)
     except Exception:
         page.screenshot(path=os.path.join(ROOT, "tests", "shots", "real", "signup-failed.png")); raise
     code = re.search(r"\d{6}", msg).group(0)

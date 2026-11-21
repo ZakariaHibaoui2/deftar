@@ -33,6 +33,7 @@ import { ProductPhoto, ShopPhoto } from "./shop-photo";
 import { OwnerItems } from "./items";
 import { LoopVideo, MEDIA } from "./media";
 import { WithdrawSheet } from "./withdraw";
+import { TrustAgentCard, TrustWarning } from "./trust-agent";
 
 type TabId = "today" | "book" | "items" | "collect" | "grow" | "transactions";
 const dhs = (n: number) => money(n);
@@ -446,6 +447,7 @@ function CustomerSheet({ s, id, onClose, onAdd }: { s: LiveState; id: string | n
           <span data-hero="avatar" className="shrink-0"><Avatar short={initials(c.name)} hue={c.hue} size={52} /></span>
         </div>
       </div>
+      <TrustAgentCard s={s} customerId={c.id} />
       <div className="mt-3">
         <PrimaryButton onClick={() => onAdd(c.id)}><Plus className="size-4" />{tr("Add credit")}</PrimaryButton>
       </div>
@@ -603,6 +605,7 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
           {search && !s.customers.some((x) => `${x.name} ${tr(x.name)} ${x.phone}`.toLowerCase().includes(search.toLowerCase())) && <p className="p-4 text-[13px] text-ink-soft">{tr("No customers found")}</p>}
         </div>
       </Field>
+      {c && !purchase && <TrustWarning s={s} customerId={c.id} />}
 
       <>
         <label className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5"><Search className="size-4 text-ink-soft" /><input value={itemQuery} onChange={(e) => setItemQuery(e.target.value)} placeholder={tr("Find an item")} aria-label={tr("Find an item")} className="w-full bg-transparent text-[16px] outline-none" />{itemQuery && <button onClick={() => setItemQuery("")} aria-label={tr("Clear search")}><X className="size-4 text-ink-soft" /></button>}</label>
