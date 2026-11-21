@@ -122,7 +122,7 @@ with Server(port=3215) as srv, sync_playwright() as pw:
     ctxD = b.new_context(viewport={"width": 390, "height": 844})
     p, errs = page(ctxD)
     p.goto(f"{base}/login?lang=en"); p.wait_for_timeout(2200)
-    p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(500)
+    p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(500); p.get_by_role("button", name=re.compile("Personal Account")).click(); p.wait_for_timeout(400)
     check("customers never see the documents step", p.get_by_role("button", name=re.compile("Send me a code")).count() == 1)
     to_code_and_profile(p, "0664445566", "Driss Client"); p.wait_for_timeout(1500)
     st = p.evaluate("fetch('/api/shop/documents').then(r => r.status)")

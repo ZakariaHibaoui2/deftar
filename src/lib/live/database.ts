@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import type { LiveState } from "./model";
+import { chainable, type LiveState } from "./model";
 import type { LiveEvent } from "./events";
 
 const globalDB = globalThis as unknown as { __dafterDB?: DatabaseSync };
@@ -112,6 +112,8 @@ function appendChain(db: DatabaseSync, entries: LiveState["entries"]) {
   const now = Date.now();
   // oldest first, so the chain reads in ledger order
   for (const e of [...entries].sort((a, b) => a.createdAt - b.createdAt)) {
+    // a Close Elder purchase is sealed only once the elder's SMS code decided it
+    if (!chainable(e)) continue;
     const ph = sha(canonical(e as unknown as Record<string, unknown>));
     if (latest.get(e.id) === ph) continue;
     const h = linkHash(prev, e.id, now, ph);

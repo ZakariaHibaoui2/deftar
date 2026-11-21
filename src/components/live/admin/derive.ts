@@ -72,8 +72,8 @@ function methodOf(e: Entry): TxnMethod {
 }
 
 function statusOf(e: Entry): TxnStatus {
-  if (e.status === "pending") return "pending";
-  if (e.status === "rejected") return "rejected";
+  if (e.status === "pending" || e.status === "pending_elder_otp") return "pending";
+  if (e.status === "rejected" || e.status === "expired") return "rejected";
   if (e.status === "queued") return "queued";
   if (e.kind === "credit") return "signed";
   return "settled";

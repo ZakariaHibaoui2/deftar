@@ -5,6 +5,7 @@ import { staffFlags } from "@/lib/auth/flows";
 import { body, fail, json } from "@/lib/auth/http";
 import { getSession, secret, sessionCookie } from "@/lib/auth/session";
 import { findByTarget, mutate, toPublic, type User } from "@/lib/auth/store";
+import type { ElderToken } from "@/lib/elder/otp";
 
 type SignupToken = { purpose: "signup"; channel: Channel; target: string; exp: number };
 
@@ -26,6 +27,15 @@ export async function POST(req: Request) {
 
   const { hash, salt } = hashPin(pin);
   const asOwner = b.data.role === "shop";
+  // Close Elder account: the elder's phone was verified first (elderToken); this account is the caregiver's
+  let elder: ElderToken | null = null;
+  if (b.data.elderToken !== undefined && b.data.elderToken !== "") {
+    elder = verifyToken<ElderToken>(b.data.elderToken, await secret(), Date.now());
+    if (!elder || elder.purpose !== "elder" || typeof elder.phone !== "string" || typeof elder.name !== "string") return fail("The elder's phone check expired. Start again.", 401);
+    if (asOwner) return fail("A shop account can't manage an elder's karné", 422);
+    if (tok.channel === "phone" && tok.target === elder.phone) return fail("Use your own phone or email, not the elder's", 422);
+  }
+  const relationship = typeof b.data.relationship === "string" ? b.data.relationship.trim().replace(/\s+/g, " ").slice(0, 30) : "";
   const lang = b.data.lang === "fr" || b.data.lang === "en" ? b.data.lang : "ar";
   const customerId = asOwner ? undefined : randomId("c-");
   // reserve the target first so two parallel signups with the same token cannot both win
@@ -43,6 +53,7 @@ export async function POST(req: Request) {
       pinSalt: salt,
       cards: [],
       createdAt: now,
+      ...(elder ? { accountType: "CLOSE_ELDER" as const, elderName: elder.name, elderPhone: elder.phone, elderPhoneVerifiedAt: elder.verifiedAt, ...(relationship ? { relationship } : {}) } : {}),
     };
     d.users.push(user);
     return user;

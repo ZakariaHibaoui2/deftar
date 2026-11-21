@@ -31,9 +31,21 @@ export type User = {
   events?: import("./devices").AuthEvent[];
   /** "sign out other devices": session cookies issued before this (or without a device id) stop working */
   sessionsResetAt?: number;
+  /**
+   * CLOSE_ELDER: the karné belongs to an elderly relative on a basic phone and this account (the caregiver: its own
+   * verified phone or email, PIN, cards) runs and pays it. Missing = PERSONAL. Shops see the elder's name; every
+   * purchase on it is finalized with a 4-digit code texted to the elder's phone.
+   */
+  accountType?: "PERSONAL" | "CLOSE_ELDER";
+  elderName?: string;
+  /** E.164, verified by a 4-digit SMS code at sign-up */
+  elderPhone?: string;
+  elderPhoneVerifiedAt?: number;
+  /** the caregiver's relationship to the elder (optional, free text) */
+  relationship?: string;
 };
 
-export type PublicUser = Pick<User, "id" | "name" | "email" | "phone" | "emailVerified" | "phoneVerified" | "customerId" | "cards"> & { hasPin: boolean };
+export type PublicUser = Pick<User, "id" | "name" | "email" | "phone" | "emailVerified" | "phoneVerified" | "customerId" | "cards" | "accountType" | "elderName"> & { hasPin: boolean };
 
 export type PendingCard = { id: string; uid: string; brand: CardBrand; last4: string; exp: string; holder: string; code: CodeRecord; createdAt: number };
 export type Lock = { fails: number; until: number; at: number };
@@ -133,6 +145,7 @@ export function toPublic(u: User): PublicUser {
     customerId: u.customerId ?? "",
     cards: u.cards.map((c) => ({ ...c })),
     hasPin: Boolean(u.pinHash),
+    ...(u.accountType === "CLOSE_ELDER" ? { accountType: u.accountType, elderName: u.elderName } : {}),
   };
 }
 

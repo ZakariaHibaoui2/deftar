@@ -217,12 +217,15 @@ export async function openStore(ownerUid: string, a: Extract<Action, { type: "op
  * Gives a customer a karné in a shop (same customer id in every shop). Used when a customer joins a shop,
  * and at sign-up / sign-in when there is only one open shop (the app's original single-shop behaviour).
  */
-export async function joinStore(storeId: string, u: { customerId: string; name: string; phone?: string }, pin: string): Promise<{ ok: boolean; error?: string; already?: boolean }> {
+export async function joinStore(storeId: string, u: { customerId: string; name: string; phone?: string; accountType?: "PERSONAL" | "CLOSE_ELDER"; elderName?: string; elderPhone?: string }, pin: string): Promise<{ ok: boolean; error?: string; already?: boolean }> {
   const s = await getStore(storeId);
   if (!s) return { ok: false, error: "This shop doesn't exist" };
   if (s.state.customers.some((c) => c.id === u.customerId)) return { ok: true, already: true };
-  const masked = u.phone ? `${u.phone.slice(0, 5)} ${u.phone[5]}•• •• ${u.phone.slice(-2)}` : "—";
-  return dispatch(storeId, { type: "addCustomer", id: u.customerId, name: u.name, phone: masked, limit: 500, pin: /^\d{4}$/.test(pin) ? pin : String(Math.floor(1000 + Math.random() * 9000)) });
+  // a Close Elder karné is the elder's: the shop sees the elder's name and phone
+  const elder = u.accountType === "CLOSE_ELDER" && !!u.elderName;
+  const phone = elder ? u.elderPhone : u.phone;
+  const masked = phone ? `${phone.slice(0, 5)} ${phone[5]}•• •• ${phone.slice(-2)}` : "—";
+  return dispatch(storeId, { type: "addCustomer", id: u.customerId, name: elder ? u.elderName! : u.name, phone: masked, limit: 500, pin: /^\d{4}$/.test(pin) ? pin : String(Math.floor(1000 + Math.random() * 9000)), ...(elder ? { accountType: "CLOSE_ELDER" as const } : {}) });
 }
 
 /**

@@ -74,7 +74,7 @@ export function TransactionDatabase({ embedded = false }: { embedded?: boolean }
     return (data?.transactions ?? []).filter((r) => {
       const name = nameOf(r.customer_id);
       const kind = r.entry.checkoutId ? "instant" : r.kind;
-      const st = r.status === "rejected" ? "refused" : done(r.status) ? "done" : "waiting";
+      const st = r.status === "rejected" || r.status === "expired" ? "refused" : done(r.status) ? "done" : "waiting";
       const items = (r.entry.lines ?? []).map((l) => `${l.name} ${t(l.name)}`).join(" ") + (r.entry.items ?? "");
       return (filter === "all" || kind === filter)
         && (status === "all" || st === status)

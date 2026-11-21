@@ -20,7 +20,7 @@ with Server(port=3216) as srv, sync_playwright() as p:
 
     page2 = b.new_context().new_page()
     page2.goto(f"{srv.base}/login?lang=en"); page2.wait_for_timeout(2200)
-    page2.get_by_role("button", name=re.compile("I'm a customer")).click(); page2.wait_for_timeout(400)
+    page2.get_by_role("button", name=re.compile("I'm a customer")).click(); page2.wait_for_timeout(400); page2.get_by_role("button", name=re.compile("Personal Account")).click(); page2.wait_for_timeout(400)
     page2.locator("input[inputmode=email]").fill(EMAIL)
     page2.get_by_role("button", name=re.compile("I already have a PIN")).click(); page2.wait_for_timeout(500)
     page2.wait_for_timeout(21000)  # the signup code was just sent: respect the 20 s resend cooldown

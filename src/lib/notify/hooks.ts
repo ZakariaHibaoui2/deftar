@@ -47,6 +47,8 @@ export function onLedgerAction(a: Action, s: LiveState) {
     }
     case "addCredit": {
       const e = entry(a.id);
+      // a Close Elder purchase: the elder gets the counter code by SMS; the caregiver hears once it is confirmed
+      if (e?.status === "pending_elder_otp") return;
       mail({ customerId: a.customerId }, "credit_added", { shop, amount: e?.amount ?? a.amount, balance: bal(a.customerId), lines: e?.lines, ref: a.id, at: e?.createdAt }, `credit_added:${a.id}`);
       return notifyEvent(s, a.customerId, "credit_added", `credit_added:${a.id}`, e?.amount ?? a.amount);
     }
