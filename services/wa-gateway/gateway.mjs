@@ -42,7 +42,7 @@ async function connect() {
     const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
     sock = makeWASocket({ auth: state, version, logger: log, browser: Browsers.ubuntu("Deftar"), markOnlineOnConnect: false, syncFullHistory: false, printQRInTerminal: false });
     sock.ev.on("creds.update", saveCreds);
-    sock.ev.on("messages.upsert", (u) => { if (u.type === "notify") for (const m of u.messages || []) onInbound(m).catch((e) => console.error("[wa] inbound failed:", e?.message || e)); });
+    sock.ev.on("messages.upsert", (u) => { if (u.type === "notify" || u.type === "append") for (const m of u.messages || []) onInbound(m).catch((e) => console.error("[wa] inbound failed:", e?.message || e)); });
     sock.ev.on("connection.update", (u) => {
       if (u.qr) qr = u.qr;
       if (u.connection === "open") {
@@ -78,6 +78,14 @@ const userOf = (jid) => String(jid || "").split("@")[0].split(":")[0];
 const isPn = (jid) => /@s\.whatsapp\.net$/.test(String(jid || ""));
 const isLid = (jid) => /@lid$/.test(String(jid || ""));
 const lastReply = new Map();
+/** ids of the messages this gateway sent: in the "Message yourself" chat they come back as inbound, never answer them */
+const botSent = new Set();
+/** ...and their texts: the echo can arrive before sendMessage returns its id */
+const botTexts = new Set();
+const rememberText = (t) => { if (!t) return; botTexts.add(t); if (botTexts.size > 200) botTexts.delete(botTexts.values().next().value); };
+const remember = (id) => { if (!id) return; botSent.add(id); if (botSent.size > 2000) botSent.delete(botSent.values().next().value); };
+/** the linked number's own chat ("Message yourself"): lets the owner test the bot from the same phone */
+const isSelfChat = (jid) => { const u = userOf(jid); return !!u && (u === me || u === userOf(sock?.user?.lid)); };
 const room = () => {
   const now = Date.now();
   while (sent.length && now - sent[0] > 60_000) sent.shift();
@@ -95,14 +103,17 @@ const textOf = (m) => m?.conversation || m?.extendedTextMessage?.text || m?.ephe
 
 async function onInbound(msg) {
   const key = msg?.key;
-  if (!key || key.fromMe || INBOUND === "off") return;
+  if (!key || INBOUND === "off") return;
   const chat = String(key.remoteJid || "");
+  const self = isSelfChat(chat);
+  if (key.fromMe && (!self || botSent.has(key.id))) return; // our own messages; only the owner's notes to self count
   if (!isPn(chat) && !isLid(chat)) return; // groups, status, newsletters, broadcasts: never
   const ts = Number(msg.messageTimestamp || 0) * 1000;
   if (ts && Date.now() - ts > 5 * 60_000) return; // old messages replayed after a reconnect
   const body = String(textOf(msg.message)).trim();
   if (!body || body.length > 500) return;
-  const from = await phoneOf(key);
+  if (key.fromMe && botTexts.has(body)) return;
+  const from = self ? me : await phoneOf(key);
   if (!from) return;
   const prev = lastReply.get(from) || 0;
   if (Date.now() - prev < 3000) return; // one answer every 3 s per person at most
@@ -114,8 +125,10 @@ async function onInbound(msg) {
   } catch (e) { return console.error("[wa] Deftar unreachable:", e?.message || e); }
   if (typeof r.reply !== "string" || !r.reply || !connected || !room()) return;
   lastReply.set(from, Date.now());
+  rememberText(r.reply.slice(0, 2000).trim());
   if (lastReply.size > 5000) lastReply.clear();
-  await sock.sendMessage(chat, { text: r.reply.slice(0, 2000) });
+  const out = await sock.sendMessage(chat, { text: r.reply.slice(0, 2000) });
+  remember(out?.key?.id);
   sent.push(Date.now());
 }
 
@@ -165,9 +178,11 @@ const server = createServer(async (req, res) => {
       if (!room()) return json(res, 429, { ok: false, error: "too many messages, slow down", retryable: true });
       const [hit] = await sock.onWhatsApp(`${to}@s.whatsapp.net`);
       if (!hit?.exists) return json(res, 404, { ok: false, error: "not on WhatsApp", notOnWhatsApp: true });
+      if (isText) rememberText(b.text.slice(0, 2000).trim());
       const msg = await sock.sendMessage(hit.jid, isText
         ? { text: b.text.slice(0, 2000) }
         : { image: Buffer.from(b.imageBase64, "base64"), mimetype: "image/png", caption: String(b.caption || "").slice(0, 1000) });
+      remember(msg?.key?.id);
       sent.push(Date.now());
       return json(res, 200, { ok: true, id: msg?.key?.id || "" });
     }
