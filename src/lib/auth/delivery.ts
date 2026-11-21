@@ -2,6 +2,7 @@ import "server-only";
 import { escapeHtml, maskTarget, type Channel } from "./core";
 import { sendEmailMessage, sendSms } from "@/lib/notify/providers";
 import { sendEmailNow } from "@/lib/notify/service";
+import { renderOtpSms } from "@/lib/notify/messages";
 
 /** Returned to clients only when a message was not actually delivered. */
 export type ClientPreview = { channel: "sms" | "email"; to: string; message: string; code: string };
@@ -34,7 +35,7 @@ export type Delivery = { delivered: true; smsId?: string } | { delivered: false;
 export async function deliverCode(channel: Channel, to: string, code: string, lang: "ar" | "fr" | "en" = "ar", onResend?: (smsId: string) => void): Promise<Delivery> {
   const devScreen = process.env.DAFTER_ALLOW_SCREEN_CODES === "1";
   if (channel === "phone") {
-    const message = `Deftar: your code is ${code}. It is valid for 5 minutes. Never share it.`;
+    const message = renderOtpSms(lang, code); // wording networks deliver (see OTP in notify/messages)
     const r = await sendSms(to, message, "code", { onResend });
     if (r.ok && !r.dryRun) return { delivered: true, ...(r.provider === "textbee" ? { smsId: r.providerId } : {}) };
     if (!r.ok) console.error("[dafter-auth] SMS code not sent:", r.error);

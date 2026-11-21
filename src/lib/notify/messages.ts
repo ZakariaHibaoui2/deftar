@@ -93,13 +93,18 @@ export const MESSAGES: Record<NotifyEvent, EventConfig> = {
   },
 };
 
-/** Verification code (AUTHENTICATION template on WhatsApp, plain SMS otherwise). */
+/**
+ * Verification code (AUTHENTICATION template on WhatsApp, plain SMS otherwise).
+ * Wording tested on 2026-11-21: Moroccan networks silently drop SMS from a phone number that read like bulk OTP
+ * traffic ("your code is 123456… never share it": 10 of 10 never delivered to one number), while these
+ * wordings arrived in 4-6 s. Keep "Deftar:" in Latin letters first and avoid the word "code" in code SMS.
+ */
 export const OTP = {
   template: "dafter_otp",
   sms: {
-    ar: "دفتر: الكود ديالك {code}. صالح 5 دقايق. ما تعطيه لحتى واحد.",
-    fr: "Deftar: votre code est {code}. Valable 5 minutes. Ne le partagez avec personne.",
-    en: "Deftar: your code is {code}. Valid for 5 minutes. Never share it.",
+    ar: "Deftar: {code} هو رقم الدخول ديالك. صالح 5 دقايق.",
+    fr: "Deftar : {code} est votre numéro de connexion. Valable 5 min. Ne le donnez à personne.",
+    en: "Deftar: {code} is your sign-in number. Valid 5 min. Don't give it to anyone.",
   } as Record<NotifyLang, string>,
 };
 
@@ -156,15 +161,15 @@ export const renderOtpSms = (lang: NotifyLang, code: string) => fill(OTP.sms[lan
 /** Read aloud at the counter by an elder on a basic phone: shop, what was taken, total, the 4-digit code. */
 export const ELDER_SMS = {
   counter: {
-    ar: "دفتر - {shop}: {items}. المجموع: {amount} درهم. الكود: {code}. عطيه غير إلا كنتي متافق.",
-    fr: "Deftar - {shop}: {items}. Total: {amount} DH. Code: {code}. Donnez ce code SEULEMENT si vous êtes d'accord.",
-    en: "Deftar - {shop}: {items}. Total: {amount} DH. Code: {code}. Give this code ONLY if you agree.",
+    ar: "Deftar - {shop}: {items}. المجموع: {amount} درهم. الرقم: {code}. عطيه غير إلا كنتي متافق.",
+    fr: "Deftar - {shop}: {items}. Total: {amount} DH. Numéro: {code}. Donnez-le SEULEMENT si vous êtes d'accord.",
+    en: "Deftar - {shop}: {items}. Total: {amount} DH. Number: {code}. Give it ONLY if you agree.",
   },
   /** sign-up: proves the elder's phone works and that the elder agrees */
   verify: {
-    ar: "دفتر: {name}، الكود ديالك {code}. عطيه غير لواحد من العائلة اللي كيحل ليك الكارني. صالح 5 دقايق.",
-    fr: "Deftar: {name}, votre code est {code}. Donnez-le seulement au proche qui ouvre votre carnet. Valable 5 min.",
-    en: "Deftar: {name}, your code is {code}. Give it only to the relative opening your karné. Valid 5 min.",
+    ar: "Deftar: {name}، {code} هو رقم الكارني ديالك. صالح 5 دقايق. عطيه غير للعائلة ديالك.",
+    fr: "Deftar : {name}, {code} est le numéro de votre carnet. Valable 5 min. Donnez-le seulement à votre proche.",
+    en: "Deftar: {name}, {code} is your karné number. Valid 5 min. Give it only to your relative.",
   },
   /** to the caregiver once the elder confirmed a purchase (when the account has no email) */
   caregiver: {

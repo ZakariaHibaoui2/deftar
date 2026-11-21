@@ -156,7 +156,7 @@ test("the counter SMS fits 160 characters in Darija, French and English, and nev
     }
   }
   assert.equal(renderElderCounterSms("en", { shop: "Hanout Si Ahmed", items: "Milk 1L x2, Bread x4", amount: "20", code: "0427" }),
-    "Deftar - Hanout Si Ahmed: Milk 1L x2, Bread x4. Total: 20 DH. Code: 0427. Give this code ONLY if you agree.");
+    "Deftar - Hanout Si Ahmed: Milk 1L x2, Bread x4. Total: 20 DH. Number: 0427. Give it ONLY if you agree.");
   assert.equal(itemsSummary([{ name: "Milk 1L", qty: 2 }, { name: "Bread", qty: 1 }]), "Milk 1L x2, Bread");
 });
 
@@ -166,6 +166,6 @@ test("sign-up and caregiver SMS fit 160 characters and say Deftar", () => {
     assert.ok([...v].length <= SMS_MAX && v.includes("0427"), `${lang}: ${v}`);
     const c = renderCaregiverSms(lang, { name: "Hajj Ahmed Ben Abdellah", amount: "12345.50", shop: WORST.shop, balance: "99999.99", link: "https://deftar-aui.duckdns.org/c" });
     assert.ok([...c].length <= SMS_MAX && c.includes("12345.50"), `${lang}: ${c}`);
-    for (const k of Object.keys(ELDER_SMS)) assert.match(ELDER_SMS[k][lang], lang === "ar" ? /دفتر/ : /Deftar/);
+    for (const k of Object.keys(ELDER_SMS)) assert.match(ELDER_SMS[k][lang], lang === "ar" ? /Deftar|دفتر/ : /Deftar/); // code SMS start with Latin "Deftar:" (networks deliver it)
   }
 });

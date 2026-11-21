@@ -79,7 +79,7 @@ test("2. Close Elder account: the elder's phone answers a 4-digit SMS code, then
   const start = await caregiver.post("/api/auth/elder/start", { phone: "06 61 00 00 93", name: "Hajj Ahmed", lang: "en" });
   assert.ok(start.ok, JSON.stringify(start));
   assert.match(start.preview.code, /^\d{4}$/);
-  assert.match(start.preview.message, /^Deftar: Hajj Ahmed, your code is \d{4}\./);
+  assert.match(start.preview.message, /^Deftar: Hajj Ahmed, \d{4} is your karné number\./);
   assert.ok([...start.preview.message].length <= 160);
   // a second SMS right away is refused (60 s between codes)
   assert.equal((await caregiver.post("/api/auth/elder/start", { phone: "0661000093", name: "Hajj Ahmed", lang: "en" })).status, 429);
@@ -112,7 +112,7 @@ test("3. pending entry → elder SMS → wrong then right code → sealed into t
   assert.ok(add.ok, JSON.stringify(add));
   assert.equal(entryOf(add.state, "e-elder-1").status, "pending_elder_otp");
   assert.equal(add.elderOtp.status, "pending_elder_otp");
-  assert.equal(add.elderOtp.preview.message, `Deftar - Hanout Test: Milk 1L x2, Bread x4. Total: 20 DH. Code: ${add.elderOtp.preview.code}. Give this code ONLY if you agree.`);
+  assert.equal(add.elderOtp.preview.message, `Deftar - Hanout Test: Milk 1L x2, Bread x4. Total: 20 DH. Number: ${add.elderOtp.preview.code}. Give it ONLY if you agree.`);
   assert.ok(add.elderOtp.expiresAt - Date.now() > 4 * 60_000 && add.elderOtp.expiresAt - Date.now() <= 5 * 60_000);
   assert.equal(chained("e-elder-1"), 0, "not in the audit chain while it waits");
   assert.equal((await caregiver.get("/api/auth/me")).stores[0].balance, 0, "not on the balance while it waits");
