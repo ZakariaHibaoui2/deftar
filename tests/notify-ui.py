@@ -27,10 +27,10 @@ with Server() as srv, sync_playwright() as pw:
     add_customer(op, BASE, "0661234559"); first_credit(op, p, BASE)
     CID = ctx.request.get(BASE + "/api/auth/me").json()["customerId"]
     p.goto(BASE + "/c?lang=ar"); p.wait_for_timeout(2500)
-    p.get_by_text("البطاقة", exact=True).last.click(); p.wait_for_timeout(1500)
+    p.get_by_text("الرسائل", exact=True).last.click(); p.wait_for_timeout(1500)
     sec = p.locator("section", has_text="رسائل من الحانوت")
     sec.scroll_into_view_if_needed(); p.wait_for_timeout(600)
-    ok(sec.count() == 1, "settings card 'رسائل من الحانوت' on the Pass screen")
+    ok(sec.count() == 1, "settings card 'رسائل من الحانوت' on the Messages screen")
     p.screenshot(path="tests/shots/look/notify-1-off.png")
 
     # signed up with a phone number: SMS is already on, with that (verified) number; no extra check needed

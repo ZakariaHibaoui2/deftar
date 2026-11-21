@@ -1,4 +1,4 @@
-"""Screens after the declutter: shop Today / Transactions (laptop), customer Account / Pass / Profile (phone)."""
+"""Screens after the declutter: shop Today / Transactions (laptop), customer Account / Messages / Profile (phone)."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from harness import Server, sign_up, add_customer, first_credit
@@ -30,9 +30,9 @@ with Server(port=3231) as srv, sync_playwright() as pw:
     c.goto(B + "/c?lang=en"); c.wait_for_timeout(2500)
     ok(c.get_by_text("My cards").count() == 0, "Account screen no longer repeats My cards")
     c.screenshot(path=os.path.join(OUT, "3-customer-account.png"), full_page=True)
-    c.get_by_role("button", name=re.compile("^Pass")).first.click(); c.wait_for_timeout(1500)
-    ok(c.get_by_role("button", name="Log out").count() == 1, "only one Log out (header) on Pass")
-    ok(c.get_by_text("Profile & security").count() == 0, "no second Profile button on Pass")
+    c.get_by_role("button", name=re.compile("^Messages")).first.click(); c.wait_for_timeout(1500)
+    ok(c.get_by_role("button", name="Log out").count() == 1, "only one Log out (header) on Messages")
+    ok(c.get_by_text("Profile & security").count() == 0, "no second Profile button on Messages")
     c.get_by_role("button", name=re.compile("^Account")).first.click(); c.wait_for_timeout(1200)
     c.get_by_role("button", name="Profile and cards").first.click(); c.wait_for_timeout(1200)
     dlg = c.get_by_role("dialog")

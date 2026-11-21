@@ -8,7 +8,7 @@ import { Receipt } from "./receipt";
 import { api, brandLabel, fetchMe, logout, useBackButtonLogout, useMe, type Card, type Preview } from "./auth-client";
 import { ProfileSheet } from "./profile";
 import { PreviewBubble } from "./login";
-import { ArrowDownLeft, ArrowUpRight, BadgeCheck, Check, CreditCard, Delete, Fingerprint, KeyRound, LoaderCircle, Mail, MessageSquareText, Plus, QrCode, ReceiptText, Settings, ShieldCheck, Sparkles, Store, Users, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, CreditCard, Delete, Fingerprint, KeyRound, LoaderCircle, Mail, MessageSquareText, Plus, QrCode, ReceiptText, Settings, ShieldCheck, Store, Users, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/money";
@@ -16,7 +16,7 @@ import { Avatar } from "@/components/dafter/ui";
 import { newId, useLive } from "@/lib/live/client";
 import { balanceOf, pendingOf, toConfirmOf, type Entry, type LiveState, type SignMethod } from "@/lib/live/model";
 import { haptic, requestMotionPermission, tabTransition, tabVariants, useTabDirection } from "./kit";
-import { Tilt3D, AppShell, biometricAvailable, ConnectionPill, DotMoney, ease, GhostButton, inputCls, PrimaryButton, RealQR, Rise, ScreenHead, Skeleton, useRelTime, Sheet, ToastProvider, useNow, useToast, verifyBiometric } from "./kit";
+import { Tilt3D, AppShell, biometricAvailable, ConnectionPill, DotMoney, ease, GhostButton, PrimaryButton, Rise, ScreenHead, Skeleton, useRelTime, Sheet, ToastProvider, useNow, useToast, verifyBiometric } from "./kit";
 import { initials } from "./merchant";
 import { Companion, DotMatrix, fx, Mercury, SnowGlobe } from "./fx2";
 import { ShopPhoto } from "./shop-photo";
@@ -25,7 +25,7 @@ import { ShopShelf } from "./items";
 import { PaymentRequests } from "./payment-requests";
 import { FreshShopNote, GetStarted, MyShopsSheet, ShopSwitcher, useMyShops } from "./my-shops";
 
-type TabId = "tab" | "pay" | "pass";
+type TabId = "tab" | "pay" | "more";
 const dhs = (n: number) => money(n);
 
 export function CustomerLive() {
@@ -45,7 +45,7 @@ function Customer() {
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<TabId>("tab");
   const { dir: pageDir } = useLang();
-  const tabOrderDir = useTabDirection(["tab", "pay", "pass"] as const, tab);
+  const tabOrderDir = useTabDirection(["tab", "pay", "more"] as const, tab);
   const [signing, setSigning] = useState<string | null>(null);
   const [fraudSeen, setFraudSeen] = useState<string | null>(null);
   const [topUp, setTopUp] = useState(false);
@@ -147,7 +147,7 @@ function Customer() {
   const tabs = [
     { id: "tab" as const, label: tr("Account"), icon: Wallet, badge: pend.length },
     { id: "pay" as const, label: tr("Pay"), icon: QrCode },
-    { id: "pass" as const, label: tr("Pass"), icon: BadgeCheck },
+    { id: "more" as const, label: tr("Messages"), icon: MessageSquareText },
   ];
 
   return (
@@ -171,7 +171,7 @@ function Customer() {
         <motion.div key={tab} custom={tabDir} variants={tabVariants} initial="enter" animate="center" exit="exit" transition={tabTransition}>
           {tab === "tab" && <MyTab s={s} id={customer.id} onSign={setSigning} onTopUp={() => setTopUp(true)} onReceipt={(rid) => { requestMotionPermission(); setReceipt(rid); }} onProfile={() => setProfile(true)} />}
           {tab === "pay" && <Pay s={s} id={customer.id} locked={!!alert} offline={live.offline} cards={cards} onAddCard={() => setProfile(true)} />}
-          {tab === "pass" && <Pass s={s} id={customer.id} />}
+          {tab === "more" && <More s={s} id={customer.id} />}
         </motion.div>
       </AnimatePresence>
       <SignSheet s={s} entryId={signing} onClose={() => setSigning(null)} />
@@ -659,129 +659,22 @@ function Pay({ s, id, locked, offline, cards, onAddCard }: { s: LiveState; id: s
   );
 }
 
-/* ------------------------------- Pass ------------------------------ */
+/* ----------------------- Messages & statement ---------------------- */
 
-function Pass({ s, id }: { s: LiveState; id: string }) {
+function More({ s, id }: { s: LiveState; id: string }) {
   const tr = useT();
-  const c = s.customers.find((x) => x.id === id)!;
-  const mine = s.entries.filter((e) => e.customerId === id);
-  const signed = mine.filter((e) => e.kind === "credit" && e.status === "signed").length;
-  const decided = mine.filter((e) => e.kind === "credit" && (e.status === "signed" || e.status === "rejected")).length;
-  const repaid = mine.filter((e) => e.kind === "payment").reduce((a, e) => a + e.amount, 0);
-  const score = Math.min(850, 520 + signed * 18 + Math.min(120, Math.round(repaid / 10)));
-  const p = (score - 300) / 550;
-  const R = 70;
-  const len = 2 * Math.PI * R;
   return (
     <div className="mx-auto max-w-xl">
-      <ScreenHead title={tr("Deftar Pass")} kicker={tr("Your shop tabs, turned into a credit history you own.")} />
-      <Rise i={0}>
-        <Tilt3D max={7} round="rounded-[30px]" className="mt-5">
-          <div className="hero-majorelle relative isolate overflow-hidden rounded-[30px] p-5 text-white shadow-[0_34px_70px_-34px_rgb(91_75_255/0.95),inset_0_1px_0_rgb(255_255_255/0.3)] sm:p-7">
-            <ShopPhoto name="counter-notebook" className="-z-10 opacity-15 mix-blend-luminosity" />
-            <span aria-hidden className="zellige pointer-events-none absolute inset-0 -z-10 opacity-[0.1]" />
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0"><p className="truncate text-[16px] font-semibold">{tr(c.name)}</p><p dir="ltr" className="mt-1 font-mono text-[12px] text-white/75 rtl:text-end">{c.phone}</p></div>
-              <span className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold backdrop-blur"><BadgeCheck className="size-3.5" />{tr("Verified")}</span>
-            </div>
-            <div className="mt-5 flex items-center gap-5">
-              <div className="relative size-[160px] shrink-0">
-                <svg viewBox="0 0 160 160" className="absolute inset-0 -rotate-90" aria-hidden>
-                  <circle cx="80" cy="80" r={R} fill="none" stroke="rgb(255 255 255 / 0.15)" strokeWidth="10" />
-                  <motion.circle cx="80" cy="80" r={R} fill="none" stroke="url(#passg)" strokeWidth="10" strokeLinecap="round" strokeDasharray={len} initial={{ strokeDashoffset: len }} animate={{ strokeDashoffset: len * (1 - p) }} transition={{ duration: 1.2, ease }} />
-                  <defs><linearGradient id="passg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5cf0c8" /><stop offset="1" stopColor="#ffd28a" /></linearGradient></defs>
-                </svg>
-                <div className="absolute inset-0 grid place-items-center text-center">
-                  <div>
-                    <DotMatrix text={String(score)} dot={4} gap={1.2} color="#ffffff" animate ariaLabel={`${score} / 850`} className="text-[40px] font-semibold" />
-                    <p className="mt-1 text-[11px] text-white/70">/ 850</p>
-                  </div>
-                </div>
-              </div>
-              <div className="min-w-0">
-                <p className="text-[12px] font-medium text-white/75">{tr("Personal score")}</p>
-                <p className="mt-1 text-[14px] leading-snug text-white/90">{tr("Updates with every signed line")}</p>
-              </div>
-            </div>
-            <div className="mt-6 grid grid-cols-3 divide-x divide-white/20 border-t border-white/20 pt-4 text-[11px] rtl:divide-x-reverse">
-              {[[`${signed}`, "lines signed"], [decided ? `${Math.round((signed / decided) * 100)}%` : "—", "co-signed"], [`${Math.round(repaid)}`, "DH repaid"]].map(([a, b]) => (
-                <div key={b} className="px-3 first:ps-0 last:pe-0"><p className="tnum text-[20px] font-semibold">{tr(a)}</p><p className="mt-1 text-white/75">{tr(b)}</p></div>
-              ))}
-            </div>
-          </div>
-        </Tilt3D>
-      </Rise>
+      <ScreenHead title={tr("Messages & statement")} kicker={tr("What the shop sends you, and every line of your month.")} />
+      <Rise i={0}><NotifySettings /></Rise>
       <Rise i={1}>
-        <div className="glass mt-4 flex items-center gap-4 rounded-[24px] p-4">
-          <span className="shrink-0 rounded-2xl bg-white p-2"><RealQR value={`dafter-pass:${c.id}:${score}`} size={86} /></span>
-          <p className="text-[13px] text-ink-soft">{tr("Share your Pass with a lender for")} <span className="font-semibold text-ink">{tr("24 hours")}</span>{tr(". They see your score and totals, never your shopping list.")}</p>
-        </div>
-      </Rise>
-      <Rise i={2}><NotifySettings /></Rise>
-      <Rise i={2}><ConsentManager s={s} id={id} /></Rise>
-      <Rise i={3}><FamilyTabs s={s} id={id} /></Rise>
-      <Rise i={3}>
         <a href={`/statement?c=${id}`} target="_blank" rel="noreferrer" className="press glass mt-4 flex items-center gap-3 rounded-[24px] p-4">
           <span className="grid size-10 place-items-center rounded-xl bg-majorelle/25 text-majorelle-bright"><ReceiptText className="size-5" /></span>
           <span className="min-w-0 flex-1"><b className="block text-[15px]">{tr("Monthly statement")}</b><span className="text-[12px] text-ink-soft">{tr("Every line of the month, ready to save as PDF or share.")}</span></span>
         </a>
       </Rise>
-      <Rise i={4}>
-        <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-ink-soft"><Sparkles className="size-3.5 text-saffron" />{tr("Pay on time and sign every line to grow your score.")}</p>
-      </Rise>
+      <Rise i={2}><FamilyTabs s={s} id={id} /></Rise>
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Consent: who can see my Pass, for how long (Law 09-08)              */
-/* ------------------------------------------------------------------ */
-const LENDERS = ["Partner bank (pilot)", "Al Barid Bank", "Grossiste Atlas Distribution"];
-function ConsentManager({ s, id }: { s: LiveState; id: string }) {
-  const tr = useT();
-  const live = useLive();
-  const toast = useToast();
-  const now = useNow(30_000);
-  const [lender, setLender] = useState(LENDERS[0]);
-  const [hours, setHours] = useState(24);
-  const c = s.customers.find((x) => x.id === id);
-  const grants = c?.grants ?? [];
-  const active = grants.filter((g) => !g.revokedAt && g.until > now);
-  const past = grants.filter((g) => g.revokedAt || g.until <= now).slice(0, 4);
-  const grant = async () => {
-    const r = await live.send({ type: "grantConsent", id: newId("g"), customerId: id, lender, scope: "score+totals", hours });
-    if (r.ok) { toast(tr("{who} can see your Pass for {h} hours", { who: tr(lender), h: hours }), "ok"); fx.react("happy"); } else toast(r.error ?? "Error", "err");
-  };
-  const revoke = async (grantId: string) => {
-    const r = await live.send({ type: "revokeConsent", customerId: id, grantId });
-    if (r.ok) { toast(tr("Access revoked"), "ok"); fx.react("happy"); } else toast(r.error ?? "Error", "err");
-  };
-  const left = (until: number) => { const h = Math.max(0, Math.round((until - now) / 3_600_000)); return h >= 24 ? tr("{n} days left", { n: Math.round(h / 24) }) : tr("{n} h left", { n: h }); };
-  return (
-    <section className="glass mt-4 rounded-[24px] p-4">
-      <h2 className="flex items-center gap-2 text-[16px] font-semibold"><ShieldCheck className="size-4 text-mint" />{tr("Who can see my Pass")}</h2>
-      <p className="mt-1 text-[12px] text-ink-soft">{tr("You choose who, and for how long. They see your score and totals, never what you bought. You can stop it at any time (Law 09-08).")}</p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-        <select value={lender} onChange={(e) => setLender(e.target.value)} aria-label={tr("Lender")} className={inputCls}>{LENDERS.map((l) => <option key={l} value={l}>{tr(l)}</option>)}</select>
-        <select value={hours} onChange={(e) => setHours(Number(e.target.value))} aria-label={tr("Duration")} className={inputCls}>{[24, 72, 168].map((h) => <option key={h} value={h}>{h === 24 ? tr("24 hours") : h === 72 ? tr("3 days") : tr("7 days")}</option>)}</select>
-        <button onClick={grant} className="press rounded-2xl bg-gradient-to-b from-[#7d6dff] to-[#4a39f2] px-4 py-3 text-[14px] font-semibold text-white">{tr("Share")}</button>
-      </div>
-      <ul className="mt-3 space-y-2">
-        {active.map((g) => (
-          <li key={g.id} className="flex items-center gap-3 rounded-2xl border border-mint/25 bg-mint/[0.07] px-3 py-2.5">
-            <span className="size-2 animate-pulse rounded-full bg-mint" />
-            <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{tr(g.lender)}</b><span className="text-[11px] text-ink-soft">{left(g.until)}</span></span>
-            <button onClick={() => revoke(g.id)} className="press rounded-full border border-stamp/40 px-3 py-1.5 text-[12px] font-semibold text-stamp-deep">{tr("Revoke")}</button>
-          </li>
-        ))}
-        {past.map((g) => (
-          <li key={g.id} className="flex items-center gap-3 px-3 py-1.5 text-[12px] text-ink-soft">
-            <span className="size-1.5 rounded-full bg-white/25" /><span className="flex-1 truncate">{tr(g.lender)}</span><span>{g.revokedAt ? tr("Revoked") : tr("Expired")}</span>
-          </li>
-        ))}
-        {!grants.length && <li className="text-[12px] text-ink-soft">{tr("Nobody can see your Pass right now.")}</li>}
-      </ul>
-    </section>
   );
 }
 
