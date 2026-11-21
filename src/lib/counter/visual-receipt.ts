@@ -6,7 +6,8 @@
  * Layout, top to bottom (1200 px wide; the height grows with the list):
  *   1. header: the Deftar logo + wordmark, and the shop's name
  *   2. one short message in Darija, French and English: "check your items, then give the PIN to the shop"
- *   3. the products: one row of big cards up to 5, then rows of 5 smaller cards, so EVERY product is seen
+ *   3. the products: one row of big cards up to 5, then rows of 5 smaller cards, so EVERY product is seen;
+ *      each card: the photo, the product's name (in the language the person chose on WhatsApp), the price
  *      (only an extreme basket, over 40 lines, ends with a "+N" card)
  *   4. the total in big digits next to coins and a banknote
  *
@@ -27,9 +28,15 @@ export const ROW_MAX = 5;
 /** Products drawn at most (8 rows of 5); above it the last card becomes "+N". */
 export const MAX_CARDS = 40;
 
-export type ReceiptCardLine = { name: string; qty: number; price: number; /** the shop's own photo of the item (any format sharp reads) */ photo?: Buffer };
+export type ReceiptCardLine = {
+  name: string; qty: number; price: number;
+  /** the name printed under the photo (already translated); defaults to `name`, which also picks the catalog photo */
+  label?: string;
+  /** the shop's own photo of the item (any format sharp reads) */ photo?: Buffer;
+};
+export type ReceiptLang = "ar" | "fr" | "en";
 export type ReceiptCardInput =
-  | { kind?: "receipt"; shop: string; lines: ReceiptCardLine[]; total: number }
+  | { kind?: "receipt"; shop: string; lines: ReceiptCardLine[]; total: number; /** the person's language: shown first */ lang?: ReceiptLang }
   /** the one-time test sent when a WhatsApp number is added: no items, a big check mark */
   | { kind: "verify"; shop?: string };
 
@@ -58,7 +65,7 @@ const fontDir = () => process.env.DAFTER_FONT_DIR || path.join(publicDir(), "fon
  * librsvg finds fonts through fontconfig. Point it at the app's own font folder (plus the system's, when there is
  * one) before the first drawing: done once, at load, unless FONTCONFIG_FILE is already set by the environment.
  */
-function useBundledFonts() {
+function applyBundledFonts() {
   if (process.env.FONTCONFIG_FILE) return;
   try {
     const dir = path.join(tmpdir(), "deftar-fontconfig");
@@ -70,7 +77,7 @@ function useBundledFonts() {
     process.env.FONTCONFIG_FILE = conf;
   } catch { /* the system's fonts, if any */ }
 }
-useBundledFonts();
+applyBundledFonts();
 
 const esc = (s: string) => s.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" })[c]!);
 /** 12 → "12", 7.5 → "7.50", 1234.5 → "1,234.50" (digits only, left to right, readable in every language). */
@@ -156,8 +163,11 @@ function header(shopName: string) {
     ${text(CARD_W - 40, 78, clip(shopName || "Deftar", 24), 36, { anchor: "end" })}`;
 }
 
-/** The three-language message panel, with arrows pointing down to what follows. */
-function messagePanel(y: number, m: { ar: string; fr: string; en: string }) {
+const hasArabic = (s: string) => /[؀-ۿ]/.test(s);
+
+/** The three-language message panel, with arrows pointing down to what follows; the person's language comes first. */
+function messagePanel(y: number, m: { ar: string; fr: string; en: string }, lang: ReceiptLang = "ar") {
+  const order = [lang, ...(["ar", "fr", "en"] as const).filter((l) => l !== lang)];
   const h = 176;
   const arrow = (x: number) => `<path d="M${x - 16} ${y + h / 2 - 10} L${x} ${y + h / 2 + 10} L${x + 16} ${y + h / 2 - 10}" fill="none" stroke="${C.mint}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
   return {
@@ -165,9 +175,9 @@ function messagePanel(y: number, m: { ar: string; fr: string; en: string }) {
     svg: `
     <rect x="40" y="${y}" width="${CARD_W - 80}" height="${h}" rx="28" fill="${C.panel}" stroke="${C.line}" stroke-width="3"/>
     ${arrow(92)}${arrow(CARD_W - 92)}
-    ${text(CARD_W / 2, y + 62, m.ar, 38, { anchor: "middle", weight: 800, rtl: true })}
-    ${text(CARD_W / 2, y + 112, m.fr, 28, { anchor: "middle", weight: 600, fill: C.soft })}
-    ${text(CARD_W / 2, y + 152, m.en, 28, { anchor: "middle", weight: 600, fill: C.soft })}`,
+    ${order.map((l, i) => i === 0
+      ? text(CARD_W / 2, y + 62, m[l], l === "ar" ? 38 : 34, { anchor: "middle", weight: 800, rtl: l === "ar" })
+      : text(CARD_W / 2, y + (i === 1 ? 112 : 152), m[l], l === "ar" ? 30 : 28, { anchor: "middle", weight: 600, fill: C.soft, rtl: l === "ar" })).join("")}`,
   };
 }
 
@@ -204,10 +214,11 @@ export async function renderVisualReceipt(input: ReceiptCardInput): Promise<Buff
   const cw = Math.min(big ? 300 : 212, Math.floor((CARD_W - 80 - gx * (perRow - 1)) / perRow));
   const ph = big ? Math.round(cw * 0.8) : 136;
   const pillH = big ? 58 : 44, pillGap = big ? 14 : 10;
-  const ch = ph + pillH + pillGap * 2;
+  const nameF = big ? 26 : 19, nameH = big ? 40 : 30, nameMax = big ? 17 : 15;
+  const ch = ph + nameH + pillH + pillGap * 2;
   const qH = big ? 54 : 40, qF = big ? 34 : 26;
 
-  const msg = messagePanel(HEADER_H + 18, RECEIPT_MESSAGE);
+  const msg = messagePanel(HEADER_H + 18, RECEIPT_MESSAGE, input.lang);
   const gridTop = HEADER_H + 18 + msg.h + 22;
   const gridH = rows * ch + (rows - 1) * gy;
   const stripY = gridTop + gridH + 26, stripH = 104;
@@ -228,11 +239,14 @@ export async function renderVisualReceipt(input: ReceiptCardInput): Promise<Buff
     const l = shown[i];
     const { x, y } = slotXY(i);
     parts.push(`<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="${big ? 24 : 18}" fill="${C.card}" stroke="${C.line}" stroke-width="3"/>`);
-    // price pill under the photo
+    // the product's name under the photo, then the price pill
+    const name = clip((l.label ?? l.name).trim() || l.name, nameMax);
+    parts.push(text(x + cw / 2, y + ph + pillGap + nameF * 0.95, name, nameF, { anchor: "middle", weight: 700, fill: C.soft, rtl: hasArabic(name) }));
+    const pillY = y + ph + pillGap + nameH;
     const price = `${dh(l.price * l.qty)} DH`;
     const fs = big ? (price.length > 9 ? 28 : 34) : price.length > 9 ? 21 : 25;
-    parts.push(`<rect x="${x + 10}" y="${y + ph + pillGap}" width="${cw - 20}" height="${pillH}" rx="${pillH / 2}" fill="${C.maj}"/>`);
-    parts.push(text(x + cw / 2, y + ph + pillGap + pillH / 2 + fs * 0.36, price, fs, { anchor: "middle", weight: 800 }));
+    parts.push(`<rect x="${x + 10}" y="${pillY}" width="${cw - 20}" height="${pillH}" rx="${pillH / 2}" fill="${C.maj}"/>`);
+    parts.push(text(x + cw / 2, pillY + pillH / 2 + fs * 0.36, price, fs, { anchor: "middle", weight: 800 }));
     if (l.qty > 1) {
       // ×qty badge on the photo's top-right corner
       const q = `×${l.qty}`;

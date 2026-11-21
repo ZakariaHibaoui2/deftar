@@ -16,6 +16,8 @@
  * Pure module (relative imports only, no "server-only") so node:test can exercise it directly.
  */
 
+import { pinCaption, type WaLang } from "./wa-lang.ts";
+
 export type WaMode = "live" | "gateway" | "mock" | "off";
 
 export function waConfig(e: NodeJS.ProcessEnv = process.env) {
@@ -119,7 +121,7 @@ export async function uploadMedia(png: Buffer, cfg = waConfig()): Promise<{ ok: 
 }
 
 /** Sends the receipt photo + "Deftar PIN: 1234" to one WhatsApp number. */
-export async function sendVisualPin(toE164: string, png: Buffer, pin: string, cfg = waConfig()): Promise<WaSend> {
+export async function sendVisualPin(toE164: string, png: Buffer, pin: string, cfg = waConfig(), lang?: WaLang): Promise<WaSend> {
   if (png.length > 5 * 1024 * 1024) return { ok: false, mode: cfg.mode, error: "The receipt image is over WhatsApp's 5 MB limit", retryable: false };
   if (cfg.mode === "off") return { ok: false, mode: "off", error: "WhatsApp is not configured (WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID)", retryable: false };
   if (cfg.mode === "mock") {
@@ -131,7 +133,7 @@ export async function sendVisualPin(toE164: string, png: Buffer, pin: string, cf
     if (box.length > 50) box.splice(0, box.length - 50);
     return { ok: true, mode: "mock", delivered: false, providerId: id, mediaId, payload };
   }
-  if (cfg.mode === "gateway") return sendViaGateway(toE164, png, pin, cfg);
+  if (cfg.mode === "gateway") return sendViaGateway(toE164, png, pin, cfg, lang);
   const up = await uploadMedia(png, cfg);
   if (!up.ok) return up;
   const payload = buildVisualPinPayload(toE164, up.id, pin, cfg.template, cfg.templateLang);
@@ -146,15 +148,27 @@ export async function sendVisualPin(toE164: string, png: Buffer, pin: string, cf
 }
 
 /** The free path: the linked WhatsApp number sends the photo with "Deftar PIN: 1234" as its caption. */
-async function sendViaGateway(toE164: string, png: Buffer, pin: string, cfg: ReturnType<typeof waConfig>): Promise<WaSend> {
+async function sendViaGateway(toE164: string, png: Buffer, pin: string, cfg: ReturnType<typeof waConfig>, lang?: WaLang): Promise<WaSend> {
   if (!/^\+?\d{8,15}$/.test(toE164)) return { ok: false, mode: "gateway", error: "Invalid WhatsApp number", retryable: false };
   if (!/^\d{4}$/.test(pin)) return { ok: false, mode: "gateway", error: "The PIN must be 4 digits", retryable: false };
   const r = await call(`${cfg.gatewayUrl}/send`, {
     method: "POST",
     headers: { Authorization: `Bearer ${cfg.gatewayToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ to: toE164, caption: pinBody(pin), imageBase64: png.toString("base64") }),
+    body: JSON.stringify({ to: toE164, caption: lang ? pinCaption(pin, lang) : pinBody(pin), imageBase64: png.toString("base64") }),
   });
   if (r.status >= 200 && r.status < 300 && r.body.ok) return { ok: true, mode: "gateway", delivered: true, providerId: String(r.body.id || ""), mediaId: "" };
   if (r.status === 0) return { ok: false, mode: "gateway", error: `WhatsApp gateway unreachable: ${r.error ?? "no answer"}`, retryable: true };
   return { ok: false, mode: "gateway", error: `WhatsApp gateway ${r.status}: ${String(r.body.error || "refused")}`.slice(0, 300), retryable: r.status >= 500 || r.status === 429, notOnWhatsApp: r.status === 404 && !!r.body.notOnWhatsApp };
+}
+
+/** A plain text message from the linked number (gateway mode only: the language question, the bot's answers). */
+export async function sendWaText(toE164: string, body: string, cfg = waConfig()): Promise<{ ok: boolean; error?: string }> {
+  if (cfg.mode !== "gateway") return { ok: false, error: "text messages need the WhatsApp gateway" };
+  if (!/^\+?\d{8,15}$/.test(toE164) || !body.trim()) return { ok: false, error: "invalid message" };
+  const r = await call(`${cfg.gatewayUrl}/text`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${cfg.gatewayToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ to: toE164, text: body.slice(0, 2000) }),
+  });
+  return r.status >= 200 && r.status < 300 && r.body.ok ? { ok: true } : { ok: false, error: `gateway ${r.status}: ${String(r.body.error || r.error || "refused")}`.slice(0, 200) };
 }

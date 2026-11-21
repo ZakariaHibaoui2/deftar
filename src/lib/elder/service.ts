@@ -3,7 +3,10 @@ import { maskPhone, normalizePhone, signToken, verifyToken } from "@/lib/auth/co
 import { secret } from "@/lib/auth/session";
 import { counterOf, mutate as mutateAuth, read as readAuth, verificationOf, type User } from "@/lib/auth/store";
 import { renderVisualReceipt, type ReceiptCardLine } from "@/lib/counter/visual-receipt";
-import { pinBody, sendVisualPin, waConfig } from "@/lib/counter/whatsapp-cloud";
+import { botReply, LANG_PROMPT, type WaLang } from "@/lib/counter/wa-lang";
+import { pinBody, sendVisualPin, sendWaText, waConfig } from "@/lib/counter/whatsapp-cloud";
+import { translate } from "@/lib/i18n/translate";
+import { localItemName } from "@/lib/items/local-name";
 import { readItemImage } from "@/lib/items/storage";
 import { database } from "@/lib/live/database";
 import { balanceOf, type ConfirmedBy, type Entry, type LiveState } from "@/lib/live/model";
@@ -32,7 +35,8 @@ function db() {
   const d = database();
   if (!g.__elderInit) {
     d.exec(`CREATE TABLE IF NOT EXISTS elder_otps (key TEXT PRIMARY KEY, store_id TEXT, entry_id TEXT, record TEXT NOT NULL, created_at INTEGER NOT NULL);
-      CREATE INDEX IF NOT EXISTS elder_otps_entry ON elder_otps(store_id, entry_id);`);
+      CREATE INDEX IF NOT EXISTS elder_otps_entry ON elder_otps(store_id, entry_id);
+      CREATE TABLE IF NOT EXISTS wa_prefs (phone TEXT PRIMARY KEY, lang TEXT, prompted_at INTEGER, updated_at INTEGER NOT NULL);`);
     g.__elderInit = true;
   }
   return d;
@@ -48,6 +52,52 @@ const putRec = (key: string, rec: ElderOtpRecord, storeId: string | null = null,
 const dropRec = (key: string) => db().prepare("DELETE FROM elder_otps WHERE key=?").run(key);
 
 const langOf = (l: unknown): NotifyLang => (l === "fr" || l === "en" ? l : "ar");
+
+/* ------------------------------------------------------------------ */
+/* WhatsApp language: asked on the first message, kept per number      */
+/* ------------------------------------------------------------------ */
+
+const waId = (phone: string) => "+" + phone.replace(/\D/g, "");
+type WaPref = { lang: WaLang | null; promptedAt: number | null };
+function waPref(phone: string): WaPref | undefined {
+  const r = db().prepare("SELECT lang, prompted_at FROM wa_prefs WHERE phone=?").get(waId(phone)) as { lang: string | null; prompted_at: number | null } | undefined;
+  if (!r) return undefined;
+  return { lang: r.lang === "ar" || r.lang === "fr" || r.lang === "en" ? r.lang : null, promptedAt: r.prompted_at };
+}
+function saveWaPref(phone: string, patch: { lang?: WaLang; promptedAt?: number }) {
+  const now = Date.now();
+  db().prepare(`INSERT INTO wa_prefs (phone, lang, prompted_at, updated_at) VALUES (?,?,?,?)
+    ON CONFLICT(phone) DO UPDATE SET lang=COALESCE(excluded.lang, wa_prefs.lang), prompted_at=COALESCE(excluded.prompted_at, wa_prefs.prompted_at), updated_at=excluded.updated_at`)
+    .run(waId(phone), patch.lang ?? null, patch.promptedAt ?? null, now);
+}
+/** The language this WhatsApp number chose, if it answered the question. */
+export const waLangOf = (phone: string | undefined): WaLang | null => (phone ? waPref(phone)?.lang ?? null : null);
+
+const PROMPT_AGAIN_MS = 24 * 60 * 60 * 1000;
+/**
+ * After a WhatsApp message really left: the number is now one Deftar wrote to (the bot may answer it), and if it
+ * hasn't picked a language yet, the question follows the photo (again a day later at most, if it was ignored).
+ */
+async function afterWaSend(phone: string) {
+  const p = waPref(phone);
+  if (p?.lang) return;
+  const now = Date.now();
+  if (p?.promptedAt && now - p.promptedAt < PROMPT_AGAIN_MS) return;
+  saveWaPref(phone, { promptedAt: now });
+  const r = await sendWaText(waId(phone), LANG_PROMPT);
+  if (!r.ok) console.error("[wa] language question not sent:", r.error);
+}
+
+/** One message someone sent to the Deftar WhatsApp number (from the gateway). Strangers never get an answer. */
+export function handleWaInbound(from: unknown, body: unknown): { reply: string | null; lang?: WaLang } {
+  const digits = typeof from === "string" ? from.replace(/\D/g, "") : "";
+  if (digits.length < 8 || digits.length > 15) return { reply: null };
+  const p = waPref(digits);
+  const r = botReply(body, { known: !!p, lang: p?.lang ?? null, promptedRecently: !!p?.promptedAt && Date.now() - p.promptedAt < 10 * 60 * 1000 });
+  if (r.setLang) saveWaPref(digits, { lang: r.setLang });
+  if (r.prompted) saveWaPref(digits, { promptedAt: Date.now() });
+  return { reply: r.reply, ...(r.setLang ? { lang: r.setLang } : {}) };
+}
 /** Development / test machines only (DAFTER_ALLOW_SCREEN_CODES=1): a code that couldn't really be sent is shown. */
 const screenCodes = () => process.env.DAFTER_ALLOW_SCREEN_CODES === "1";
 
@@ -97,7 +147,7 @@ export async function previewImage(key: string, token: string): Promise<Buffer |
 
 type Delivery = { ok: boolean; channel: Channel; delivered: boolean; preview?: CounterPreview; fellBack?: boolean; error?: string; notOnWhatsApp?: boolean };
 
-async function deliver(o: { channel: Channel; code: string; smsPhone?: string; waPhone?: string; smsText: string; png: () => Promise<Buffer>; previewKey: string }): Promise<Delivery> {
+async function deliver(o: { channel: Channel; code: string; smsPhone?: string; waPhone?: string; smsText: string; png: () => Promise<Buffer>; previewKey: string; lang?: WaLang }): Promise<Delivery> {
   const bySms = async (fellBack = false): Promise<Delivery> => {
     if (!o.smsPhone) return { ok: false, channel: "sms", delivered: false, error: "There's no phone number to text the code to." };
     const r = await text(o.smsPhone, o.smsText);
@@ -110,8 +160,11 @@ async function deliver(o: { channel: Channel; code: string; smsPhone?: string; w
   if (cfg.mode === "off") return bySms(true);
   let png: Buffer;
   try { png = await o.png(); } catch (e) { console.error("[counter] receipt image failed", e); return bySms(true); }
-  const r = await sendVisualPin(o.waPhone, png, o.code, cfg);
-  if (r.ok && (r.mode === "live" || r.mode === "gateway")) return { ok: true, channel: "whatsapp", delivered: true };
+  const r = await sendVisualPin(o.waPhone, png, o.code, cfg, o.lang ?? waLangOf(o.waPhone) ?? undefined);
+  if (r.ok && (r.mode === "live" || r.mode === "gateway")) {
+    if (r.mode === "gateway") void afterWaSend(o.waPhone).catch((e) => console.error("[wa] language question failed", e));
+    return { ok: true, channel: "whatsapp", delivered: true };
+  }
   if (r.ok && r.mode === "mock") return { ok: true, channel: "whatsapp", delivered: false, preview: { channel: "whatsapp", to: maskPhone(o.waPhone), message: pinBody(o.code), code: o.code, imageUrl: await previewUrl(o.previewKey, png) } };
   console.error("[counter] WhatsApp not sent:", !r.ok ? r.error : "");
   if (o.smsPhone) return bySms(true);
@@ -334,16 +387,19 @@ async function sweep(storeId: string, entryId: string) {
   if (!rec || Date.now() >= rec.expiresAt) await close(storeId, entryId, "expired");
 }
 
-/** The visual receipt of one purchase: its lines, with the shop's own item photos when it has them. */
-async function receiptCard(state: LiveState, entry: Entry) {
+/**
+ * The visual receipt of one purchase: its lines, with the shop's own item photos when it has them, each named in
+ * `lang` (catalog names and plain product words are translated; anything more specific is printed as the shop typed it).
+ */
+async function receiptCard(state: LiveState, entry: Entry, lang: WaLang) {
   const lines = entry.lines?.length ? entry.lines : [{ name: entry.items || "Purchase", qty: 1, price: entry.amount }];
   const out: ReceiptCardLine[] = [];
   for (const l of lines) {
     const own = (state.items ?? []).find((i) => i.name === l.name)?.image?.match(/^\/api\/items\/([\w-]+)\/image/)?.[1];
     const photo = own ? await readItemImage(own) : null;
-    out.push({ name: l.name, qty: l.qty, price: l.price, ...(photo ? { photo } : {}) });
+    out.push({ name: l.name, label: localItemName(lang, l.name, translate), qty: l.qty, price: l.price, ...(photo ? { photo } : {}) });
   }
-  return renderVisualReceipt({ shop: state.merchant.name || "Deftar", lines: out, total: entry.amount });
+  return renderVisualReceipt({ shop: state.merchant.name || "Deftar", lines: out, total: entry.amount, lang });
 }
 
 /**
@@ -376,7 +432,9 @@ export async function sendCounterOtp(storeId: string, entryId: string, resend = 
   armTimer(storeId, entryId, rec.expiresAt);
   const lines = entry.lines?.length ? entry.lines : [{ name: entry.items || "Purchase", qty: 1 }];
   const smsText = renderElderCounterSms(langOf(acct.user.lang), { shop: state.merchant.name || "Deftar", items: itemsSummary(lines), amount: amountText(entry.amount), code });
-  const d = await deliver({ channel, code, smsPhone: acct.smsPhone, waPhone: acct.waPhone, smsText, png: () => receiptCard(state, entry), previewKey: key });
+  // the language the number chose on WhatsApp; until it answers, the account's own
+  const waLang: WaLang = waLangOf(acct.waPhone) ?? langOf(acct.user.lang);
+  const d = await deliver({ channel, code, smsPhone: acct.smsPhone, waPhone: acct.waPhone, smsText, png: () => receiptCard(state, entry, waLang), previewKey: key, lang: waLang });
   if (d.channel !== channel) { rec.channel = d.channel; putRec(key, rec, storeId, entryId); }
   const out = { ...statusOf(entryId, entry.status, rec, acct), ...(d.fellBack && channel === "whatsapp" ? { fellBack: true } : {}) };
   if (d.ok && acct.elder && d.channel === "whatsapp" && !resend && !via) notifyCaregiverPending(state, entry, acct.user);

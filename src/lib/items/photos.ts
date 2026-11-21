@@ -20,7 +20,7 @@ export const PRODUCT_PHOTOS: Record<string, string> = {
 export const FALLBACK_PHOTO = "placeholder";
 
 /** [slug, keywords]: checked in order, so "olive oil" wins over "olive", "tomato paste" over "tomato". */
-const KEYWORDS: [string, string[]][] = [
+export const KEYWORDS: [string, string[]][] = [
   ["olive-oil", ["olive oil", "huile d'olive", "huile", "zit", "zitoun", "زيت"]],
   ["tomato-paste", ["tomato paste", "concentré", "concentre", "ma3jouna", "معجون"]],
   ["toilet-paper", ["toilet paper", "papier toilette", "papier hygiénique", "كلينيكس"]],
@@ -55,7 +55,7 @@ const KEYWORDS: [string, string[]][] = [
   ["topup", ["top-up", "topup", "recharge", "ta3bi2a", "تعبئة"]],
 ];
 
-const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[ً-ٟ]/g, "").trim();
+export const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[ً-ٟ]/g, "").trim();
 
 /** Photo slug for an item name (exact catalog name, then keywords, then the generic basket). */
 export function photoSlugFor(name: string): string {
