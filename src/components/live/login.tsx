@@ -588,6 +588,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     <h1 className="text-[28px] font-semibold tracking-[-0.045em]">{tr("Enter the code")}</h1>
                     <p className="mt-1 text-[14px] text-ink-soft">{tr("Sent to")} <b dir="ltr" className="text-ink">{sentTo}</b>{tr(". Valid 5 minutes.")}</p>
                     <Countdown from={sentAt} />
+                    {channel === "phone" && !preview && !sentTo.includes("@") && <SmsDelivery key={sentAt} target={target} sentAt={sentAt} onEmail={() => { setChannel("email"); setTarget(""); setCode(""); setErr(""); setStep("enter"); }} />}
                     {preview && <PreviewBubble p={preview} />}
                     <OtpInput value={code} onChange={(v) => { setCode(v); setErr(""); }} disabled={busy} />
                     {err && <ErrLine text={tr(err)} center />}
@@ -683,6 +684,36 @@ function Clock() {
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
   return <DotMatrix text={`${hh}:${mm}`} dot={4} gap={1.2} color="#ffd28a" ariaLabel={`${hh}:${mm}`} className="text-[34px] font-semibold" />;
+}
+
+/**
+ * Live delivery state of a sign-in SMS (textbee reports when the carrier confirms it). Some numbers never get our
+ * SMS (a network or the phone blocks it), so after 20 s without a delivery report we offer the code by email.
+ */
+function SmsDelivery({ target, sentAt, onEmail }: { target: string; sentAt: number; onEmail: () => void }) {
+  const tr = useT();
+  const now = useNow(1000);
+  const [state, setState] = useState<"delivered" | "sent" | "queued" | "failed" | "unknown">("unknown");
+  useEffect(() => {
+    let stop = false;
+    const tick = async () => {
+      const r = await api<{ state: typeof state }>("/api/auth/sms-status", { target });
+      if (stop) return;
+      if (r.ok && r.state) setState(r.state);
+      if (!(r.ok && (r.state === "delivered" || r.state === "failed")) && Date.now() - sentAt < 90_000) setTimeout(tick, 3000);
+    };
+    const t = setTimeout(tick, 2000);
+    return () => { stop = true; clearTimeout(t); };
+  }, [target, sentAt]);
+  const late = now - sentAt > 20_000;
+  if (state === "delivered") return <p className="mt-2 flex items-center gap-1.5 text-[13px] font-medium text-mint"><CircleCheck className="size-4" />{tr("SMS delivered to your phone")}</p>;
+  if (state !== "failed" && !late) return <p className="mt-2 flex items-center gap-1.5 text-[13px] font-medium text-ink-soft"><LoaderCircle className="size-4 animate-spin" />{tr("Sending the SMS…")}</p>;
+  return (
+    <div className="mt-3 rounded-2xl border border-saffron/30 bg-saffron/10 p-3 text-[13px]">
+      <p className="font-medium">{tr(state === "failed" ? "The SMS couldn't be delivered to this number." : "No SMS yet? Some networks block our messages.")}</p>
+      <button type="button" onClick={onEmail} className="press mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-white/10 py-2.5 font-semibold"><Mail className="size-4" />{tr("Get the code by email instead")}</button>
+    </div>
+  );
 }
 
 /** Time left on the one-time code, as LED digits. */

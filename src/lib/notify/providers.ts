@@ -207,6 +207,31 @@ async function sendTextbee(to: string, text: string): Promise<SendResult> {
 }
 
 /**
+ * What happened to a textbee SMS batch: "delivered" (the carrier confirmed it), "failed", "sent" (left the phone,
+ * no delivery report yet: some numbers/networks never confirm), "queued" (still waiting for the phone) or "unknown".
+ */
+export type SmsState = "delivered" | "failed" | "sent" | "queued" | "unknown";
+export async function textbeeSmsState(batchId: string): Promise<SmsState> {
+  const c = notifyConfig().sms;
+  if (!c.textbeeKey || !/^[a-f0-9]{24}$/i.test(batchId)) return "unknown";
+  try {
+    const devs = await fetch(`${c.textbeeBase}/api/v1/gateway/devices`, { headers: { "x-api-key": c.textbeeKey }, signal: AbortSignal.timeout(5000) });
+    const ids = (((await devs.json()) as { data?: { _id?: string }[] }).data ?? []).map((d) => d._id).filter(Boolean) as string[];
+    for (const id of ids) {
+      const r = await fetch(`${c.textbeeBase}/api/v1/gateway/devices/${id}/sms-batch/${batchId}`, { headers: { "x-api-key": c.textbeeKey }, signal: AbortSignal.timeout(5000) });
+      if (!r.ok) continue;
+      const b = ((await r.json()) as { data?: { batch?: Record<string, number | string> } }).data?.batch;
+      if (!b) continue;
+      if (Number(b.deliveredCount) > 0) return "delivered";
+      if (Number(b.failureCount) > 0) return "failed";
+      if (Number(b.sentCount) > 0 || Number(b.successCount) > 0) return "sent";
+      return "queued";
+    }
+  } catch { /* textbee unreachable: say nothing */ }
+  return "unknown";
+}
+
+/**
  * httpSMS (httpsms.com): the httpSMS Android app sends from the phone's SIM. POST {base}/v1/messages/send,
  * header x-api-key, body { from: <the phone's own number>, to, content }.
  */

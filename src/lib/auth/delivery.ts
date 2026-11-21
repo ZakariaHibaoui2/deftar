@@ -25,7 +25,7 @@ export function emailShell(title: string, inner: string) {
 </table></td></tr></table></body></html>`;
 }
 
-export type Delivery = { delivered: true } | { delivered: false; error: string; preview?: ClientPreview };
+export type Delivery = { delivered: true; smsId?: string } | { delivered: false; error: string; preview?: ClientPreview };
 
 /**
  * Delivers a one-time code: email through Gmail SMTP (designed "login_code" email), phone through the SMS provider.
@@ -36,7 +36,7 @@ export async function deliverCode(channel: Channel, to: string, code: string, la
   if (channel === "phone") {
     const message = `Deftar: your code is ${code}. It is valid for 5 minutes. Never share it.`;
     const r = await sendSms(to, message);
-    if (r.ok && !r.dryRun) return { delivered: true };
+    if (r.ok && !r.dryRun) return { delivered: true, ...(r.provider === "textbee" ? { smsId: r.providerId } : {}) };
     if (!r.ok) console.error("[dafter-auth] SMS code not sent:", r.error);
     return { delivered: false, error: "SMS codes aren't available yet. Sign in with your email.", ...(devScreen ? { preview: { channel: "sms", to: maskTarget("phone", to), message, code } } : {}) };
   }

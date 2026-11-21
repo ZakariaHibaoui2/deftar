@@ -22,7 +22,7 @@ export async function issueCode(key: string, channel: Channel, target: string, l
   const d = await deliverCode(channel, target, code, lang);
   if (d.delivered) {
     // really delivered: remember it, so /verify may sign an existing user in with this code alone
-    await mutate((x) => { const rec = x.codes[key]; if (rec) rec.delivered = true; });
+    await mutate((x) => { const rec = x.codes[key]; if (rec) { rec.delivered = true; if (d.smsId) rec.smsId = d.smsId; } });
     return { ok: true, sentTo: maskTarget(channel, target) };
   }
   // SMS couldn't go out (the SMS phone is offline…): a known account with a verified email gets the same code by email
