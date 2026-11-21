@@ -8,7 +8,7 @@ Deftar sends customers short messages when:
 | `payment_received` | a payment (cash, card, QR, wallet, instant QR) is recorded | on |
 | `payment_reminder` | the shop taps "Send the reminder automatically", or the customer asks for a test | on |
 
-Customers choose WhatsApp and/or SMS under **Pass → Messages from the shop**. The first time they switch a channel on, they confirm their number with a 6-digit code and accept a consent sentence. Each type of message can be switched off separately.
+Customers choose WhatsApp and/or SMS under **Messages → Messages from the shop**. The first time they switch a channel on, they confirm their number with a 6-digit code and accept a consent sentence. Each type of message can be switched off separately.
 
 It works out of the box in **DRY_RUN** mode: nothing is sent, the code is shown on screen, and every message is written to the log (Transactions page → "WhatsApp & SMS messages").
 
