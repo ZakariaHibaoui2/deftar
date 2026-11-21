@@ -3,7 +3,8 @@
  * ledger's own rules (published items only, credit limits, customer signatures, wallets) at backdated times.
  * Everything it creates is marked with the "demo-" id prefix, so it can be removed again in one click.
  */
-import { applyAction, CATALOG, type Action, type LiveState } from "./model.ts";
+import { CATALOG, type Action, type LiveState } from "./model.ts";
+import { applyWithRewards as applyAction } from "./rewards-agent.ts";
 
 export const DEMO_PREFIX = "demo-";
 export const isDemoId = (id: string | undefined) => !!id && id.startsWith(DEMO_PREFIX);

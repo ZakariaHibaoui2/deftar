@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { applyAction, type Action, type LiveState } from "./model";
+import { type Action, type LiveState } from "./model";
+import { applyWithRewards as applyAction } from "./rewards-agent";
 import type { LiveEvent, Snapshot } from "./events";
 
 type ClientState = {

@@ -156,7 +156,23 @@ export type StoreItem = {
   publishedAt?: number;
 };
 
+/**
+ * Baraka points from the rewards agent (rewards-agent.ts). "earn": points from one bank payment; "cash": points the
+ * agent turned into wallet money when the customer reached their goal. Paid by Deftar, outside the shop's balance.
+ */
+export type RewardEvent = {
+  id: string; customerId: string; kind: "earn" | "cash"; points: number; at: number;
+  /** earn: the bank payment and its amount */
+  paymentId?: string; paid?: number;
+  /** earn: why it earned less (or more) than 1 point per DH */
+  note?: "trusted" | "capped" | "round_trip" | "paused";
+  /** cash: DH added to the wallet, and the goal that was reached */
+  amount?: number; goal?: number;
+};
+
 export type LiveState = {
+  /** rewards agent ledger: points earned and converted to wallet cash */
+  rewards?: RewardEvent[];
   checkouts?: Checkout[];
   version: number;
   /** The store. Empty until a real, verified user opens it (ownerUid = that user's account id). */

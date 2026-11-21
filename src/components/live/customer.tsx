@@ -24,6 +24,7 @@ import { NotifySettings } from "./notify-settings";
 import { CounterSettings } from "./counter-settings";
 import { ShopShelf } from "./items";
 import { PaymentRequests } from "./payment-requests";
+import { RewardsAgentCard } from "./rewards-agent";
 import { FreshShopNote, GetStarted, MyShopsSheet, ShopSwitcher, useMyShops } from "./my-shops";
 
 type TabId = "tab" | "pay" | "more";
@@ -300,6 +301,9 @@ function MyTab({ s, id, onSign, onTopUp, onReceipt, onProfile }: { s: LiveState;
           </section>
         </Rise>
       </div>
+
+      {/* Flous, the rewards agent: Baraka points from bank payments, cashed into the wallet at the goal it sets */}
+      <Rise i={2}><RewardsAgentCard s={s} customerId={id} /></Rise>
 
       {/* waiting for my signature */}
       {pend.map((e) => (
