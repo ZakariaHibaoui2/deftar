@@ -8,6 +8,7 @@ import { storeForRequest } from "@/lib/live/store-context";
 import { read as readAuth } from "@/lib/auth/store";
 import { needPin, pinFresh } from "@/lib/auth/devices";
 import { rateLimit, type LimitName } from "@/lib/rate-limit";
+import { sendCounterOtp } from "@/lib/elder/service";
 
 /** Money-moving or account-changing: needs the PIN confirmed on this device in the last 10 minutes. */
 function needsPin(a: Action): boolean {
@@ -136,8 +137,10 @@ export async function POST(req: Request) {
   const user = session?.uid ? (await readAuth()).users.find((u) => u.id === session.uid) : undefined;
   // paying a shop's QR from a shop you haven't joined yet opens your karné there first
   if (act.type === "payCheckout" && user?.customerId === act.customerId) {
-    await joinStore(storeId, { customerId: act.customerId, name: user.name, phone: user.phone }, "");
+    await joinStore(storeId, { ...user, customerId: act.customerId }, "");
   }
+  // only the server marks a karné as a Close Elder one (when the elder's caregiver account joins a shop)
+  if (act.type === "addCustomer" && act.accountType) act = { ...act, accountType: undefined };
   // one PIN for every shop: a PIN signature is checked against the account's PIN, then matched to this shop's karné
   if (act.type === "sign" && act.method === "pin" && user?.customerId && verifyPin(act.pin, user.pinHash, user.pinSalt)) {
     const karne = await customerWithPin(storeId, user.customerId);
@@ -145,5 +148,9 @@ export async function POST(req: Request) {
   }
 
   const res = await dispatch(storeId, act);
-  return Response.json(res.ok ? { ok: true, state: res.state } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers: noStore });
+  // a purchase on a Close Elder karné: text the 4-digit code to the elder's phone right away
+  const creditId = act.type === "addCredit" ? act.id : undefined;
+  const elderOtp = res.ok && creditId && res.state.entries.find((e) => e.id === creditId)?.status === "pending_elder_otp"
+    ? await sendCounterOtp(storeId, creditId) : undefined;
+  return Response.json(res.ok ? { ok: true, state: res.state, ...(elderOtp ? { elderOtp } : {}) } : { ok: false, error: res.error }, { status: res.ok ? 200 : 422, headers: noStore });
 }

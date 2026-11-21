@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     p.on("console", lambda m: errs.append(m.text[:160]) if m.type == "error" else None)
     p.on("framenavigated", lambda f: reqs.append(f.url) if f == p.main_frame else None)
     p.goto(BASE + "/login?lang=en"); p.wait_for_timeout(2500)
-    p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(600)
+    p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(600); p.get_by_role("button", name=re.compile("Personal Account")).click(); p.wait_for_timeout(400)
     if how == "email":
         p.get_by_role("button", name=re.compile("^Email")).click()
         p.get_by_placeholder(re.compile("example|email", re.I)).first.fill(f"test{stamp}@example.com")

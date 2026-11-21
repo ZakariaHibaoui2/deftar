@@ -17,7 +17,7 @@ with Server(port=3216, env={"DAFTER_ALLOW_SCREEN_CODES": "0", "EMAIL_DRY_RUN": "
     for w, h, tag in [(1280, 860, "desktop"), (390, 844, "phone")]:
         p = b.new_context(viewport={"width": w, "height": h}).new_page()
         p.goto(B + "/login?lang=en"); p.wait_for_timeout(2000)
-        p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(600)
+        p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(600); p.get_by_role("button", name=re.compile("Personal Account")).click(); p.wait_for_timeout(400)
         ok(p.locator("input[inputmode=email]").count() == 1, f"[{tag}] email is the default way to sign in")
         p.locator("input[inputmode=email]").fill("someone@example.test")
         p.get_by_role("button", name=re.compile("Send me a code")).click(); p.wait_for_timeout(1500)

@@ -25,12 +25,14 @@ export async function POST(req: Request) {
   const channel = detectChannel(b.data.contact);
   const target = channel ? normalizeTarget(channel, b.data.contact) : null;
   if (!channel || !target) return fail("Enter the customer's phone number or email");
-  const user = findByTarget(await read(), channel, target);
+  const all = await read();
+  // a Close Elder karné is also found by the elder's own (verified) phone
+  const user = findByTarget(all, channel, target) ?? (channel === "phone" ? all.users.find((u) => u.accountType === "CLOSE_ELDER" && u.elderPhone === target && u.elderPhoneVerifiedAt) : undefined);
   if (!user || !user.customerId || !(user.emailVerified || user.phoneVerified)) return fail("No Deftar customer with this phone or email. Ask them to sign up on Deftar first.", 404);
   if (user.id === session.uid) return fail("You can't add yourself as a customer", 422);
 
   const limit = Number(b.data.limit);
-  const r = await joinStore(storeId, { customerId: user.customerId, name: user.name, phone: user.phone }, "");
+  const r = await joinStore(storeId, { ...user, customerId: user.customerId }, "");
   if (!r.ok) return fail(r.error ?? "Couldn't add", 422);
   if (Number.isFinite(limit) && limit > 0) await dispatch(storeId, { type: "setLimit", customerId: user.customerId, limit });
   // tell the customer right away: email if they have one, otherwise a text message to their verified phone
@@ -46,5 +48,5 @@ export async function POST(req: Request) {
       void sendSms(user.phone, text.trim()).catch(() => {});
     }
   }
-  return json({ ok: true, customerId: user.customerId, name: user.name });
+  return json({ ok: true, customerId: user.customerId, name: user.accountType === "CLOSE_ELDER" && user.elderName ? user.elderName : user.name });
 }

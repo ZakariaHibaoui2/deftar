@@ -42,7 +42,7 @@ with Server(port=3234) as srv, sync_playwright() as pw:
     p.goto(B + "/login?lang=en", wait_until="commit"); p.wait_for_timeout(450)
     ok(splash(p), "a new launch plays it again")
     p.wait_for_timeout(2600)
-    p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(500)
+    p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(500); p.get_by_role("button", name=re.compile("Personal Account")).click(); p.wait_for_timeout(400)
     ok(p.get_by_text(re.compile("phone|Phone")).count() >= 1, "after the animation, sign-in works normally")
     ok(not errs, f"no page errors {errs[:2]}")
     b.close()

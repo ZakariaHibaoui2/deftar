@@ -150,6 +150,53 @@ export function renderSms(event: NotifyEvent, lang: NotifyLang, vars: Record<str
 
 export const renderOtpSms = (lang: NotifyLang, code: string) => fill(OTP.sms[lang], { code });
 
+/* ------------------------------------------------------------------ */
+/* Close Elder accounts                                                */
+/* ------------------------------------------------------------------ */
+/** Read aloud at the counter by an elder on a basic phone: shop, what was taken, total, the 4-digit code. */
+export const ELDER_SMS = {
+  counter: {
+    ar: "دفتر - {shop}: {items}. المجموع: {amount} درهم. الكود: {code}. عطيه غير إلا كنتي متافق.",
+    fr: "Deftar - {shop}: {items}. Total: {amount} DH. Code: {code}. Donnez ce code SEULEMENT si vous êtes d'accord.",
+    en: "Deftar - {shop}: {items}. Total: {amount} DH. Code: {code}. Give this code ONLY if you agree.",
+  },
+  /** sign-up: proves the elder's phone works and that the elder agrees */
+  verify: {
+    ar: "دفتر: {name}، الكود ديالك {code}. عطيه غير لواحد من العائلة اللي كيحل ليك الكارني. صالح 5 دقايق.",
+    fr: "Deftar: {name}, votre code est {code}. Donnez-le seulement au proche qui ouvre votre carnet. Valable 5 min.",
+    en: "Deftar: {name}, your code is {code}. Give it only to the relative opening your karné. Valid 5 min.",
+  },
+  /** to the caregiver once the elder confirmed a purchase (when the account has no email) */
+  caregiver: {
+    ar: "دفتر: {name} شرا ب{amount} درهم عند {shop} (تأكد بالكود). الكريدي دابا {balance} درهم. {link}",
+    fr: "Deftar: {name} a acheté {amount} DH chez {shop} (confirmé par code). Carnet: {balance} DH. {link}",
+    en: "Deftar: {name} bought {amount} DH at {shop} (confirmed by code). Karné: {balance} DH. {link}",
+  },
+} satisfies Record<string, Record<NotifyLang, string>>;
+
+/** Shortens one value with "…" (never below 4 characters) until the message fits. */
+function fitSms(tpl: string, vars: Record<string, string>, order: string[]): string {
+  let v = { ...vars };
+  for (const k of order) {
+    const over = [...fill(tpl, v)].length - SMS_MAX;
+    if (over <= 0) break;
+    const chars = [...(v[k] ?? "")];
+    if (chars.length <= 4) continue;
+    v = { ...v, [k]: chars.slice(0, Math.max(4, chars.length - over - 1)).join("") + "…" };
+  }
+  return [...fill(tpl, v)].slice(0, SMS_MAX).join("");
+}
+
+/** "Milk 1L x2, Bread" (plain "x": "×" would force the slower Unicode SMS encoding). */
+export const itemsSummary = (lines: { name: string; qty: number }[]) => lines.map((l) => (l.qty > 1 ? `${l.name} x${l.qty}` : l.name)).join(", ");
+
+/** The counter SMS: items are shortened first, then the shop name; the amount and the code are never cut. */
+export const renderElderCounterSms = (lang: NotifyLang, v: { shop: string; items: string; amount: string; code: string }) =>
+  fitSms(ELDER_SMS.counter[lang], v, ["items", "shop"]);
+export const renderElderVerifySms = (lang: NotifyLang, v: { name: string; code: string }) => fitSms(ELDER_SMS.verify[lang], v, ["name"]);
+export const renderCaregiverSms = (lang: NotifyLang, v: { name: string; amount: string; shop: string; balance: string; link: string }) =>
+  fitSms(ELDER_SMS.caregiver[lang], v, ["shop", "name", "link"]);
+
 /** The WhatsApp body as the customer will read it (stored in the log). */
 export function renderWhatsApp(event: NotifyEvent, lang: NotifyLang, vars: Record<string, string>): string {
   const c = MESSAGES[event];

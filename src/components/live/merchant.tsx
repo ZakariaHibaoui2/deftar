@@ -25,6 +25,7 @@ import { DeleteAccount } from "./delete-account";
 import { DemoCard } from "./demo-card";
 import { SecurityCard } from "./security-card";
 import { CheckoutQR } from "./checkout";
+import { ElderOtpPanel } from "./elder-otp";
 import { TransactionDatabase } from "./transactions";
 import { DotMatrix, fx, Mascot, SnowGlobe } from "./fx2";
 import { AutoRemind } from "./notify-settings";
@@ -65,7 +66,7 @@ function Merchant() {
       if (!first && prev !== e.status) {
         const who = tr(s.customers.find((c) => c.id === e.customerId)?.name.split(" ")[0] ?? "Customer");
         if (e.kind === "credit" && prev === "pending" && e.status === "signed") { toast(tr("{v0} signed {v1} ✓", { v0: who, v1: dhs(e.amount) }), "ok"); fx.burst("success"); fx.react("happy"); }
-        if (e.kind === "credit" && e.status === "rejected") { toast(tr("{v0} refused a {v1} line", { v0: who, v1: dhs(e.amount) }), "warn"); fx.react("sad"); }
+        if (e.kind === "credit" && e.status === "rejected" && prev !== "pending_elder_otp") { toast(tr("{v0} refused a {v1} line", { v0: who, v1: dhs(e.amount) }), "warn"); fx.react("sad"); }
         if (e.kind === "payment" && prev === undefined && e.source !== "cash") { toast(tr("{v0} paid {v1} by {v2}", { v0: who, v1: dhs(e.amount), v2: e.source.toUpperCase() }), "ok"); fx.burst("coins"); fx.react("happy"); }
       }
       seen.current.set(e.id, e.status);
@@ -286,6 +287,8 @@ export function StatusChip({ e }: { e: Entry }) {
     rejected: { t: "Refused", c: "text-stamp-deep", i: <X className="size-3" /> },
     settled: { t: "Settled", c: "text-mint-deep", i: <Check className="size-3" /> },
     queued: { t: "Offline · queued", c: "text-ink-soft", i: <Clock className="size-3" /> },
+    pending_elder_otp: { t: "Waiting for the elder's SMS code", c: "text-saffron-deep", i: <LoaderCircle className="size-3 animate-spin" /> },
+    expired: { t: "Expired", c: "text-stamp-deep", i: <X className="size-3" /> },
   };
   const m = map[e.status];
   return <span className={cn("mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium", m.c)}>{m.i}{tr(m.t)}</span>;
@@ -521,10 +524,15 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
   const over = !!c && total > headroom + 0.001;
 
   const sending = useAction();
+  // a Close Elder karné: the purchase waits for the 4-digit code the elder got by SMS
+  const [elderEntry, setElderEntry] = useState<string | null>(null);
+  const elder = c?.accountType === "CLOSE_ELDER";
   const submit = async () => {
     if (!c || !lines.length) return;
     let r: Awaited<ReturnType<typeof live.send>> = { ok: false };
-    await sending.run(async () => { r = await live.send({ type: "addCredit", id: newId("e"), customerId: c.id, amount: total, lines, source: "manual" }); return r.ok; });
+    const id = newId("e");
+    await sending.run(async () => { r = await live.send({ type: "addCredit", id, customerId: c.id, amount: total, lines, source: "manual" }); return r.ok; });
+    if (r.ok && elder) { setElderEntry(id); return; }
     if (r.ok) {
       toast(live.offline ? tr("Saved offline. {v0} signs when you're back online.", { v0: c.name.split(" ")[0] }) : tr("Receipt sent to {v0} to co-sign", { v0: c.name.split(" ")[0] }), "ok");
       fx.burst("success"); fx.react("happy", tr("Sent! Waiting for the signature."));
@@ -541,6 +549,16 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
   };
 
   if (checkout) return <Sheet open={open} onClose={onClose} title={tr("Scan and pay this basket")}><CheckoutQR initial={checkout} onNew={() => { setCheckout(null); setLines([]); }} /></Sheet>;
+  if (elderEntry && c) return (
+    // closing the sheet leaves the purchase waiting: it expires by itself when the code runs out
+    <Sheet open={open} onClose={() => { setElderEntry(null); onClose(); }} title={tr("Elder's SMS code")}>
+      <ElderOtpPanel entryId={elderEntry} elderName={c.name} total={dhs(total)} onDone={(confirmed) => {
+        if (confirmed) toast(tr("Confirmed by {v0}", { v0: c.name }), "ok");
+        setElderEntry(null);
+        if (confirmed) onClose();
+      }} />
+    </Sheet>
+  );
 
   return (
     <Sheet open={open} onClose={onClose} title={tr(purchase ? "Instant checkout" : "Add to the karné")} wide>
@@ -553,7 +571,7 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
           {purchase && <button onClick={() => setCustomerId(undefined)} aria-pressed={!customerId} className={cn("flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2.5 text-start text-[13px] font-medium", !customerId ? "border-mint/50 bg-mint-soft text-mint-deep" : "border-white/[0.06]")}><QrCode className="size-5" />{tr("Any customer can scan")}</button>}
           {s.customers.filter((x) => `${x.name} ${tr(x.name)} ${x.phone}`.toLowerCase().includes(search.toLowerCase())).map((x) => (
             <button key={x.id} aria-label={`${initials(x.name)} ${tr(x.name.split(" ")[0] === "Mme" ? x.name : x.name.split(" ")[0])}`} aria-pressed={customerId === x.id} onClick={() => { setCustomerId(x.id); fx.react("idle"); }} className={cn("press flex min-h-[58px] items-center gap-3 rounded-xl border px-2.5 py-2 text-start text-[13px] font-semibold transition-colors", customerId === x.id ? "border-majorelle-bright bg-majorelle/30 text-white" : "border-white/[0.06] bg-white/[0.025]")}>
-              <Avatar short={initials(x.name)} hue={x.hue} size={32} /><span className="min-w-0 flex-1"><span className="block truncate">{tr(x.name)}</span><span className="tnum mt-0.5 block text-[11px] font-normal text-ink-soft">{money(balanceOf(s, x.id))}</span></span>{customerId === x.id && <Check className="size-4 text-mint" />}
+              <Avatar short={initials(x.name)} hue={x.hue} size={32} /><span className="min-w-0 flex-1"><span className="block truncate">{tr(x.name)}</span><span className="tnum mt-0.5 block text-[11px] font-normal text-ink-soft">{money(balanceOf(s, x.id))}{x.accountType === "CLOSE_ELDER" ? <> · <span className="font-semibold text-saffron-deep">{tr("Elder · SMS code")}</span></> : null}</span></span>{customerId === x.id && <Check className="size-4 text-mint" />}
             </button>))}
           {search && !s.customers.some((x) => `${x.name} ${tr(x.name)} ${x.phone}`.toLowerCase().includes(search.toLowerCase())) && <p className="p-4 text-[13px] text-ink-soft">{tr("No customers found")}</p>}
         </div>
@@ -603,9 +621,9 @@ function AddCreditSheet({ s, open, preset, instant, onClose }: { s: LiveState; o
         </div>
         <ActionButton action={sending} onClick={purchase ? generate : submit} disabled={(!purchase && (!c || over)) || !lines.length || busy}
           icon={busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4 rtl:-scale-x-100" />} doneLabel={tr("Sent for signature")}>
-          {purchase ? tr("Generate payment QR") : c && lines.length ? tr("Send {v0} to {v1} to sign", { v0: dhs(total), v1: tr(c.name.split(" ")[0]) }) : tr("Pick a customer and items")}
+          {purchase ? tr("Generate payment QR") : c && lines.length && elder ? tr("Text {v0} the code for {v1}", { v0: tr(c.name.split(" ")[0]), v1: dhs(total) }) : c && lines.length ? tr("Send {v0} to {v1} to sign", { v0: dhs(total), v1: tr(c.name.split(" ")[0]) }) : tr("Pick a customer and items")}
         </ActionButton>
-        <p className="mt-2 text-center text-[12px] text-ink-soft">{purchase ? tr("A new QR for this basket. Valid for 10 minutes. Paid only once.") : <>{c ? tr(c.name.split(" ")[0]) : tr("The customer")} {tr("sees this exact receipt and must approve it.")}</>}</p>
+        <p className="mt-2 text-center text-[12px] text-ink-soft">{purchase ? tr("A new QR for this basket. Valid for 10 minutes. Paid only once.") : elder ? tr("Elder's karné: they get a 4-digit SMS code and read it to you. Nothing counts until you type it.") : <>{c ? tr(c.name.split(" ")[0]) : tr("The customer")} {tr("sees this exact receipt and must approve it.")}</>}</p>
       </div>
     </Sheet>
   );

@@ -4,7 +4,7 @@ import { digitsOnly } from "@/lib/digits";
 import { useT, LangSwitch, useLang } from "@/lib/i18n";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, BadgeCheck, CircleCheck, FileText, Fingerprint, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, Upload, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, CircleCheck, FileText, Fingerprint, HeartHandshake, KeyRound, LoaderCircle, Lock, Mail, MessageSquareText, ShieldCheck, Smartphone, Sparkles, Store, Upload, UserRound, X } from "lucide-react";
 import { DOC_ACCEPT, DOC_INFO, DOC_KINDS, DOC_MAX_BYTES, type DocKind } from "@/lib/shop-docs/kinds";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -19,9 +19,10 @@ import { fingerprintAvailable, registerFingerprint, savedPasskeys, signInWithFin
 import { ClickFxLayer, Companion, DotMatrix, fx, Mascot, Symbiote, type MascotMood } from "./fx2";
 import { LoopVideo, MEDIA } from "./media";
 import { markLaunched, SplashScreen } from "./launch-splash";
+import { OtpInput4, SmsPreview } from "./elder-otp";
 
 type Role = "customer" | "shop" | "admin";
-type Step = "roles" | "docs" | "enter" | "code" | "profile" | "pin" | "newpin" | "open-shop" | "admin" | "fp-offer";
+type Step = "roles" | "kind" | "elder" | "elder-code" | "docs" | "enter" | "code" | "profile" | "pin" | "newpin" | "open-shop" | "admin" | "fp-offer";
 const ease = [0.16, 1, 0.3, 1] as const;
 
 /** kept for older imports; sessions now live in a secure server cookie */
@@ -79,6 +80,13 @@ export function AppEntry() {
 const ROLES: { id: Role; title: string; sub: string; icon: typeof Store; hero: string; ink: string }[] = [
   { id: "customer", title: "I'm a customer", sub: "My tab, receipts, wallet and cards", icon: UserRound, hero: "hero-majorelle", ink: "text-white" },
   { id: "shop", title: "I run a shop", sub: "Record credit, collect, get financing", icon: Store, hero: "hero-saffron", ink: "text-[#2a1200]" },
+];
+
+/** After "I'm a customer": my own karné, or the karné of an elderly parent / relative I manage and pay. */
+type Kind = "personal" | "elder";
+const KINDS: { id: Kind; title: string; sub: string; icon: typeof Store; hero: string; ink: string }[] = [
+  { id: "personal", title: "Personal Account", sub: "My own karné, wallet, and receipts", icon: UserRound, hero: "hero-majorelle", ink: "text-white" },
+  { id: "elder", title: "Close Elder Account", sub: "Manage & pay the karné for an elderly parent or relative", icon: HeartHandshake, hero: "hero-saffron", ink: "text-[#2a1200]" },
 ];
 
 /** "Not now" for fingerprint, remembered per account on this phone ("*" = never ask, used by tests). */
@@ -151,6 +159,16 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   // optional legal documents (shop owners): picked before sign-in, uploaded once the shop exists
   const [docs, setDocs] = useState<Partial<Record<DocKind, DocPick>>>({});
   const [docsDest, setDocsDest] = useState<string | null>(null);
+  // Close Elder account: the elder's phone is checked first (4-digit SMS), then the caregiver signs up as usual
+  const [kind, setKind] = useState<Kind>("personal");
+  const [elderName, setElderName] = useState("");
+  const [elderPhone, setElderPhone] = useState("");
+  const [elderCode, setElderCode] = useState("");
+  const [elderSentTo, setElderSentTo] = useState("");
+  const [elderSentAt, setElderSentAt] = useState(0);
+  const [elderPreview, setElderPreview] = useState<{ to: string; message: string } | null>(null);
+  const [elderToken, setElderToken] = useState("");
+  const [relationship, setRelationship] = useState("");
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -261,6 +279,8 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     const r = await api<{ isNew: boolean; signupToken?: string; needPin?: boolean; resetToken?: string }>("/api/auth/verify", { channel, target, code: c });
     if (!r.ok) { setCode(""); return fail(r.error ?? "Wrong code"); }
     if (r.isNew) { setSignupToken(r.signupToken ?? ""); setStep("profile"); setBusy(false); return; }
+    // one account per phone / email: the elder's karné needs a contact that has no Deftar account yet
+    if (kind === "elder" && elderToken) { setCode(""); setStep("enter"); return fail("This phone or email already has a Deftar account. Use another one of yours for the elder's karné (your email if you signed up with your phone, or the other way round)."); }
     // existing account + code not really delivered: also prove it's you with your PIN
     if (r.needPin) { setPin(""); setStep("pin"); setBusy(false); return; }
     if (resetting && r.resetToken) { setResetToken(r.resetToken); setPin(""); setStep("newpin"); setBusy(false); return; }
@@ -277,9 +297,23 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
   };
   const signup = async () => {
     setBusy(true); setErr("");
-    const r = await api("/api/auth/signup", { signupToken, name, pin, role: role === "shop" ? "shop" : "customer", lang });
+    const elder = kind === "elder" && role === "customer";
+    const r = await api("/api/auth/signup", { signupToken, name, pin, role: role === "shop" ? "shop" : "customer", lang, ...(elder ? { elderToken, relationship } : {}) });
     if (!r.ok) return fail(r.error);
     signedIn();
+  };
+  const sendElderCode = async () => {
+    setBusy(true); setErr("");
+    const r = await api<{ sentTo: string; preview?: { to: string; message: string } }>("/api/auth/elder/start", { phone: elderPhone, name: elderName, lang });
+    if (!r.ok) return fail(r.error);
+    setElderSentTo(r.sentTo); setElderSentAt(Date.now()); setElderPreview(r.preview ?? null); setElderCode(""); setStep("elder-code"); setBusy(false);
+  };
+  const verifyElderCode = async (c: string) => {
+    setBusy(true); setErr("");
+    const r = await api<{ elderToken: string }>("/api/auth/elder/verify", { phone: elderPhone, name: elderName, code: c });
+    if (!r.ok) { setElderCode(""); return fail(r.error ?? "Wrong code"); }
+    // the elder said yes: now the caregiver's own phone or email
+    setElderToken(r.elderToken); setChannel("email"); setTarget(""); setStep("enter"); setBusy(false); fx.burst("success"); fx.react("happy");
   };
   const pinLogin = async (p: string) => {
     setBusy(true); setErr("");
@@ -300,7 +334,10 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     if (step === "code" || step === "pin" || step === "newpin") { setResetting(false); setStep("enter"); }
     else if (step === "profile") setStep("enter");
     else if (step === "enter" && role === "shop" && !docsSent()) setStep("docs");
-    else { setStep("roles"); setRole(null); }
+    else if (step === "elder-code") { setElderCode(""); setStep("elder"); }
+    else if (step === "enter" && role === "customer" && kind === "elder") { setElderToken(""); setStep("elder"); }
+    else if ((step === "enter" || step === "elder") && role === "customer") { setElderToken(""); setStep("kind"); }
+    else { setStep("roles"); setRole(null); setKind("personal"); setElderToken(""); }
   };
   // live check: the button only wakes up for a real Moroccan mobile (06 / 07, +212) or a real email
   const check = channel === "email" ? checkEmail(target) : checkPhone(target);
@@ -313,6 +350,9 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
     : busy ? tr("One moment…")
     : ({
       roles: tr("Salam! I'm Dafti, your karné. Who are you today?"),
+      kind: tr("Your own karné, or one you run for an elder in your family?"),
+      elder: tr("First the elder's phone: a basic phone is enough."),
+      "elder-code": tr("Ask the elder to read you the 4 digits."),
       enter: tr("Your number stays private. I only send a code."),
       code: tr("Check your messages: 6 digits."),
       profile: tr("Nice to meet you! Pick a name and a secret PIN."),
@@ -403,7 +443,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     <ul className="mt-5 grid gap-3">
                       {ROLES.map((r, i) => (
                         <motion.li key={r.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 + i * 0.06, duration: 0.45, ease }}>
-                          <button onClick={() => { setRole(r.id); setStep(r.id === "shop" && !docsSent() ? "docs" : "enter"); setErr(""); fx.react("happy"); }}
+                          <button onClick={() => { setRole(r.id); setStep(r.id === "shop" && !docsSent() ? "docs" : r.id === "customer" ? "kind" : "enter"); setErr(""); fx.react("happy"); }}
                             className={cn("press group relative flex w-full items-center gap-4 overflow-hidden rounded-[24px] p-4 text-start shadow-[0_22px_44px_-26px_rgb(0_0_0/0.9),inset_0_1px_0_rgb(255_255_255/0.25)]", r.hero, r.ink)}>
                             <span aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.12]" />
                             <span className="relative grid size-14 shrink-0 place-items-center rounded-2xl bg-white/20 shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] backdrop-blur transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105"><r.icon className="size-7" /></span>
@@ -417,6 +457,60 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                       <span className="flex items-center gap-1.5"><Lock className="size-3.5" />{tr("Secured by one-time codes and your PIN")}</span>
                       <button onClick={() => { setRole("admin"); setStep("admin"); setErr(""); }} className="shrink-0 font-semibold text-ink-soft underline-offset-4 hover:text-ink hover:underline">{tr("Admin console")}</button>
                     </div>
+                  </>
+                )}
+
+                {step === "kind" && (
+                  <>
+                    <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.045em]">{tr("Whose karné is it?")}</h1>
+                    <p className="mt-1 text-[15px] text-ink-soft">{tr("Choose the kind of customer account.")}</p>
+                    <ul className="mt-5 grid gap-3">
+                      {KINDS.map((k, i) => (
+                        <motion.li key={k.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 + i * 0.06, duration: 0.45, ease }}>
+                          <button data-kind={k.id} onClick={() => { setKind(k.id); setElderToken(""); setStep(k.id === "elder" ? "elder" : "enter"); setErr(""); fx.react("happy"); }}
+                            className={cn("press group relative flex w-full items-center gap-4 overflow-hidden rounded-[24px] p-4 text-start shadow-[0_22px_44px_-26px_rgb(0_0_0/0.9),inset_0_1px_0_rgb(255_255_255/0.25)]", k.hero, k.ink)}>
+                            <span aria-hidden className="zellige pointer-events-none absolute inset-0 opacity-[0.12]" />
+                            <span className="relative grid size-14 shrink-0 place-items-center rounded-2xl bg-white/20 shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] backdrop-blur transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105"><k.icon className="size-7" /></span>
+                            <span className="relative flex-1"><span className="block text-[17px] font-semibold">{tr(k.title)}</span><span className="block text-[13px] opacity-80">{tr(k.sub)}</span></span>
+                            <ArrowRight className="relative size-5 opacity-80 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
+                          </button>
+                        </motion.li>
+                      ))}
+                    </ul>
+                    <p className="mt-4 flex items-start gap-1.5 text-[12.5px] text-ink-soft"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" />{tr("For an elder's karné, every purchase is confirmed at the counter with a code texted to the elder's phone.")}</p>
+                  </>
+                )}
+
+                {step === "elder" && (
+                  <>
+                    <span className="hero-saffron grid size-14 place-items-center rounded-2xl text-[#2a1200] shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]"><HeartHandshake className="size-7" /></span>
+                    <h1 className="mt-4 text-[28px] font-semibold leading-tight tracking-[-0.045em]">{tr("The elder's details")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Step 1 of 2. We text a 4-digit code to the elder's phone to check it works and that they agree.")}</p>
+                    <label className="mt-5 block"><span className="text-[13px] font-medium text-ink-soft">{tr("Elder's name or nickname")}</span>
+                      <input className={cn(inputCls, "mt-1.5")} placeholder={tr("e.g. Hajj Ahmed")} value={elderName} onChange={(e) => { setElderName(e.target.value); setErr(""); }} maxLength={40} autoFocus /></label>
+                    <label className="mt-3 block">
+                      <span className="text-[13px] font-medium text-ink-soft">{tr("Elder's mobile number")}</span>
+                      <div className="mt-1.5 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 transition-shadow focus-within:border-majorelle-bright/70 focus-within:ring-4 focus-within:ring-majorelle/25">
+                        <span dir="ltr" className="shrink-0 text-[16px] font-semibold text-ink-soft">🇲🇦 +212</span>
+                        <input dir="ltr" value={elderPhone} onChange={(e) => { setElderPhone(e.target.value); setErr(""); }} inputMode="tel" autoComplete="off" placeholder="6 / 7 12 34 56 78" className="w-full min-w-0 bg-transparent py-3.5 text-[17px] outline-none placeholder:text-ink-soft/50 rtl:text-end" onKeyDown={(e) => e.key === "Enter" && elderName.trim().length >= 2 && checkPhone(elderPhone).state === "ok" && sendElderCode()} />
+                      </div>
+                    </label>
+                    {!err && <FieldHint check={checkPhone(elderPhone)} />}
+                    <p className="mt-2 text-[12.5px] text-ink-soft">{tr("A basic button phone is enough. At the shop, the elder reads the code from the SMS to approve each purchase.")}</p>
+                    {err && <ErrLine text={tr(err)} />}
+                    <PrimaryButton className="mt-4" disabled={elderName.trim().length < 2 || checkPhone(elderPhone).state !== "ok" || busy} onClick={sendElderCode}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <MessageSquareText className="size-4" />}{tr("Text the code to the elder")}</PrimaryButton>
+                  </>
+                )}
+
+                {step === "elder-code" && (
+                  <>
+                    <h1 className="text-[28px] font-semibold tracking-[-0.045em]">{tr("Enter the elder's code")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr("Sent by SMS to")} <b dir="ltr" className="text-ink">{elderSentTo}</b>{tr(". Valid 5 minutes, 3 tries.")}</p>
+                    <Countdown from={elderSentAt} />
+                    {elderPreview && <SmsPreview p={elderPreview} />}
+                    <OtpInput4 value={elderCode} onChange={(v) => { setElderCode(v); setErr(""); if (v.length === 4 && !busy) verifyElderCode(v); }} disabled={busy} label={tr("Elder's 4-digit code")} />
+                    {err && <ErrLine text={tr(err)} center />}
+                    <button onClick={sendElderCode} disabled={busy} className="press mt-5 w-full text-center text-[14px] font-semibold text-majorelle-bright disabled:opacity-40">{tr("Send a new code")}</button>
                   </>
                 )}
 
@@ -464,8 +558,9 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
 
                 {step === "enter" && (
                   <>
-                    <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.045em]">{tr("Sign in or create an account")}</h1>
-                    <p className="mt-1 text-[14px] text-ink-soft">{tr("We send a one-time code to confirm it's really you.")}</p>
+                    {kind === "elder" && elderToken && <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#5cf0c8]/10 px-3 py-2 text-[13px] font-semibold text-[#5cf0c8]"><CircleCheck className="size-4 shrink-0" />{tr("{v0}'s phone is verified", { v0: elderName.trim() })}</p>}
+                    <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.045em]">{tr(kind === "elder" && elderToken ? "Now you, the caregiver" : "Sign in or create an account")}</h1>
+                    <p className="mt-1 text-[14px] text-ink-soft">{tr(kind === "elder" && elderToken ? "Step 2 of 2. Your own phone or Gmail: receipts and alerts for the elder's karné come to you." : "We send a one-time code to confirm it's really you.")}</p>
                     <div className="relative mt-5 grid grid-cols-2 rounded-2xl bg-white/[0.06] p-1 text-[14px] font-semibold">
                       {(["email", "phone"] as const).map((c) => (
                         <button key={c} onClick={() => { setChannel(c); setTarget(""); setErr(""); }} className={cn("relative flex items-center justify-center gap-2 rounded-xl py-2.5 transition-colors", channel === c ? "text-white" : "text-ink-soft")}>
@@ -484,7 +579,7 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
                     {!err && <FieldHint check={check} />}
                     {err && <ErrLine text={tr(err)} />}
                     <PrimaryButton className="mt-4" disabled={!valid || busy} onClick={sendCode}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowRight className="size-4 rtl:rotate-180" />}{tr("Send me a code")}</PrimaryButton>
-                    <button disabled={!valid} onClick={() => { setStep("pin"); setPin(""); setErr(""); }} className="press mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[14px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40"><KeyRound className="size-4" />{tr("I already have a PIN")}</button>
+                    {!(kind === "elder" && elderToken) && <button disabled={!valid} onClick={() => { setStep("pin"); setPin(""); setErr(""); }} className="press mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[14px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40"><KeyRound className="size-4" />{tr("I already have a PIN")}</button>}
                   </>
                 )}
 
@@ -502,9 +597,10 @@ export function LoginPage({ me }: { me?: Me | null } = {}) {
 
                 {step === "profile" && (
                   <>
-                    <h1 className="text-[28px] font-semibold tracking-[-0.045em]">{tr("Create your account")}</h1>
+                    <h1 className="text-[28px] font-semibold tracking-[-0.045em]">{tr(kind === "elder" && elderToken ? "Create the elder's karné" : "Create your account")}</h1>
                     <p className="mt-1 text-[14px] text-ink-soft">{tr("Verified ✓ {v0}. Choose your name and a 4-digit PIN.", { v0: sentTo })}</p>
                     <input className={cn(inputCls, "mt-5")} placeholder={tr("Your full name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                    {kind === "elder" && elderToken && <input className={cn(inputCls, "mt-3")} placeholder={tr("Your relationship to {v0} (optional, e.g. son)", { v0: elderName.trim() })} value={relationship} onChange={(e) => setRelationship(e.target.value)} maxLength={30} />}
                     <p className="mt-5 text-[13px] font-medium text-ink-soft">{tr("Your PIN (to sign in and approve receipts)")}</p>
                     <PinPad value={pin} onChange={(v) => { setPin(v); setErr(""); }} />
                     {err && <ErrLine text={tr(err)} center />}

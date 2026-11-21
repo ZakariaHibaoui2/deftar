@@ -117,7 +117,13 @@ export function Receipt({ s, e, compact }: { s: LiveState; e: Entry; compact?: b
           <div className="flex items-center gap-3 rounded-b-[22px] bg-paper-3/70 px-4 py-3">
             <RealQR value={`dafter-receipt:${e.id}:${code}`} size={56} className="shrink-0" />
             <div className="min-w-0 text-[12px]">
-              {e.status === "signed" ? (
+              {e.status === "signed" && e.confirmedBy === "ELDER_SMS_OTP" ? (
+                <p className="flex items-center gap-1 font-semibold text-mint-deep"><BadgeCheck className="size-4" /> {t("Confirmed with the elder's SMS code")}{e.signedAt ? <> · {ltr(time(e.signedAt))}</> : null}</p>
+              ) : e.status === "pending_elder_otp" ? (
+                <p className="flex items-center gap-1 font-semibold text-saffron-deep"><Clock className="size-4" /> {t("Waiting for the elder's SMS code")}</p>
+              ) : e.status === "expired" ? (
+                <p className="flex items-center gap-1 font-semibold text-stamp-deep"><X className="size-4" /> {t("Not added: the elder's code was not given in time")}</p>
+              ) : e.status === "signed" ? (
                 <p className="flex items-center gap-1 font-semibold text-mint-deep"><BadgeCheck className="size-4" /> {e.signedAt ? t("Co-signed by {method} at {time}", { method: t(String(e.signedWith)), time: ltr(time(e.signedAt)) }) : t("Co-signed by {method}", { method: t(String(e.signedWith)) })}</p>
               ) : e.status === "rejected" ? (
                 <p className="flex items-center gap-1 font-semibold text-stamp-deep"><X className="size-4" /> {t("Refused by the customer")}</p>

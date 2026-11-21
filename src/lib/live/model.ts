@@ -68,6 +68,8 @@ export type Customer = {
   family?: string[];
   /** who may see this customer's Deftar Pass, for how long (Law 09-08: explicit, time-boxed, revocable) */
   grants?: Grant[];
+  /** a Close Elder karné: run by a caregiver's account; each credit needs the elder's SMS code at the counter */
+  accountType?: "CLOSE_ELDER";
 };
 export type Grant = { id: string; lender: string; scope: "score" | "score+totals"; at: number; until: number; revokedAt?: number };
 
@@ -80,10 +82,15 @@ export type Entry = {
   /** itemised receipt: what was actually taken, so the customer can check before signing */
   lines?: ReceiptLine[];
   source: "manual" | PayMethod;
-  status: "pending" | "signed" | "rejected" | "settled" | "queued";
+  /** pending_elder_otp: a Close Elder purchase waiting for the elder's SMS code (not on the balance, not in the audit chain) */
+  status: "pending" | "signed" | "rejected" | "settled" | "queued" | "pending_elder_otp" | "expired";
   createdAt: number;
   signedWith?: SignMethod;
   signedAt?: number;
+  /** a Close Elder purchase finalized with the code the elder read aloud at the counter */
+  confirmedBy?: "ELDER_SMS_OTP";
+  /** when a Close Elder purchase was refused or its code expired */
+  closedAt?: number;
   offline?: boolean;
   /** An immediate purchase, separate from repayment of an existing credit tab. */
   checkoutId?: string;
@@ -154,7 +161,10 @@ export type Action =
   | { type: "grantConsent"; id: string; customerId: string; lender: string; scope: Grant["scope"]; hours: number }
   | { type: "revokeConsent"; customerId: string; grantId: string }
   | { type: "sync" } // settles queued offline payments
-  | { type: "addCustomer"; id: string; name: string; phone: string; limit: number; pin: string }
+  | { type: "addCustomer"; id: string; name: string; phone: string; limit: number; pin: string; accountType?: "CLOSE_ELDER" }
+  /** server only: the elder's SMS code was right (seals the purchase), or it expired / was refused */
+  | { type: "confirmElderOtp"; entryId: string }
+  | { type: "closeElderOtp"; entryId: string; status: "expired" | "rejected" }
   | { type: "setLimit"; customerId: string; limit: number }
   | { type: "setCustomerPin"; customerId: string; pin: string } // server only (PIN reset)
   | { type: "anonymizeCustomer"; customerId: string } // server only (account deleted)
@@ -231,6 +241,14 @@ export function balanceOf(s: LiveState, customerId: string): number {
 export function pendingOf(s: LiveState, customerId: string): Entry[] {
   return s.entries.filter((x) => x.customerId === customerId && x.kind === "credit" && x.status === "pending");
 }
+
+/** Close Elder purchases waiting for the elder's SMS code at the counter */
+export function elderPendingOf(s: LiveState, customerId: string): Entry[] {
+  return s.entries.filter((x) => x.customerId === customerId && x.kind === "credit" && x.status === "pending_elder_otp");
+}
+
+/** A line goes into the SHA-256 audit chain once it is decided: a purchase still waiting for the elder's code is not sealed yet. */
+export const chainable = (e: Pick<Entry, "status">) => e.status !== "pending_elder_otp";
 
 export function oldestOpenDays(s: LiveState, customerId: string, now: number): number {
   if (balanceOf(s, customerId) <= 0) return 0;
@@ -395,12 +413,31 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
       const amt = lines?.length ? linesTotal(lines) : a.amount;
       if (!money(amt)) return fail(s, "Enter an amount above 0");
       if (s.entries.some((x) => x.id === a.id)) return ok(s);
+      const elder = c.accountType === "CLOSE_ELDER";
+      if (elder && a.offline) return fail(s, "An elder's purchase needs a connection: the elder confirms it with an SMS code");
       const amount = round2(amt);
-      const exposure = balanceOf(s, c.id) + pendingOf(s, c.id).reduce((t, x) => t + x.amount, 0);
+      const exposure = balanceOf(s, c.id) + pendingOf(s, c.id).reduce((t, x) => t + x.amount, 0) + elderPendingOf(s, c.id).reduce((t, x) => t + x.amount, 0);
       if (exposure + amount > c.limit) return fail(s, `Over ${c.name.split(" ")[0]}'s limit of ${c.limit} DH`);
       const items = a.items?.trim() || (lines?.length ? lines.map((l) => (l.qty > 1 ? `${l.name} ×${l.qty}` : l.name)).join(", ") : undefined);
-      const entry: Entry = { id: a.id, customerId: c.id, kind: "credit", amount, items, lines: lines?.length ? lines : undefined, source: a.source, status: "pending", createdAt: now, offline: a.offline };
+      const entry: Entry = { id: a.id, customerId: c.id, kind: "credit", amount, items, lines: lines?.length ? lines : undefined, source: a.source, status: elder ? "pending_elder_otp" : "pending", createdAt: now, offline: a.offline };
       return ok({ ...s, entries: [entry, ...s.entries] });
+    }
+
+    case "confirmElderOtp": {
+      const entry = s.entries.find((x) => x.id === a.entryId);
+      if (!entry || entry.kind !== "credit") return fail(s, "Entry not found");
+      if (entry.status === "signed" && entry.confirmedBy === "ELDER_SMS_OTP") return ok(s);
+      if (entry.status !== "pending_elder_otp") return fail(s, "This purchase can no longer be confirmed");
+      return ok({ ...s, entries: s.entries.map((x) => (x.id === entry.id ? { ...x, status: "signed", signedWith: "sms", signedAt: now, confirmedBy: "ELDER_SMS_OTP" } : x)) });
+    }
+
+    case "closeElderOtp": {
+      const entry = s.entries.find((x) => x.id === a.entryId);
+      if (!entry || entry.kind !== "credit") return fail(s, "Entry not found");
+      if (entry.status === a.status) return ok(s);
+      if (entry.status !== "pending_elder_otp") return fail(s, "This purchase can no longer be confirmed");
+      if (a.status !== "expired" && a.status !== "rejected") return fail(s, "Invalid action");
+      return ok({ ...s, entries: s.entries.map((x) => (x.id === entry.id ? { ...x, status: a.status, closedAt: now } : x)) });
     }
 
     case "sign": {
@@ -473,7 +510,7 @@ export function applyAction(s: LiveState, a: Action, now: number): ApplyResult {
       if (!money(a.limit)) return fail(s, "Set a credit limit");
       if (s.customers.some((x) => x.id === a.id)) return ok(s);
       const hue = (s.customers.length * 67 + 40) % 360;
-      return ok({ ...s, customers: [...s.customers, { id: a.id, name, phone: a.phone || "—", hue, limit: round2(a.limit), since: "2026", pin: a.pin, wallet: 0 }] });
+      return ok({ ...s, customers: [...s.customers, { id: a.id, name, phone: a.phone || "—", hue, limit: round2(a.limit), since: "2026", pin: a.pin, wallet: 0, ...(a.accountType === "CLOSE_ELDER" ? { accountType: a.accountType } : {}) }] });
     }
 
     case "setLimit": {

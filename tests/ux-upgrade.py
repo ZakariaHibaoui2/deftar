@@ -21,7 +21,7 @@ with Server(port=3235) as srv, sync_playwright() as pw:
     ctx = b.new_context(**phone); p = ctx.new_page(); p.on("pageerror", lambda e: errs.append(str(e)))
     ctx.add_init_script("try { sessionStorage.setItem('dafter-launched', '1') } catch (e) {}")
     p.goto(B + "/login?lang=en"); p.wait_for_timeout(1500)
-    p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(500)
+    p.get_by_role("button", name=re.compile("I'm a customer")).click(); p.wait_for_timeout(500); p.get_by_role("button", name=re.compile("Personal Account")).click(); p.wait_for_timeout(400)
     p.get_by_role("button", name=re.compile("^Phone")).click(); p.wait_for_timeout(300)
     field = p.locator("input[inputmode=tel]")
     send = p.get_by_role("button", name="Send me a code")

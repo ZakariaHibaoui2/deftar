@@ -45,6 +45,8 @@ def sign_up(page, base, role, phone, name, pin="2580", lang="en", email=None, fi
     page.context.add_init_script("try { sessionStorage.setItem('dafter-launched', '1') } catch (e) {}")
     page.goto(f"{base}/login?lang={lang}"); page.wait_for_timeout(2200)
     page.get_by_role("button", name=re.compile("I'm a customer" if role == "customer" else "I run a shop")).click(); page.wait_for_timeout(500)
+    if role == "customer":  # then the account type: a personal karné (Close Elder accounts: tests/elder-account.py)
+        page.get_by_role("button", name=re.compile("Personal Account")).click(); page.wait_for_timeout(400)
     if role == "shop":
         skip = page.get_by_role("button", name=re.compile("Skip for now"))
         if skip.count():

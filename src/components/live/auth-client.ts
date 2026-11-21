@@ -5,7 +5,7 @@ import { confirmLogout } from "./confirm-logout";
 import { useCallback, useEffect, useState } from "react";
 
 export type Card = { id: string; brand: "visa" | "mastercard" | "cmi" | "other"; last4: string; exp: string; holder: string; addedAt?: number };
-export type PublicUser = { id: string; name: string; email?: string; phone?: string; emailVerified: boolean; phoneVerified: boolean; customerId: string; cards: Card[]; hasPin: boolean };
+export type PublicUser = { id: string; name: string; email?: string; phone?: string; emailVerified: boolean; phoneVerified: boolean; customerId: string; cards: Card[]; hasPin: boolean; accountType?: "PERSONAL" | "CLOSE_ELDER"; elderName?: string };
 export type Preview = { channel: "sms" | "email"; to: string; message: string; code: string };
 /** One of the customer's shops: their karné there and the balance they owe that shop. */
 export type MyStore = { id: string; name: string; city: string; balance: number; limit: number; wallet: number; pending: number; fresh?: boolean };

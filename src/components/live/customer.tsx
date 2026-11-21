@@ -73,6 +73,8 @@ function Customer() {
       const m = await fetchMe();
       setMe(m.customerId);
       if (q.get("pay")) setTab("pay");
+      // "See the receipt" from an email opens that receipt
+      if (q.get("receipt")) setReceipt(q.get("receipt"));
       setReady(true);
     })();
   }, []);
@@ -129,6 +131,7 @@ function Customer() {
           </button>
         </ScreenHead>
         <PaymentRequests />
+        <ManagedBadge user={meFull?.user} />
         <GetStarted contact={meFull?.user?.phone || meFull?.user?.email} />
         <ProfileSheet open={profile} onClose={() => setProfile(false)} me={meFull} refresh={refreshMe} />
       </AppShell>
@@ -153,6 +156,7 @@ function Customer() {
       status={<ConnectionPill connected={live.connected} offline={live.offline} queued={live.queued} onToggle={() => live.setForcedOffline(!live.forcedOffline)} />}
     >
       <ShopSwitcher mine={shops.mine} currentId={live.storeId} onOpen={() => setShopsOpen(true)} />
+      <ManagedBadge user={meFull?.user} />
       {(() => { const cur = shops.mine.find((m) => m.id === live.storeId); return cur?.fresh ? <FreshShopNote shop={cur} /> : null; })()}
       {alert && fraudSeen !== alert.id && (
         <motion.button initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} onClick={() => setFraudSeen(alert.id)} className="press mb-4 flex w-full items-start gap-3 rounded-[24px] border border-stamp/40 bg-stamp-soft p-4 text-start shadow-[0_20px_40px_-24px_rgb(255_90_78/0.6)]">
@@ -328,8 +332,8 @@ function MyTab({ s, id, onSign, onTopUp, onReceipt, onProfile }: { s: LiveState;
                     {plus ? <ArrowUpRight className="size-[18px]" /> : top ? <Plus className="size-[18px]" /> : <ArrowDownLeft className="size-[18px]" />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block truncate text-[14.5px] font-medium", e.status === "rejected" && "line-through opacity-50")}>{tr(label(e))}</span>
-                    <span className="text-[12px] text-ink-soft">{relTime(e.createdAt, now)}{e.status === "rejected" ? tr(" · refused") : e.lines ? tr(" · {v0} item{v1}", { v0: e.lines.length, v1: e.lines.length > 1 ? "s" : "" }) : ""}</span>
+                    <span className={cn("block truncate text-[14.5px] font-medium", (e.status === "rejected" || e.status === "expired") && "line-through opacity-50")}>{tr(label(e))}</span>
+                    <span className="text-[12px] text-ink-soft">{relTime(e.createdAt, now)}{e.status === "pending_elder_otp" ? tr(" · waiting for the elder's SMS code") : e.status === "expired" ? tr(" · expired, not added") : e.confirmedBy === "ELDER_SMS_OTP" ? tr(" · confirmed by the elder's code") : e.status === "rejected" ? tr(" · refused") : e.lines ? tr(" · {v0} item{v1}", { v0: e.lines.length, v1: e.lines.length > 1 ? "s" : "" }) : ""}</span>
                   </span>
                   <span className={cn("tnum text-[15px] font-semibold", plus ? "text-ink" : "text-mint-deep")}>{money(plus || top ? e.amount : -e.amount, 2, undefined, true)}</span>
                 </button>
@@ -790,5 +794,20 @@ function FamilyTabs({ s, id }: { s: LiveState; id: string }) {
         })}
       </ul>
     </section>
+  );
+}
+
+/** Close Elder account: the karné shown here is the elder's, run and paid by this (caregiver) account. */
+function ManagedBadge({ user }: { user?: { accountType?: "PERSONAL" | "CLOSE_ELDER"; elderName?: string } | null }) {
+  const tr = useT();
+  if (user?.accountType !== "CLOSE_ELDER") return null;
+  return (
+    <div className="mb-4 flex items-start gap-3 rounded-[22px] border border-saffron/35 bg-saffron-soft px-4 py-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-saffron/20 text-saffron-deep"><Users className="size-5" /></span>
+      <span className="min-w-0">
+        <b className="block truncate text-[14.5px] text-saffron-deep">{tr("Managed karné · {v0}", { v0: user.elderName ?? "" })}</b>
+        <span className="block text-[12.5px] text-ink-soft">{tr("You manage and pay this karné. Each purchase is confirmed by an SMS code on the elder's phone.")}</span>
+      </span>
+    </div>
   );
 }
