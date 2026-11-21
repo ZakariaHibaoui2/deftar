@@ -112,6 +112,9 @@ export async function accountSnapshot(customerId: string) {
   const waiting: WaitingItem[] = [];
   let last: { state: LiveState; entry: Entry } | null = null;
   for (const st of await storesOfCustomer(customerId)) {
+    // a code that ran out while nothing was watching (a restart) is closed first: never report a dead code as waiting
+    const before = await snapshot(st.id);
+    for (const e of before.state.entries) if (e.customerId === customerId && e.status === "pending_elder_otp") await sweep(st.id, e.id);
     const { state } = await snapshot(st.id);
     const mine = state.entries.filter((e) => e.customerId === customerId);
     const shop = state.merchant.name || "Deftar";
