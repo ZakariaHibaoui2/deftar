@@ -19,7 +19,8 @@ export async function issueCode(key: string, channel: Channel, target: string, l
     return { ok: true as const };
   });
   if (!gate.ok) return gate;
-  const d = await deliverCode(channel, target, code, lang);
+  // a resend on the second SIM: the code screen then follows that SMS's delivery
+  const d = await deliverCode(channel, target, code, lang, (smsId) => void mutate((x) => { const rec = x.codes[key]; if (rec) rec.smsId = smsId; }));
   if (d.delivered) {
     // really delivered: remember it, so /verify may sign an existing user in with this code alone
     await mutate((x) => { const rec = x.codes[key]; if (rec) { rec.delivered = true; if (d.smsId) rec.smsId = d.smsId; } });

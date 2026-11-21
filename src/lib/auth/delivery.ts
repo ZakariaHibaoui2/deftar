@@ -31,11 +31,11 @@ export type Delivery = { delivered: true; smsId?: string } | { delivered: false;
  * Delivers a one-time code: email through Gmail SMTP (designed "login_code" email), phone through the SMS provider.
  * The code is NEVER shown on screen, except on a development/test machine with DAFTER_ALLOW_SCREEN_CODES=1.
  */
-export async function deliverCode(channel: Channel, to: string, code: string, lang: "ar" | "fr" | "en" = "ar"): Promise<Delivery> {
+export async function deliverCode(channel: Channel, to: string, code: string, lang: "ar" | "fr" | "en" = "ar", onResend?: (smsId: string) => void): Promise<Delivery> {
   const devScreen = process.env.DAFTER_ALLOW_SCREEN_CODES === "1";
   if (channel === "phone") {
     const message = `Deftar: your code is ${code}. It is valid for 5 minutes. Never share it.`;
-    const r = await sendSms(to, message, "code");
+    const r = await sendSms(to, message, "code", { onResend });
     if (r.ok && !r.dryRun) return { delivered: true, ...(r.provider === "textbee" ? { smsId: r.providerId } : {}) };
     if (!r.ok) console.error("[dafter-auth] SMS code not sent:", r.error);
     return { delivered: false, error: "SMS codes aren't available yet. Sign in with your email.", ...(devScreen ? { preview: { channel: "sms", to: maskTarget("phone", to), message, code } } : {}) };

@@ -139,17 +139,40 @@ function overBudget(kind: SmsKind): string | null {
   return null;
 }
 
-export async function sendSms(toE164: string, text: string, kind: SmsKind = "info"): Promise<SendResult> {
+export type SmsOpts = { sim?: number; onResend?: (smsId: string) => void };
+export async function sendSms(toE164: string, text: string, kind: SmsKind = "info", opts: SmsOpts = {}): Promise<SendResult> {
   const c = notifyConfig();
   const provider = c.sms.provider;
   if (c.dryRun) return dry(provider);
   const held = overBudget(kind);
   if (held) { console.warn(`[sms] ${kind} SMS not sent: ${held}`); return { ok: false, provider, error: held, retryable: false }; }
-  const r = provider === "textbee" ? await sendTextbee(toE164, text)
+  const r = provider === "textbee" ? await sendTextbee(toE164, text, opts.sim)
     : provider === "httpsms" ? await sendHttpSms(toE164, text)
     : provider === "infobip" ? await sendInfobip(toE164, text) : provider === "android" ? await sendAndroid(toE164, text) : await sendTwilio(toE164, text);
   if (r.ok && !r.dryRun) countSms(kind);
+  if (r.ok && !r.dryRun && provider === "textbee" && kind === "code" && opts.sim === undefined) backupIfUndelivered(toE164, text, r.providerId, opts.onResend);
   return r;
+}
+
+/**
+ * Some numbers never get SMS from our SIM's network (the phone sends it, the network never delivers it).
+ * 20 s after a code SMS, if no delivery report came back, send it again through the phone's OTHER SIM
+ * (another operator: put an Inwi or Orange SIM in the second slot). No second SIM in service: nothing happens.
+ */
+const BACKUP_AFTER_MS = Number(process.env.SMS_BACKUP_AFTER_MS ?? 20_000);
+function backupIfUndelivered(to: string, text: string, batchId: string, onResend?: (smsId: string) => void) {
+  const t = setTimeout(async () => {
+    try {
+      const first = await textbeeSmsInfo(batchId);
+      if (first.state === "delivered") return;
+      const other = first.sims.find((s) => s !== first.sim);
+      if (other === undefined) { console.warn(`[sms] code SMS not confirmed after ${BACKUP_AFTER_MS / 1000}s (${first.state}); no second SIM in service to retry on`); return; }
+      const r = await sendSms(to, text, "code", { sim: other });
+      if (r.ok) { console.log(`[sms] code SMS not confirmed (${first.state}): sent again on SIM ${other}`); onResend?.(r.providerId); }
+      else console.error("[sms] backup SIM send failed:", r.error);
+    } catch (e) { console.error("[sms] backup check failed", e); }
+  }, BACKUP_AFTER_MS);
+  t.unref?.();
 }
 
 async function sendTwilio(to: string, text: string): Promise<SendResult> {
@@ -230,7 +253,7 @@ export async function textbeeOnline(): Promise<boolean> {
   }
 }
 
-async function sendTextbee(to: string, text: string): Promise<SendResult> {
+async function sendTextbee(to: string, text: string, sim?: number): Promise<SendResult> {
   const c = notifyConfig().sms;
   if (!c.textbeeKey) return { ok: false, provider: "textbee", error: "textbee is not configured (TEXTBEE_API_KEY)", retryable: false };
   if (!c.textbeeBase.includes("127.0.0.1") && !c.textbeeBase.includes("localhost") && !(await textbeeOnline()))
@@ -238,7 +261,7 @@ async function sendTextbee(to: string, text: string): Promise<SendResult> {
   const r = await post(`${c.textbeeBase}/api/v1/gateway/send-sms`, {
     method: "POST",
     headers: { "x-api-key": c.textbeeKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ recipients: [to], message: text }),
+    body: JSON.stringify({ recipients: [to], message: text, ...(sim !== undefined ? { simSubscriptionId: sim } : {}) }),
   });
   if (r.status === 0) return { ok: false, provider: "textbee", error: `Network: ${r.error}`, retryable: true };
   const data = (r.body.data ?? {}) as Record<string, unknown>;
@@ -252,23 +275,33 @@ async function sendTextbee(to: string, text: string): Promise<SendResult> {
  */
 export type SmsState = "delivered" | "failed" | "sent" | "queued" | "unknown";
 export async function textbeeSmsState(batchId: string): Promise<SmsState> {
+  return (await textbeeSmsInfo(batchId)).state;
+}
+
+type TbSim = { subscriptionId?: number; serviceState?: string };
+type TbDevice = { _id?: string; simInfo?: { sims?: TbSim[] } };
+/** State of a batch, the SIM it went out on, and the device's SIMs that have mobile service. */
+export async function textbeeSmsInfo(batchId: string): Promise<{ state: SmsState; sim?: number; sims: number[] }> {
   const c = notifyConfig().sms;
-  if (!c.textbeeKey || !/^[a-f0-9]{24}$/i.test(batchId)) return "unknown";
+  if (!c.textbeeKey || !/^[a-f0-9]{24}$/i.test(batchId)) return { state: "unknown", sims: [] };
   try {
     const devs = await fetch(`${c.textbeeBase}/api/v1/gateway/devices`, { headers: { "x-api-key": c.textbeeKey }, signal: AbortSignal.timeout(5000) });
-    const ids = (((await devs.json()) as { data?: { _id?: string }[] }).data ?? []).map((d) => d._id).filter(Boolean) as string[];
-    for (const id of ids) {
-      const r = await fetch(`${c.textbeeBase}/api/v1/gateway/devices/${id}/sms-batch/${batchId}`, { headers: { "x-api-key": c.textbeeKey }, signal: AbortSignal.timeout(5000) });
+    const list = ((await devs.json()) as { data?: TbDevice[] }).data ?? [];
+    for (const dev of list) {
+      if (!dev._id) continue;
+      const r = await fetch(`${c.textbeeBase}/api/v1/gateway/devices/${dev._id}/sms-batch/${batchId}`, { headers: { "x-api-key": c.textbeeKey }, signal: AbortSignal.timeout(5000) });
       if (!r.ok) continue;
-      const b = ((await r.json()) as { data?: { batch?: Record<string, number | string> } }).data?.batch;
+      const data = ((await r.json()) as { data?: { batch?: Record<string, number | string>; messages?: { simUsed?: { subscriptionId?: number } }[] } }).data;
+      const b = data?.batch;
       if (!b) continue;
-      if (Number(b.deliveredCount) > 0) return "delivered";
-      if (Number(b.failureCount) > 0) return "failed";
-      if (Number(b.sentCount) > 0 || Number(b.successCount) > 0) return "sent";
-      return "queued";
+      const sims = (dev.simInfo?.sims ?? []).filter((s) => s.serviceState === "IN_SERVICE" && typeof s.subscriptionId === "number").map((s) => s.subscriptionId!);
+      const sim = data?.messages?.[0]?.simUsed?.subscriptionId;
+      const state: SmsState = Number(b.deliveredCount) > 0 ? "delivered" : Number(b.failureCount) > 0 ? "failed"
+        : Number(b.sentCount) > 0 || Number(b.successCount) > 0 ? "sent" : "queued";
+      return { state, sim, sims };
     }
   } catch { /* textbee unreachable: say nothing */ }
-  return "unknown";
+  return { state: "unknown", sims: [] };
 }
 
 /**
