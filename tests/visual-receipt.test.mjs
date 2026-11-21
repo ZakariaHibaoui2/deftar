@@ -48,14 +48,19 @@ test("3 items with quantities: one card each, side by side", async () => {
   await check(png);
 });
 
-test("6+ items: the first 4 cards + a \"+N\" card, and the total still counts everything", async () => {
-  const lines = [L("Sugar 2kg", 1, 14), L("Olive oil 1L", 1, 72.5), L("Eggs ×6", 2, 9), L("Flour 5kg", 1, 30), L("Rice 1kg", 1, 12), L("Water 1.5L", 3, 6), L("Something new", 1, 5)];
-  const { shown, more } = cardsFor(lines);
+test("6 to 10 items: two rows, every product shown; above 10: 9 cards + a \"+N\" card", async () => {
+  const lines = [L("Milk 1L", 2, 7), L("Bread", 4, 1.5), L("Tea 200g", 1, 15), L("Sugar 2kg", 1, 14), L("Olive oil 1L", 1, 72.5), L("Eggs ×6", 1, 9), L("Flour 5kg", 1, 30), L("Rice 1kg", 2, 12), L("Couscous 1kg", 1, 14), L("Coffee 250g", 1, 28)];
+  assert.deepEqual(cardsFor(lines.slice(0, 5)), { shown: lines.slice(0, 5), more: 0 }, "5 lines: one row");
+  assert.deepEqual(cardsFor(lines.slice(0, 7)), { shown: lines.slice(0, 7), more: 0 }, "7 lines: all shown");
+  assert.deepEqual(cardsFor(lines), { shown: lines, more: 0 }, "10 lines: all shown");
+  const twelve = [...lines, L("Soap", 1, 6), L("Water 1.5L", 3, 6)];
+  const { shown, more } = cardsFor(twelve);
   assert.equal(shown.length, MAX_CARDS - 1); assert.equal(more, 3);
-  assert.deepEqual(cardsFor(lines.slice(0, 5)).more, 0, "5 lines still fit without a +N card");
-  assert.equal(cardsFor(lines.slice(0, 6)).more, 2, "6 lines → 4 cards + \"+2\"");
-  const png = await renderVisualReceipt({ shop: "حانوت السي أحمد", lines, total: total(lines) });
-  await check(png);
+  for (const ls of [lines.slice(0, 7), lines, twelve]) await check(await renderVisualReceipt({ shop: "حانوت السي أحمد", lines: ls, total: total(ls) }));
+  // the tenth product's photo is really drawn (bottom-right card of the second row)
+  const png = await renderVisualReceipt({ shop: "Hanout", lines, total: total(lines) });
+  const [r, g, b] = await avg(png, 960, 400, 60, 30);
+  assert.ok(Math.abs(r - 0x1d) + Math.abs(g - 0x1b) + Math.abs(b - 0x52) > 25, "the 10th product photo is composited");
 });
 
 test("fast once warm (under 150 ms), deterministic size", async () => {

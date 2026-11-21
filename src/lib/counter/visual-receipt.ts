@@ -3,9 +3,9 @@
  * read can check it before giving the 4-digit PIN. Deterministic and local: sharp (libvips + librsvg) draws an
  * SVG card and composites the catalog photos into it. No AI, no network, ~20-60 ms once warm.
  *
- * Layout: top banner (shop icon + shop name), a strip of up to 5 product cards (photo, ×qty badge, price pill;
- * more than 5 lines → 4 cards + a "+N" card), and a bottom strip with the total in big digits next to coins
- * and a banknote. Words are kept to the shop name, "DH" and digits.
+ * Layout: top banner (shop icon + shop name), the product cards (photo, ×qty badge, price pill: one row of big cards
+ * up to 5 lines, two rows from 6 to 10 so every product is seen, 9 cards + "+N" above that), and a bottom strip with
+ * the total in big digits next to coins and a banknote. Words are kept to the shop name, "DH" and digits.
  *
  * Pure module (relative imports only, no "server-only") so node:test can exercise it directly.
  */
@@ -16,8 +16,9 @@ import { FALLBACK_PHOTO, photoSlugFor } from "../items/photos.ts";
 
 export const CARD_W = 1200;
 export const CARD_H = 628;
-/** Most product cards in the strip; above it the last card becomes "+N". */
-export const MAX_CARDS = 5;
+/** Up to 5 products: one row of big cards. 6 to 10: two rows, so every product is seen. Above 10: 9 + a "+N" card. */
+export const ROW_MAX = 5;
+export const MAX_CARDS = 10;
 
 export type ReceiptCardLine = { name: string; qty: number; price: number; /** the shop's own photo of the item (any format sharp reads) */ photo?: Buffer };
 export type ReceiptCardInput =
@@ -38,7 +39,7 @@ export const dh = (n: number) => {
 };
 const clip = (s: string, max: number) => ([...s].length > max ? `${[...s].slice(0, max - 1).join("")}…` : s);
 
-/** Which product cards to draw: up to 5, or the first 4 + a "+N" card for the rest. */
+/** Which product cards to draw: every line up to 10, or the first 9 + a "+N" card for the rest. */
 export function cardsFor(lines: ReceiptCardLine[]): { shown: ReceiptCardLine[]; more: number } {
   const ls = lines.filter((l) => l && l.qty > 0);
   if (ls.length <= MAX_CARDS) return { shown: ls, more: 0 };
@@ -137,10 +138,24 @@ export async function renderVisualReceipt(input: ReceiptCardInput): Promise<Buff
 
   const { shown, more } = cardsFor(input.lines);
   const slots = shown.length + (more ? 1 : 0) || 1;
-  const gap = 22;
-  const cw = Math.min(320, Math.floor((CARD_W - 80 - gap * (slots - 1)) / slots));
-  const top = 132, ph = Math.round(cw * 0.78), ch = ph + 92;
-  const left = Math.round((CARD_W - (cw * slots + gap * (slots - 1))) / 2);
+  const two = slots > ROW_MAX;
+  const perRow = two ? Math.ceil(slots / 2) : slots;
+  // one row: big cards; two rows: smaller cards and a slimmer total strip
+  const gx = two ? 18 : 22, gy = 12;
+  const stripH = two ? 88 : 104, stripY = CARD_H - (two ? 102 : 128);
+  const top = two ? 122 : 132;
+  const cw = Math.min(two ? 212 : 320, Math.floor((CARD_W - 80 - gx * (perRow - 1)) / perRow));
+  const ch = two ? Math.floor((stripY - 10 - top - gy) / 2) : Math.round(cw * 0.78) + 92;
+  const pillH = two ? 44 : 60, pillGap = two ? 10 : 16;
+  const ph = ch - pillH - pillGap * 2;
+  const qH = two ? 40 : 58, qF = two ? 26 : 36;
+  const slotXY = (i: number) => {
+    const row = two && i >= perRow ? 1 : 0;
+    const inRow = row ? slots - perRow : Math.min(slots, perRow);
+    const col = row ? i - perRow : i;
+    const rowLeft = Math.round((CARD_W - (cw * inRow + gx * (inRow - 1))) / 2);
+    return { x: rowLeft + col * (cw + gx), y: top + row * (ch + gy) };
+  };
 
   const parts: string[] = [];
   /** drawn above the photos (a second SVG layer) */
@@ -148,34 +163,34 @@ export async function renderVisualReceipt(input: ReceiptCardInput): Promise<Buff
   const composites: OverlayOptions[] = [];
   for (let i = 0; i < shown.length; i++) {
     const l = shown[i];
-    const x = left + i * (cw + gap);
-    parts.push(`<rect x="${x}" y="${top}" width="${cw}" height="${ch}" rx="26" fill="${C.card}" stroke="${C.line}" stroke-width="3"/>`);
+    const { x, y } = slotXY(i);
+    parts.push(`<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="${two ? 20 : 26}" fill="${C.card}" stroke="${C.line}" stroke-width="3"/>`);
     // price pill under the photo
     const price = `${dh(l.price * l.qty)} DH`;
-    const fs = price.length > 9 ? 30 : 36;
-    parts.push(`<rect x="${x + 14}" y="${top + ph + 16}" width="${cw - 28}" height="60" rx="30" fill="${C.maj}"/>`);
-    parts.push(`<text x="${x + cw / 2}" y="${top + ph + 16 + 42}" text-anchor="middle" font-family="${FONT}" font-size="${fs}" font-weight="800" fill="${C.ink}">${price}</text>`);
+    const fs = two ? (price.length > 9 ? 22 : 26) : price.length > 9 ? 30 : 36;
+    parts.push(`<rect x="${x + 10}" y="${y + ph + pillGap}" width="${cw - 20}" height="${pillH}" rx="${pillH / 2}" fill="${C.maj}"/>`);
+    parts.push(`<text x="${x + cw / 2}" y="${y + ph + pillGap + pillH / 2 + fs * 0.36}" text-anchor="middle" font-family="${FONT}" font-size="${fs}" font-weight="800" fill="${C.ink}">${price}</text>`);
     if (l.qty > 1) {
       // ×qty badge on the photo's top-right corner
       const q = `×${l.qty}`;
-      const bw = 34 + q.length * 20;
-      badges.push(`<rect x="${x + cw - bw - 10}" y="${top + 10}" width="${bw}" height="58" rx="29" fill="${C.saff}" stroke="${C.saffInk}" stroke-width="3"/>`);
-      badges.push(`<text x="${x + cw - 10 - bw / 2}" y="${top + 50}" text-anchor="middle" font-family="${FONT}" font-size="36" font-weight="900" fill="${C.saffInk}">${q}</text>`);
+      const bw = (two ? 24 : 34) + q.length * (two ? 15 : 20);
+      badges.push(`<rect x="${x + cw - bw - 8}" y="${y + 8}" width="${bw}" height="${qH}" rx="${qH / 2}" fill="${C.saff}" stroke="${C.saffInk}" stroke-width="3"/>`);
+      badges.push(`<text x="${x + cw - 8 - bw / 2}" y="${y + 8 + qH / 2 + qF * 0.36}" text-anchor="middle" font-family="${FONT}" font-size="${qF}" font-weight="900" fill="${C.saffInk}">${q}</text>`);
     }
-    composites.push({ input: await tile(l, cw - 6, ph), left: x + 3, top: top + 3 });
+    composites.push({ input: await tile(l, cw - 6, ph), left: x + 3, top: y + 3 });
   }
   if (more) {
-    const x = left + shown.length * (cw + gap);
-    parts.push(`<rect x="${x}" y="${top}" width="${cw}" height="${ch}" rx="26" fill="${C.card}" stroke="${C.saff}" stroke-width="4" stroke-dasharray="14 10"/>`);
-    parts.push(`<text x="${x + cw / 2}" y="${top + ch / 2 + 30}" text-anchor="middle" font-family="${FONT}" font-size="96" font-weight="900" fill="${C.saff}">+${more}</text>`);
+    const { x, y } = slotXY(shown.length);
+    parts.push(`<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="${two ? 20 : 26}" fill="${C.card}" stroke="${C.saff}" stroke-width="4" stroke-dasharray="14 10"/>`);
+    parts.push(`<text x="${x + cw / 2}" y="${y + ch / 2 + (two ? 22 : 30)}" text-anchor="middle" font-family="${FONT}" font-size="${two ? 64 : 96}" font-weight="900" fill="${C.saff}">+${more}</text>`);
   }
 
   const total = `${dh(input.total)} DH`;
-  const tf = total.length > 11 ? 66 : 80;
+  const tf = two ? (total.length > 11 ? 56 : 66) : total.length > 11 ? 66 : 80;
   parts.push(`
-    <rect x="40" y="${CARD_H - 128}" width="${CARD_W - 80}" height="104" rx="52" fill="${C.saff}"/>
-    ${money(84, CARD_H - 128 + 6)}
-    <text x="${CARD_W - 90}" y="${CARD_H - 128 + 79}" text-anchor="end" font-family="${FONT}" font-size="${tf}" font-weight="900" fill="${C.saffInk}">= ${esc(total)}</text>`);
+    <rect x="40" y="${stripY}" width="${CARD_W - 80}" height="${stripH}" rx="${stripH / 2}" fill="${C.saff}"/>
+    <g transform="translate(0 ${two ? -4 : 0}) scale(1)">${money(84, stripY + (two ? 2 : 6))}</g>
+    <text x="${CARD_W - 90}" y="${stripY + stripH / 2 + tf * 0.36}" text-anchor="end" font-family="${FONT}" font-size="${tf}" font-weight="900" fill="${C.saffInk}">= ${esc(total)}</text>`);
   // photos go on top of the card layer; the ×qty badges on top of the photos
   const svg = frame(parts.join(""), input.shop);
   const over = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}">${badges.join("")}</svg>`;
