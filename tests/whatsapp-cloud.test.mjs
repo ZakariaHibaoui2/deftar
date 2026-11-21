@@ -119,3 +119,36 @@ test("live: an unreachable API is a retryable network error, never a crash", asy
   const r = await sendVisualPin("+212661000011", png, "4829", cfg);
   assert.equal(r.ok, false); assert.equal(r.retryable, true); assert.match(r.error, /network/i);
 });
+
+/* ---------------- gateway mode (linked WhatsApp number, services/wa-gateway) ---------------- */
+test("gateway mode: chosen only with its URL and token", () => {
+  assert.equal(waConfig({ WHATSAPP_MODE: "gateway", WHATSAPP_GATEWAY_URL: "http://127.0.0.1:3101", WHATSAPP_GATEWAY_TOKEN: "x".repeat(32) }).mode, "gateway");
+  assert.equal(waConfig({ WHATSAPP_MODE: "gateway", WHATSAPP_GATEWAY_URL: "http://127.0.0.1:3101" }).mode, "off", "no token → off (SMS fallback)");
+  assert.equal(waConfig({ WHATSAPP_MODE: "gateway" }).mode, "off");
+});
+
+test("gateway mode: posts the photo + \"Deftar PIN\" caption with the token; maps not-on-WhatsApp and not-linked", async () => {
+  const hits = [];
+  let reply = { status: 200, body: { ok: true, id: "3EB0ABC" } };
+  const gw = createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => { hits.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(Buffer.concat(chunks).toString()) }); res.statusCode = reply.status; res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(reply.body)); });
+  });
+  await new Promise((r) => gw.listen(0, "127.0.0.1", r));
+  const cfg = waConfig({ WHATSAPP_MODE: "gateway", WHATSAPP_GATEWAY_URL: `http://127.0.0.1:${gw.address().port}/`, WHATSAPP_GATEWAY_TOKEN: "T".repeat(32) });
+  try {
+    const r = await sendVisualPin("+212661000011", png, "4829", cfg);
+    assert.deepEqual({ ok: r.ok, mode: r.mode, delivered: r.delivered, providerId: r.providerId }, { ok: true, mode: "gateway", delivered: true, providerId: "3EB0ABC" });
+    assert.equal(hits[0].url, "/send"); assert.equal(hits[0].auth, `Bearer ${"T".repeat(32)}`);
+    assert.equal(hits[0].body.to, "+212661000011"); assert.equal(hits[0].body.caption, "Deftar PIN: 4829");
+    assert.deepEqual(Buffer.from(hits[0].body.imageBase64, "base64"), png, "the exact PNG");
+    reply = { status: 404, body: { ok: false, error: "not on WhatsApp", notOnWhatsApp: true } };
+    const no = await sendVisualPin("+212661000011", png, "4829", cfg);
+    assert.equal(no.ok, false); assert.equal(no.notOnWhatsApp, true); assert.equal(no.retryable, false);
+    reply = { status: 503, body: { ok: false, error: "WhatsApp is not linked", retryable: true } };
+    const down = await sendVisualPin("+212661000011", png, "4829", cfg);
+    assert.equal(down.ok, false); assert.equal(down.retryable, true);
+    assert.equal((await sendVisualPin("+212661000011", png, "48291", cfg)).ok, false, "a bad PIN never leaves");
+  } finally { gw.close(); }
+});

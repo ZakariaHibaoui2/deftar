@@ -111,7 +111,7 @@ async function deliver(o: { channel: Channel; code: string; smsPhone?: string; w
   let png: Buffer;
   try { png = await o.png(); } catch (e) { console.error("[counter] receipt image failed", e); return bySms(true); }
   const r = await sendVisualPin(o.waPhone, png, o.code, cfg);
-  if (r.ok && r.mode === "live") return { ok: true, channel: "whatsapp", delivered: true };
+  if (r.ok && (r.mode === "live" || r.mode === "gateway")) return { ok: true, channel: "whatsapp", delivered: true };
   if (r.ok && r.mode === "mock") return { ok: true, channel: "whatsapp", delivered: false, preview: { channel: "whatsapp", to: maskPhone(o.waPhone), message: pinBody(o.code), code: o.code, imageUrl: await previewUrl(o.previewKey, png) } };
   console.error("[counter] WhatsApp not sent:", !r.ok ? r.error : "");
   if (o.smsPhone) return bySms(true);

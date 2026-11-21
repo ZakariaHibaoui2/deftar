@@ -7,14 +7,16 @@
  *   body:   "Deftar PIN: {{1}}"   ← nothing else, so the 4 digits sit right under the photo
  *
  * Modes (WHATSAPP_MODE):
- *   live  real sends; needs WHATSAPP_ACCESS_TOKEN (or WHATSAPP_TOKEN) + WHATSAPP_PHONE_NUMBER_ID
+ *   live     real sends through Meta; needs WHATSAPP_ACCESS_TOKEN (or WHATSAPP_TOKEN) + WHATSAPP_PHONE_NUMBER_ID
+ *   gateway  real sends from a linked WhatsApp number (services/wa-gateway, free, no Meta account):
+ *            the same photo with "Deftar PIN: 1234" as its caption; needs WHATSAPP_GATEWAY_URL + WHATSAPP_GATEWAY_TOKEN
  *   mock  nothing leaves the server: the exact payload and PNG are kept in memory for the demo / test viewer
  *   (unset) live when configured and NOTIFY_DRY_RUN=0, otherwise "off" (the caller falls back to SMS)
  *
  * Pure module (relative imports only, no "server-only") so node:test can exercise it directly.
  */
 
-export type WaMode = "live" | "mock" | "off";
+export type WaMode = "live" | "gateway" | "mock" | "off";
 
 export function waConfig(e: NodeJS.ProcessEnv = process.env) {
   const token = e.WHATSAPP_ACCESS_TOKEN || e.WHATSAPP_TOKEN || "";
@@ -22,7 +24,12 @@ export function waConfig(e: NodeJS.ProcessEnv = process.env) {
   const configured = !!token && !!phoneNumberId;
   const asked = (e.WHATSAPP_MODE || "").toLowerCase();
   const dryRun = e.NOTIFY_DRY_RUN !== "0" && e.NOTIFY_DRY_RUN !== "false";
-  const mode: WaMode = asked === "mock" ? "mock" : asked === "live" ? (configured ? "live" : "off") : configured && !dryRun ? "live" : "off";
+  const gatewayUrl = (e.WHATSAPP_GATEWAY_URL || "").replace(/\/$/, "");
+  const gatewayToken = e.WHATSAPP_GATEWAY_TOKEN || "";
+  const mode: WaMode = asked === "mock" ? "mock"
+    : asked === "gateway" ? (gatewayUrl && gatewayToken ? "gateway" : "off")
+    : asked === "live" ? (configured ? "live" : "off")
+    : configured && !dryRun ? "live" : "off";
   return {
     mode,
     token,
@@ -33,6 +40,8 @@ export function waConfig(e: NodeJS.ProcessEnv = process.env) {
     templateLang: e.WHATSAPP_TEMPLATE_LANG || "en",
     version: e.WHATSAPP_API_VERSION || "v21.0",
     base: (e.WHATSAPP_API_BASE || "https://graph.facebook.com").replace(/\/$/, ""),
+    gatewayUrl,
+    gatewayToken,
   };
 }
 
@@ -61,7 +70,7 @@ export function buildVisualPinPayload(toE164: string, mediaId: string, pin: stri
 }
 
 export type WaSend =
-  | { ok: true; mode: "live"; delivered: true; providerId: string; mediaId: string }
+  | { ok: true; mode: "live" | "gateway"; delivered: true; providerId: string; mediaId: string }
   | { ok: true; mode: "mock"; delivered: false; providerId: string; mediaId: string; payload: ReturnType<typeof buildVisualPinPayload> }
   | { ok: false; mode: WaMode; error: string; retryable: boolean; notOnWhatsApp?: boolean };
 
@@ -122,6 +131,7 @@ export async function sendVisualPin(toE164: string, png: Buffer, pin: string, cf
     if (box.length > 50) box.splice(0, box.length - 50);
     return { ok: true, mode: "mock", delivered: false, providerId: id, mediaId, payload };
   }
+  if (cfg.mode === "gateway") return sendViaGateway(toE164, png, pin, cfg);
   const up = await uploadMedia(png, cfg);
   if (!up.ok) return up;
   const payload = buildVisualPinPayload(toE164, up.id, pin, cfg.template, cfg.templateLang);
@@ -133,4 +143,18 @@ export async function sendVisualPin(toE164: string, png: Buffer, pin: string, cf
   const id = (r.body.messages as { id?: string }[] | undefined)?.[0]?.id;
   if (r.status >= 200 && r.status < 300 && id) return { ok: true, mode: "live", delivered: true, providerId: id, mediaId: up.id };
   return failure(r.status, r.body, "message", r.error);
+}
+
+/** The free path: the linked WhatsApp number sends the photo with "Deftar PIN: 1234" as its caption. */
+async function sendViaGateway(toE164: string, png: Buffer, pin: string, cfg: ReturnType<typeof waConfig>): Promise<WaSend> {
+  if (!/^\+?\d{8,15}$/.test(toE164)) return { ok: false, mode: "gateway", error: "Invalid WhatsApp number", retryable: false };
+  if (!/^\d{4}$/.test(pin)) return { ok: false, mode: "gateway", error: "The PIN must be 4 digits", retryable: false };
+  const r = await call(`${cfg.gatewayUrl}/send`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${cfg.gatewayToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ to: toE164, caption: pinBody(pin), imageBase64: png.toString("base64") }),
+  });
+  if (r.status >= 200 && r.status < 300 && r.body.ok) return { ok: true, mode: "gateway", delivered: true, providerId: String(r.body.id || ""), mediaId: "" };
+  if (r.status === 0) return { ok: false, mode: "gateway", error: `WhatsApp gateway unreachable: ${r.error ?? "no answer"}`, retryable: true };
+  return { ok: false, mode: "gateway", error: `WhatsApp gateway ${r.status}: ${String(r.body.error || "refused")}`.slice(0, 300), retryable: r.status >= 500 || r.status === 429, notOnWhatsApp: r.status === 404 && !!r.body.notOnWhatsApp };
 }
