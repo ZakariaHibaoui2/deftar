@@ -167,7 +167,11 @@ async function sendAndroid(to: string, text: string): Promise<SendResult> {
  * header x-api-key (dashboard), body { recipients: [e164], message }. 200 = queued for the phone ({ data: { smsBatchId } }).
  */
 const gt = globalThis as unknown as { __textbeeHealth?: { at: number; online: boolean } };
-/** Is the Android phone that sends the SMS online? (enabled, and checked in within 15 minutes; cached 60 s) */
+/**
+ * Can the Android phone that sends the SMS take one? (an enabled device exists; cached 60 s)
+ * A stale heartbeat doesn't count as offline: Android battery saving often spaces the textbee app's
+ * heartbeats past 15+ minutes, yet textbee queues the SMS and pushes it to the phone, which wakes and sends it.
+ */
 export async function textbeeOnline(): Promise<boolean> {
   const c = notifyConfig().sms;
   const now = Date.now();
@@ -175,7 +179,10 @@ export async function textbeeOnline(): Promise<boolean> {
   try {
     const r = await fetch(`${c.textbeeBase}/api/v1/gateway/devices`, { headers: { "x-api-key": c.textbeeKey }, signal: AbortSignal.timeout(6000) });
     const j = (await r.json()) as { data?: { enabled?: boolean; lastHeartbeat?: string }[] };
-    const online = (j.data ?? []).some((d) => d.enabled !== false && (!d.lastHeartbeat || now - Date.parse(d.lastHeartbeat) < 15 * 60_000));
+    const devices = j.data ?? [];
+    const online = devices.some((d) => d.enabled !== false);
+    const fresh = devices.some((d) => d.enabled !== false && (!d.lastHeartbeat || now - Date.parse(d.lastHeartbeat) < 15 * 60_000));
+    if (online && !fresh) console.warn("[textbee] SMS phone's last heartbeat is over 15 min old; sending anyway (textbee queues it)");
     gt.__textbeeHealth = { at: now, online };
     return online;
   } catch {
