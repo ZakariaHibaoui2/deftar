@@ -50,7 +50,7 @@ jobs:
           cp scripts/deploy/activate.sh release/activate.sh
           echo "${{ github.sha }}" > release/REVISION
           tar -czf dafter-release.tgz -C release .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         with: { name: dafter-release, path: dafter-release.tgz, retention-days: 14 }
 
